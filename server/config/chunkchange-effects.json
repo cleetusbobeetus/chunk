@@ -1,0 +1,49 @@
+{
+  "global": {
+    "enabled": true,
+    "maxActiveEffects": 2,
+    "maxBlocksPerTick": 6000,
+    "tickBudgetMs": 18.0,
+    "skipUnloadedChunks": true,
+    "respectChunkChangeProtection": true,
+    "backupBeforeDestroy": true,
+    "keepBackups": 10,
+    "maxBackupFolderMb": 512,
+    "permissionLevel": 2,
+    "adminPermissionLevel": 3,
+    "particleDensity": 1.0
+  },
+  "nuke": {
+    "enabled": true,
+    "radius": 100,
+    "maxRadius": 150,
+    "blocksPerTick": 5000,
+    "cooldownSeconds": 30,
+    "destroyBlocks": true,
+    "preserveBlockEntities": true,
+    "missileScale": 1.6,
+    "fallHeight": 130.0,
+    "startSpeed": 0.6,
+    "acceleration": 0.09,
+    "maxSpeed": 5.0,
+    "damageEntities": true,
+    "maxDamage": 400.0,
+    "debrisCount": 70,
+    "scorch": true,
+    "fire": true,
+    "lavaCore": true,
+    "cloudDurationTicks": 300,
+    "announceRadius": 400.0,
+    "bossBar": true,
+    "soundVolume": 1.0,
+    "camera": {
+      "enabled": true,
+      "consoleFollowsTarget": true,
+      "distance": 22.0,
+      "height": 6.0,
+      "releaseHeight": 2.8,
+      "allowExit": false,
+      "safeRestore": true
+    }
+  }
+}

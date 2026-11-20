@@ -1,0 +1,1232 @@
+{
+ "theme": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s0",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s0": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s0",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s1": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s1",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s2": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s2",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s3": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s3",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s4": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s4",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s5": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s5",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s6": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s6",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s7": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s7",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s8": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s8",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s9": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s9",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s10": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s10",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s11": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s11",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s12": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s12",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s13": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s13",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s14": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s14",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s15": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s15",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s16": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s16",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s17": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s17",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s18": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s18",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s19": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s19",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s20": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s20",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s21": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s21",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s22": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s22",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s23": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s23",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s24": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s24",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s25": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s25",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s26": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s26",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s27": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s27",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s28": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s28",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s29": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s29",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s30": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s30",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s31": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s31",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s32": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s32",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s33": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s33",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s34": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s34",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s35": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s35",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s36": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s36",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s37": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s37",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s38": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s38",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s39": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s39",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s40": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s40",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s41": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s41",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s42": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s42",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s43": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s43",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s44": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s44",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s45": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s45",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s46": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s46",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s47": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s47",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s48": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s48",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s49": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s49",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s50": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s50",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s51": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s51",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s52": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s52",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s53": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s53",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s54": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s54",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s55": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s55",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s56": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s56",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s57": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s57",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s58": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s58",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s59": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s59",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s60": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s60",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s61": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s61",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s62": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s62",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s63": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s63",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s64": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s64",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s65": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s65",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s66": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s66",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s67": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s67",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s68": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s68",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s69": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s69",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s70": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s70",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s71": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s71",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s72": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s72",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s73": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s73",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s74": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s74",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s75": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s75",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s76": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s76",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s77": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s77",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s78": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s78",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s79": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s79",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s80": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s80",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s81": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s81",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s82": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s82",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s83": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s83",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s84": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s84",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s85": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s85",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s86": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s86",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s87": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s87",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s88": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s88",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s89": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s89",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s90": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s90",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s91": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s91",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s92": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s92",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s93": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s93",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s94": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s94",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s95": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s95",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s96": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s96",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s97": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s97",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s98": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s98",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s99": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s99",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s100": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s100",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s101": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s101",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s102": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s102",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s103": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s103",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s104": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s104",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s105": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s105",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s106": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s106",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s107": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s107",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s108": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s108",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s109": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s109",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s110": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s110",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s111": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s111",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s112": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s112",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s113": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s113",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s114": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s114",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s115": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s115",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s116": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s116",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s117": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s117",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s118": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s118",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s119": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s119",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s120": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s120",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ },
+ "theme_s121": {
+  "category": "record",
+  "sounds": [
+   {
+    "name": "witherstorm:theme_s121",
+    "stream": true,
+    "attenuation_distance": 320
+   }
+  ]
+ }
+}

@@ -1,0 +1,13 @@
+{
+  "pack": {
+    "description": "Zane 1 Chunk Clear - original-style Overworld only",
+    "min_format": [
+      121,
+      0
+    ],
+    "max_format": [
+      121,
+      0
+    ]
+  }
+}

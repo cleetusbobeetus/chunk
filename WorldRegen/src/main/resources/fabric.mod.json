@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "worldregen",
+  "version": "${version}",
+  "name": "WorldRegen",
+  "description": "Schedules a full world reset (new overworld, nether and end) that runs at the next server start, after backing up the old world.",
+  "authors": ["Legendary Ups"],
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["com.worldregen.WorldRegen"]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "1.21.10",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

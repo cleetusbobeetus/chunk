@@ -1,0 +1,221 @@
+{
+  "triggersEnabled": true,
+  "chaosEnabled": true,
+  "rouletteEnabled": true,
+  "combosEnabled": true,
+  "survivalTracking": true,
+  "publicDisasterWarnings": true,
+  "enabled": {
+    "clear_chunk": true,
+    "clear9": true,
+    "lava_chunk": true,
+    "water_chunk": true,
+    "tnt_chunk": true,
+    "cobweb_chunk": true,
+    "bedrock_chunk": true,
+    "random_chunk": true,
+    "swap_chunk": true,
+    "chunk_shuffle": true,
+    "chunk_restore": true,
+    "chunk_prison": true,
+    "jail": true,
+    "clear_inventory": true,
+    "god_kit": true,
+    "randomize_inventory": true,
+    "drop_held": true,
+    "drop_inventory": true,
+    "launch": true,
+    "lightning": true,
+    "blindness": true,
+    "slowness": true,
+    "levitation": true,
+    "tp_nether": true,
+    "tp_end": true,
+    "tp_random": true,
+    "kill_player": true,
+    "spawn_hostiles": true,
+    "spawn_wardens": true,
+    "spawn_withers": true,
+    "heal": true,
+    "give_item": true,
+    "effect": true,
+    "invincibility": true,
+    "regeneration": true,
+    "protection": true,
+    "diamond_gear": true,
+    "clear_mobs": true,
+    "meteor_shower": true,
+    "creeper_avalanche": true,
+    "mob_tornado": true,
+    "gravity_chaos": true,
+    "tnt_rain": true,
+    "anvil_rain": true,
+    "nuke": true,
+    "apocalypse": true,
+    "roulette": true,
+    "rng_spin": true,
+    "god_mode": true,
+    "reverse_gravity": true,
+    "time_rewind": true,
+    "black_hole": true,
+    "tornado": true,
+    "floor_is_lava": true,
+    "ender_dragon": true,
+    "wither_storm": true,
+    "goku": true,
+    "cheap_kit": true
+  },
+  "params": {},
+  "cooldownSeconds": {},
+  "mappings": [
+    {
+      "enabled": true,
+      "type": "gift",
+      "match": "Finger Heart",
+      "minCount": 1,
+      "everyN": 1,
+      "repeat": true,
+      "maxRepeat": 10,
+      "event": "lightning",
+      "params": {},
+      "cooldownSeconds": 0,
+      "chaos": 0.0
+    },
+    {
+      "enabled": true,
+      "type": "gift",
+      "match": "Galaxy",
+      "minCount": 1,
+      "everyN": 1,
+      "repeat": true,
+      "maxRepeat": 10,
+      "event": "roulette",
+      "params": {},
+      "cooldownSeconds": 0,
+      "chaos": 0.0
+    },
+    {
+      "enabled": false,
+      "type": "command",
+      "match": "lava",
+      "minCount": 1,
+      "everyN": 1,
+      "repeat": true,
+      "maxRepeat": 10,
+      "event": "lava_chunk",
+      "params": {},
+      "cooldownSeconds": 60,
+      "chaos": 0.0
+    }
+  ],
+  "inboxCapacity": 2000,
+  "pendingCapacity": 200,
+  "maxEventsPerTick": 4,
+  "maxEventsPerSecond": 8.0,
+  "maxWaitSeconds": 120,
+  "maxConcurrentDisasters": 1,
+  "maxActiveBosses": 1,
+  "maxTempEntities": 150,
+  "tempEntityLifetimeSeconds": 120,
+  "maxWithers": 2,
+  "maxWardens": 3,
+  "restoreSnapshotChunks": 18,
+  "chaosMax": 100.0,
+  "chaosDecayPerSecond": 0.5,
+  "chaosCooldownSeconds": 30,
+  "chaosEvent": "roulette",
+  "chaosPerTrigger": {
+    "gift": 4.0,
+    "like": 0.02,
+    "follow": 2.0,
+    "share": 3.0,
+    "chat": 0.1,
+    "subscribe": 10.0
+  },
+  "roulette": {
+    "meteor_shower": 20,
+    "creeper_avalanche": 20,
+    "mob_tornado": 15,
+    "gravity_chaos": 15,
+    "tnt_rain": 10,
+    "anvil_rain": 15,
+    "nuke": 5
+  },
+  "autoRouletteSeconds": 0,
+  "combos": [
+    {
+      "enabled": true,
+      "name": "Storm Front",
+      "events": [
+        "lightning",
+        "levitation"
+      ],
+      "withinSeconds": 10,
+      "then": "gravity_chaos",
+      "cooldownSeconds": 60
+    },
+    {
+      "enabled": true,
+      "name": "Creeper Party",
+      "events": [
+        "spawn_hostiles",
+        "tnt_chunk"
+      ],
+      "withinSeconds": 15,
+      "then": "creeper_avalanche",
+      "cooldownSeconds": 60
+    },
+    {
+      "enabled": true,
+      "name": "Doomsday",
+      "events": [
+        "meteor_shower",
+        "tnt_rain"
+      ],
+      "withinSeconds": 30,
+      "then": "apocalypse",
+      "cooldownSeconds": 60
+    }
+  ],
+  "sequences": {
+    "apocalypse": [
+      {
+        "event": "blindness",
+        "delaySeconds": 0.0,
+        "params": {}
+      },
+      {
+        "event": "lightning",
+        "delaySeconds": 1.0,
+        "params": {}
+      },
+      {
+        "event": "meteor_shower",
+        "delaySeconds": 3.0,
+        "params": {}
+      },
+      {
+        "event": "spawn_hostiles",
+        "delaySeconds": 18.0,
+        "params": {}
+      },
+      {
+        "event": "creeper_avalanche",
+        "delaySeconds": 20.0,
+        "params": {}
+      },
+      {
+        "event": "tnt_rain",
+        "delaySeconds": 32.0,
+        "params": {}
+      },
+      {
+        "event": "nuke",
+        "delaySeconds": 46.0,
+        "params": {}
+      }
+    ]
+  },
+  "tikfinityEnabled": true,
+  "tikfinityUrl": "ws://127.0.0.1:21213/"
+}

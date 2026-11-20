@@ -1,0 +1,392 @@
+{
+  "enabled": true,
+  "paidAlerts": true,
+  "freeAlerts": false,
+  "commandEventsArePaid": true,
+  "showFailed": true,
+  "announceRngOutcome": false,
+  "chaosMeterAlerts": true,
+  "useDisplayName": false,
+  "viewers": "EVERYONE",
+  "displaySeconds": 4.0,
+  "minDisplaySeconds": 1.5,
+  "maxVisible": 2,
+  "maxPending": 40,
+  "groupWindowSeconds": 4.0,
+  "highValueDiamonds": 100,
+  "resendOnJoinSeconds": 8,
+  "anchor": "TOP_CENTER",
+  "offsetX": 0,
+  "offsetY": 4,
+  "scale": 1.0,
+  "nameScale": 1.6,
+  "opacity": 0.85,
+  "intensity": 1.0,
+  "particles": true,
+  "avoidRng": true,
+  "verticalSafeArea": true,
+  "maxScreenHeight": 0.38,
+  "nameColor": "#FFFFFF",
+  "showGiftLine": true,
+  "feedVisible": true,
+  "feedSize": 4,
+  "sounds": true,
+  "volume": 0.8,
+  "styleSounds": {
+    "HOLO": "minecraft:block.amethyst_block.chime",
+    "NUCLEAR": "minecraft:block.beacon.activate",
+    "LEGENDARY": "minecraft:ui.toast.challenge_complete",
+    "GLITCH": "minecraft:block.sculk_sensor.clicking",
+    "CRACK": "minecraft:block.deepslate.break",
+    "FIRE": "minecraft:item.firecharge.use",
+    "PORTAL": "minecraft:block.portal.trigger",
+    "SONIC": "minecraft:entity.warden.sonic_charge",
+    "STORM": "minecraft:entity.lightning_bolt.thunder",
+    "HEAL": "minecraft:entity.player.levelup"
+  },
+  "fallback": {
+    "text": "{USER} TRIGGERED {EVENT}!",
+    "style": "HOLO",
+    "color": "#33E1FF",
+    "icon": "minecraft:nether_star",
+    "priority": 1
+  },
+  "templates": {
+    "clear_chunk": {
+      "text": "{USER} DELETED YOUR CHUNK!",
+      "style": "CRACK",
+      "color": "#FF3B3B",
+      "icon": "minecraft:structure_void",
+      "priority": 2
+    },
+    "clear9": {
+      "text": "{USER} DELETED 9 CHUNKS!",
+      "style": "CRACK",
+      "color": "#FF3B3B",
+      "icon": "minecraft:structure_void",
+      "priority": 2
+    },
+    "lava_chunk": {
+      "text": "{USER} TURNED YOUR CHUNK INTO LAVA!",
+      "style": "FIRE",
+      "color": "#FF7A1A",
+      "icon": "minecraft:lava_bucket",
+      "priority": 2
+    },
+    "water_chunk": {
+      "text": "{USER} FLOODED YOUR CHUNK!",
+      "style": "HOLO",
+      "color": "#3B9BFF",
+      "icon": "minecraft:water_bucket",
+      "priority": 1
+    },
+    "tnt_chunk": {
+      "text": "{USER} FILLED YOUR CHUNK WITH TNT!",
+      "style": "NUCLEAR",
+      "color": "#FF3B3B",
+      "icon": "minecraft:tnt",
+      "priority": 2
+    },
+    "cobweb_chunk": {
+      "text": "{USER} WEBBED YOUR CHUNK!",
+      "style": "GLITCH",
+      "color": "#D9D9D9",
+      "icon": "minecraft:cobweb",
+      "priority": 1
+    },
+    "bedrock_chunk": {
+      "text": "{USER} TURNED YOUR CHUNK TO BEDROCK!",
+      "style": "CRACK",
+      "color": "#9A9A9A",
+      "icon": "minecraft:bedrock",
+      "priority": 1
+    },
+    "random_chunk": {
+      "text": "{USER} RANDOMIZED YOUR CHUNK!",
+      "style": "HOLO",
+      "color": "#33E1FF",
+      "icon": "minecraft:grass_block",
+      "priority": 1
+    },
+    "swap_chunk": {
+      "text": "{USER} SWAPPED YOUR CHUNK!",
+      "style": "HOLO",
+      "color": "#33E1FF",
+      "icon": "minecraft:diamond_block",
+      "priority": 1
+    },
+    "chunk_shuffle": {
+      "text": "{USER} SHUFFLED YOUR CHUNK!",
+      "style": "GLITCH",
+      "color": "#B45CFF",
+      "icon": "minecraft:chorus_fruit",
+      "priority": 1
+    },
+    "chunk_restore": {
+      "text": "{USER} RESTORED YOUR CHUNK!",
+      "style": "HEAL",
+      "color": "#2FE08A",
+      "icon": "minecraft:grass_block",
+      "priority": 1
+    },
+    "chunk_prison": {
+      "text": "{USER} LOCKED YOU IN A CHUNK PRISON!",
+      "style": "CRACK",
+      "color": "#9FD7FF",
+      "icon": "minecraft:glass",
+      "priority": 2
+    },
+    "jail": {
+      "text": "{USER} SENT YOU TO JAIL!",
+      "style": "CRACK",
+      "color": "#C0C0C0",
+      "icon": "minecraft:iron_bars",
+      "priority": 2
+    },
+    "clear_inventory": {
+      "text": "{USER} CLEARED YOUR INVENTORY!",
+      "style": "GLITCH",
+      "color": "#FF3B3B",
+      "icon": "minecraft:lava_bucket",
+      "priority": 2
+    },
+    "god_kit": {
+      "text": "{USER} GAVE YOU A GOD KIT!",
+      "style": "LEGENDARY",
+      "color": "#FFC83D",
+      "icon": "minecraft:netherite_chestplate",
+      "priority": 2
+    },
+    "randomize_inventory": {
+      "text": "{USER} SCRAMBLED YOUR INVENTORY!",
+      "style": "GLITCH",
+      "color": "#B45CFF",
+      "icon": "minecraft:chest",
+      "priority": 1
+    },
+    "drop_held": {
+      "text": "{USER} MADE YOU DROP YOUR ITEM!",
+      "style": "GLITCH",
+      "color": "#FF7A1A",
+      "icon": "minecraft:dropper",
+      "priority": 1
+    },
+    "drop_inventory": {
+      "text": "{USER} DROPPED YOUR WHOLE INVENTORY!",
+      "style": "GLITCH",
+      "color": "#FF3B3B",
+      "icon": "minecraft:hopper",
+      "priority": 2
+    },
+    "launch": {
+      "text": "{USER} LAUNCHED YOU INTO THE SKY!",
+      "style": "STORM",
+      "color": "#33E1FF",
+      "icon": "minecraft:firework_rocket",
+      "priority": 1
+    },
+    "lightning": {
+      "text": "{USER} SMITED YOU WITH LIGHTNING!",
+      "style": "STORM",
+      "color": "#E8F0FF",
+      "icon": "minecraft:lightning_rod",
+      "priority": 1
+    },
+    "blindness": {
+      "text": "{USER} BLINDED YOU!",
+      "style": "GLITCH",
+      "color": "#7A5CFF",
+      "icon": "minecraft:ink_sac",
+      "priority": 1
+    },
+    "slowness": {
+      "text": "{USER} SLOWED YOU DOWN!",
+      "style": "HOLO",
+      "color": "#8FA3B8",
+      "icon": "minecraft:cobweb",
+      "priority": 1
+    },
+    "levitation": {
+      "text": "{USER} MADE YOU FLOAT!",
+      "style": "STORM",
+      "color": "#E9C8FF",
+      "icon": "minecraft:shulker_shell",
+      "priority": 1
+    },
+    "tp_nether": {
+      "text": "{USER} SENT YOU TO THE NETHER!",
+      "style": "FIRE",
+      "color": "#FF7A1A",
+      "icon": "minecraft:netherrack",
+      "priority": 2
+    },
+    "tp_end": {
+      "text": "{USER} SENT YOU TO THE END!",
+      "style": "PORTAL",
+      "color": "#B45CFF",
+      "icon": "minecraft:ender_eye",
+      "priority": 2
+    },
+    "tp_random": {
+      "text": "{USER} TELEPORTED YOU!",
+      "style": "PORTAL",
+      "color": "#B45CFF",
+      "icon": "minecraft:ender_pearl",
+      "priority": 1
+    },
+    "kill_player": {
+      "text": "{USER} KILLED YOU!",
+      "style": "NUCLEAR",
+      "color": "#FF3B3B",
+      "icon": "minecraft:skeleton_skull",
+      "priority": 2
+    },
+    "spawn_hostiles": {
+      "text": "{USER} SPAWNED {AMOUNT} MOB{S}!",
+      "style": "HOLO",
+      "color": "#FF3B3B",
+      "icon": "minecraft:zombie_head",
+      "priority": 1
+    },
+    "spawn_wardens": {
+      "text": "{USER} SPAWNED {AMOUNT} WARDEN{S}!",
+      "style": "SONIC",
+      "color": "#2E6BFF",
+      "icon": "minecraft:sculk_shrieker",
+      "priority": 2
+    },
+    "spawn_withers": {
+      "text": "{USER} SUMMONED {AMOUNT} WITHER{S}!",
+      "style": "NUCLEAR",
+      "color": "#5A5A5A",
+      "icon": "minecraft:wither_skeleton_skull",
+      "priority": 3
+    },
+    "heal": {
+      "text": "{USER} HEALED YOU!",
+      "style": "HEAL",
+      "color": "#2FE08A",
+      "icon": "minecraft:glistering_melon_slice",
+      "priority": 1
+    },
+    "give_item": {
+      "text": "{USER} SENT YOU A GIFT!",
+      "style": "LEGENDARY",
+      "color": "#FFC83D",
+      "icon": "minecraft:chest",
+      "priority": 1
+    },
+    "effect": {
+      "text": "{USER} GAVE YOU A POTION EFFECT!",
+      "style": "HEAL",
+      "color": "#14D6C4",
+      "icon": "minecraft:potion",
+      "priority": 1
+    },
+    "invincibility": {
+      "text": "{USER} MADE YOU INVINCIBLE!",
+      "style": "LEGENDARY",
+      "color": "#FFC83D",
+      "icon": "minecraft:enchanted_golden_apple",
+      "priority": 2
+    },
+    "regeneration": {
+      "text": "{USER} GAVE YOU REGENERATION!",
+      "style": "HEAL",
+      "color": "#2FE08A",
+      "icon": "minecraft:ghast_tear",
+      "priority": 1
+    },
+    "protection": {
+      "text": "{USER} PROTECTED YOU!",
+      "style": "HEAL",
+      "color": "#14D6C4",
+      "icon": "minecraft:shield",
+      "priority": 1
+    },
+    "diamond_gear": {
+      "text": "{USER} GAVE YOU DIAMOND GEAR!",
+      "style": "LEGENDARY",
+      "color": "#4FE6FF",
+      "icon": "minecraft:diamond_chestplate",
+      "priority": 2
+    },
+    "clear_mobs": {
+      "text": "{USER} WIPED OUT THE MOBS!",
+      "style": "HEAL",
+      "color": "#2FE08A",
+      "icon": "minecraft:diamond_sword",
+      "priority": 1
+    },
+    "meteor_shower": {
+      "text": "{USER} STARTED A METEOR SHOWER!",
+      "style": "FIRE",
+      "color": "#FF7A1A",
+      "icon": "minecraft:fire_charge",
+      "priority": 2
+    },
+    "creeper_avalanche": {
+      "text": "{USER} UNLEASHED A CREEPER AVALANCHE!",
+      "style": "NUCLEAR",
+      "color": "#4CFF4C",
+      "icon": "minecraft:creeper_head",
+      "priority": 2
+    },
+    "mob_tornado": {
+      "text": "{USER} SUMMONED A MOB TORNADO!",
+      "style": "STORM",
+      "color": "#B0C4DE",
+      "icon": "minecraft:zombie_head",
+      "priority": 2
+    },
+    "gravity_chaos": {
+      "text": "{USER} BROKE GRAVITY!",
+      "style": "PORTAL",
+      "color": "#B45CFF",
+      "icon": "minecraft:feather",
+      "priority": 2
+    },
+    "tnt_rain": {
+      "text": "{USER} MADE IT RAIN TNT!",
+      "style": "NUCLEAR",
+      "color": "#FF3B3B",
+      "icon": "minecraft:tnt",
+      "priority": 2
+    },
+    "anvil_rain": {
+      "text": "{USER} MADE IT RAIN ANVILS!",
+      "style": "CRACK",
+      "color": "#9A9A9A",
+      "icon": "minecraft:anvil",
+      "priority": 2
+    },
+    "nuke": {
+      "text": "{USER} JUST NUKED YOU!",
+      "style": "NUCLEAR",
+      "color": "#FF3B3B",
+      "icon": "minecraft:end_crystal",
+      "priority": 3
+    },
+    "apocalypse": {
+      "text": "{USER} STARTED THE APOCALYPSE!",
+      "style": "NUCLEAR",
+      "color": "#FF3B3B",
+      "icon": "minecraft:wither_skeleton_skull",
+      "priority": 3
+    },
+    "roulette": {
+      "text": "{USER} SPUN THE DISASTER ROULETTE!",
+      "style": "PORTAL",
+      "color": "#FFC83D",
+      "icon": "minecraft:nether_star",
+      "priority": 2
+    },
+    "rng_spin": {
+      "text": "{USER} ACTIVATED LEGENDARY RNG!",
+      "style": "LEGENDARY",
+      "color": "#FFC83D",
+      "icon": "minecraft:nether_star",
+      "priority": 2
+    }
+  }
+}

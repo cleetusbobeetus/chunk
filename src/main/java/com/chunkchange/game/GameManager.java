@@ -1,0 +1,1557 @@
+package com.chunkchange.game;
+
+import com.chunkchange.BlockVoteMatcher;
+import com.chunkchange.ChunkChange;
+import com.chunkchange.ChunkChangeManager;
+import com.chunkchange.ChunkChangeManager.Outcome;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.projectile.LargeFireball;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.Item;
+import net.minecraft.core.particles.ParticleTypes;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Interactive game runtime: TikTok triggers -> bounded queue -> events executed on the SERVER THREAD.
+ * World edits use the per-tick budget of {@link ChunkChangeManager}; disasters are spread over ticks,
+ * limited in number, and every spawned entity is tracked and cleaned up.
+ */
+public final class GameManager {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final Gson COMPACT = new GsonBuilder().disableHtmlEscaping().create();
+    public static final String TEMP_TAG = "chunkchange_temp";
+
+    private static EventsConfig cfg = new EventsConfig();
+    private static final Random RND = new Random();
+
+    private static final EventQueue QUEUE = new EventQueue(new EventQueue.Limits() {
+        public int inboxCapacity() { return cfg.inboxCapacity; }
+        public int pendingCapacity() { return cfg.pendingCapacity; }
+        public int maxPerTick() { return cfg.maxEventsPerTick; }
+        public double maxPerSecond() { return cfg.maxEventsPerSecond; }
+        public int minIntervalTicks(String id) { return cfg.cooldownFor(id) * 20; }
+        public int maxWaitTicks() { return cfg.maxWaitSeconds * 20; }
+    });
+
+    // live TikTok events from other threads (TikFinity socket) -> drained on the server thread
+    private static final ConcurrentLinkedQueue<TriggerEngine.LiveEvent> LIVE = new ConcurrentLinkedQueue<>();
+    private static final AtomicInteger LIVE_SIZE = new AtomicInteger();
+    private static final int LIVE_CAP = 5000;
+    private static long liveDropped = 0;
+
+    private static final TriggerEngine TRIGGERS = new TriggerEngine();
+    private static final Chaos.Meter CHAOS = new Chaos.Meter();
+    private static final Chaos.ComboDetector COMBOS = new Chaos.ComboDetector();
+    private static SurvivalStats stats = new SurvivalStats();
+
+    private static long tick = 0;
+    private static long lastAutoRouletteTick = 0;
+    private static boolean stopped = false;      // emergency stop latch (cleared by resumeAll)
+    private static MinecraftServer server;
+
+    // ---- live feed for the dashboard ----
+    public record FeedLine(long at, String kind, String text) {}
+    private static final ArrayDeque<FeedLine> FEED = new ArrayDeque<>();
+    private static long feedSeq = 0;
+    private static String lastGift = "";
+    private static long liveEventsSeen = 0;
+
+    // ---- temporary entities ----
+    private record Temp(ServerLevel level, UUID id, long expireTick, String type) {}
+    private static final ArrayDeque<Temp> TEMPS = new ArrayDeque<>();
+
+    // =====================================================================
+    //  lifecycle + config
+    // =====================================================================
+
+    private static Path cfgPath() { return FabricLoader.getInstance().getConfigDir().resolve("chunkchange-events.json"); }
+    private static Path statsPath() { return FabricLoader.getInstance().getConfigDir().resolve("chunkchange-stats.json"); }
+
+    public static synchronized void loadConfig() {
+        EventsConfig loaded = null;
+        try {
+            if (Files.exists(cfgPath())) loaded = GSON.fromJson(Files.readString(cfgPath(), StandardCharsets.UTF_8), EventsConfig.class);
+        } catch (Exception e) {
+            ChunkChange.LOG.error("[ChunkChange] chunkchange-events.json is invalid ({}); defaults used, backup saved as .broken", e.getMessage());
+            try { Files.copy(cfgPath(), cfgPath().resolveSibling("chunkchange-events.json.broken"), StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) { }
+        }
+        cfg = loaded == null ? new EventsConfig() : loaded;
+        for (String f : cfg.validate()) ChunkChange.LOG.warn("[ChunkChange] events config corrected: {}", f);
+        Snapshots.setMaxChunks(cfg.restoreSnapshotChunks);
+        saveConfig();
+    }
+
+    public static synchronized void saveConfig() {
+        try {
+            cfg.validate();
+            Files.createDirectories(cfgPath().getParent());
+            Path tmp = cfgPath().resolveSibling("chunkchange-events.json.tmp");
+            Files.writeString(tmp, GSON.toJson(cfg), StandardCharsets.UTF_8);
+            Files.move(tmp, cfgPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            ChunkChange.LOG.error("[ChunkChange] Could not save events config: {}", e.toString());
+        }
+    }
+
+    /** Replace the whole events config from JSON (dashboard editor). @return list of corrections or an error. */
+    public static synchronized List<String> applyConfigJson(String json) {
+        EventsConfig c = GSON.fromJson(json, EventsConfig.class);
+        if (c == null) throw new IllegalArgumentException("empty config");
+        List<String> fixes = c.validate();
+        cfg = c;
+        Snapshots.setMaxChunks(cfg.restoreSnapshotChunks);
+        saveConfig();
+        feed("config", "Event settings saved" + (fixes.isEmpty() ? "" : " (" + fixes.size() + " corrections)"));
+        return fixes;
+    }
+
+    public static String configJson() { return GSON.toJson(cfg); }
+    public static EventsConfig config() { return cfg; }
+
+    public static void onServerStarted(MinecraftServer s) {
+        server = s;
+        tick = 0;
+        stopped = false;
+        QUEUE.clear();
+        QUEUE.setPaused(false);
+        CHAOS.reset();
+        TRIGGERS.resetSession();
+        TEMPS.clear();
+        RestoreJournal.recover(s);
+        try {
+            if (Files.exists(statsPath())) {
+                SurvivalStats loaded = GSON.fromJson(Files.readString(statsPath(), StandardCharsets.UTF_8), SurvivalStats.class);
+                if (loaded != null && loaded.players != null) stats = loaded;
+            }
+        } catch (Exception e) {
+            ChunkChange.LOG.warn("[ChunkChange] Could not read survival stats: {}", e.toString());
+        }
+        if (cfg.tikfinityEnabled) TikFinityClient.start(cfg.tikfinityUrl);
+        feed("system", "Server ready - " + EventCatalog.all().size() + " events available");
+    }
+
+    public static void onServerStopping(MinecraftServer s) {
+        TikFinityClient.stop();
+        endAllDisasters();
+        removeAllTemps();
+        QUEUE.clear();
+        saveStats();
+        server = null;
+    }
+
+    private static void saveStats() {
+        try {
+            Files.createDirectories(statsPath().getParent());
+            Files.writeString(statsPath(), GSON.toJson(stats), StandardCharsets.UTF_8);
+        } catch (Exception ignored) { }
+    }
+
+    // =====================================================================
+    //  intake (thread-safe)
+    // =====================================================================
+
+    /** Queue an event by id. Thread-safe. */
+    /** Nukes skip the caps, expiry, cooldown drop and rate limit (they are spaced by their own gap). */
+    private static boolean neverDrop(String eventId) { return "nuke".equals(eventId); }
+
+    public static boolean submit(String eventId, Map<String, String> params, String source, String user) {
+        if (!EventCatalog.exists(eventId)) return false;
+        boolean ok = QUEUE.submit(new EventQueue.Request(eventId, params, source, user, 0, neverDrop(eventId)));
+        if (!ok) feed("drop", "Queue full - dropped " + eventId + " from " + source);
+        return ok;
+    }
+
+    private static void submitAt(String eventId, Map<String, String> params, String source, String user, long atTick) {
+        QUEUE.submit(new EventQueue.Request(eventId, params, source, user, atTick, neverDrop(eventId)));
+    }
+
+    /** A TikTok LIVE event from TikFinity (socket) or a /chunkchange trigger command. Thread-safe. */
+    public static boolean onLiveEvent(TriggerEngine.LiveEvent ev) {
+        if (ev == null) return false;
+        if (LIVE_SIZE.incrementAndGet() > LIVE_CAP) {
+            LIVE_SIZE.decrementAndGet();
+            synchronized (GameManager.class) { liveDropped++; }
+            return false;
+        }
+        LIVE.add(ev);
+        return true;
+    }
+
+    // =====================================================================
+    //  feed
+    // =====================================================================
+
+    public static void feed(String kind, String text) {
+        synchronized (FEED) {
+            FEED.addLast(new FeedLine(System.currentTimeMillis(), kind, text));
+            while (FEED.size() > 120) FEED.removeFirst();
+            feedSeq++;
+        }
+    }
+
+    public static List<FeedLine> feedSnapshot() {
+        synchronized (FEED) { return new ArrayList<>(FEED); }
+    }
+
+    public static long feedSeq() { synchronized (FEED) { return feedSeq; } }
+
+    // =====================================================================
+    //  tick
+    // =====================================================================
+
+    public static void tick(MinecraftServer s) {
+        server = s;
+        tick++;
+        try { drainLive(); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Trigger processing failed", e); }
+        try { tickChaos(); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Chaos tick failed", e); }
+
+        if (!stopped) {
+            List<EventQueue.Request> ready;
+            try {
+                ready = QUEUE.poll(tick, GameManager::canStart);
+            } catch (Exception e) {
+                ChunkChange.LOG.error("[ChunkChange] Event queue failed", e);
+                ready = List.of();
+            }
+            for (EventQueue.Request r : ready) {
+                try {
+                    execute(r);
+                } catch (Exception e) {
+                    ChunkChange.LOG.error("[ChunkChange] Event {} failed", r.eventId(), e);
+                    feed("error", r.eventId() + " failed: " + e.getClass().getSimpleName());
+                }
+            }
+        }
+        try { tickDisasters(); } catch (Exception e) {
+            ChunkChange.LOG.error("[ChunkChange] Disaster tick failed - ending all disasters", e);
+            endAllDisasters();
+        }
+        if (tick % 20 == 0) {
+            try { cleanupTemps(false); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Entity cleanup failed", e); }
+        }
+        if (tick % 1200 == 0) saveStats();
+        if (tick % 5 == 0) publishState();
+    }
+
+    private static void drainLive() {
+        TriggerEngine.LiveEvent ev;
+        int n = 0;
+        while (n++ < 500 && (ev = LIVE.poll()) != null) {
+            LIVE_SIZE.decrementAndGet();
+            liveEventsSeen++;
+            if (ev.type().equals("gift")) lastGift = ev.user() + " sent " + ev.giftName() + " x" + ev.count();
+            if (!cfg.triggersEnabled || stopped) continue;
+            long now = System.currentTimeMillis();
+            List<TriggerEngine.Fired> fired = TRIGGERS.handle(ev, cfg.mappings, now);
+            // chaos meter from raw interaction
+            if (cfg.chaosEnabled) {
+                Double per = cfg.chaosPerTrigger.get(ev.type());
+                if (per != null && !(ev.type().equals("gift") && ev.streakable() && !ev.streakEnd())) {
+                    addChaos(per * ev.count(), ev.user());
+                }
+            }
+            com.chunkchange.alert.Attribution att = null;
+            if (!fired.isEmpty()) {
+                att = com.chunkchange.alert.AlertManager.register(ev.user(), ev.nickname(), ev.type().equals("gift") ? ev.giftName() : "",
+                        ev.type().equals("gift") ? ev.count() : 0, ev.diamonds(), "tiktok:" + ev.type(), ev.paid(), ev.msgId());
+            }
+            for (TriggerEngine.Fired f : fired) {
+                Map<String, String> p = new LinkedHashMap<>(f.mapping().params);
+                p.put(com.chunkchange.alert.Attribution.PARAM, Long.toString(att.id()));
+                p.putIfAbsent("by", att.shown(com.chunkchange.alert.AlertManager.config().useDisplayName));
+                for (int i = 0; i < f.times(); i++) {
+                    if (!submit(f.mapping().event, p, "tiktok:" + ev.type(), ev.user())) {
+                        com.chunkchange.alert.AlertManager.onExecuted(f.mapping().event, p, false, "event queue full", "tiktok:" + ev.type());
+                    }
+                }
+                if (f.mapping().chaos > 0) addChaos(f.mapping().chaos * f.times(), ev.user());
+                feed("trigger", describe(ev) + " -> " + label(f.mapping().event) + (f.times() > 1 ? " x" + f.times() : ""));
+            }
+        }
+    }
+
+    private static String describe(TriggerEngine.LiveEvent ev) {
+        return switch (ev.type()) {
+            case "gift" -> ev.user() + " gift " + ev.giftName() + " x" + ev.count();
+            case "like" -> ev.user() + " liked x" + ev.count();
+            case "chat" -> ev.user() + ": " + (ev.text().length() > 40 ? ev.text().substring(0, 40) + "..." : ev.text());
+            default -> ev.user() + " " + ev.type();
+        };
+    }
+
+    // =====================================================================
+    //  chaos meter / roulette
+    // =====================================================================
+
+    public static void addChaos(double points, String by) {
+        if (!cfg.chaosEnabled || stopped) return;
+        if (CHAOS.add(points, cfg.chaosMax, System.currentTimeMillis(), cfg.chaosCooldownSeconds)) {
+            feed("chaos", "CHAOS METER FULL -> " + label(cfg.chaosEvent));
+            com.chunkchange.alert.Attribution att = com.chunkchange.alert.AlertManager.register("CHAOS METER", "", "", 0, 0, "chaos", false, "");
+            Map<String, String> cp = new LinkedHashMap<>();
+            cp.put("by", "chaos meter");
+            cp.put(com.chunkchange.alert.Attribution.PARAM, Long.toString(att.id()));
+            submit(cfg.chaosEvent, cp, "chaos", by);
+        }
+    }
+
+    private static void tickChaos() {
+        if (tick % 20 == 0 && cfg.chaosEnabled) CHAOS.decay(cfg.chaosDecayPerSecond, 1.0);
+        if (cfg.rouletteEnabled && cfg.autoRouletteSeconds > 0 && cfg.triggersEnabled && !stopped
+                && tick - lastAutoRouletteTick >= cfg.autoRouletteSeconds * 20L) {
+            lastAutoRouletteTick = tick;
+            submit("roulette", Map.of(), "auto-roulette", "");
+        }
+    }
+
+    // =====================================================================
+    //  controls
+    // =====================================================================
+
+    /** One-click emergency stop: queue cleared, disasters ended, temp mobs removed, voting stopped, jobs cancelled. */
+    public static String emergencyStop(String by) {
+        stopped = true;
+        QUEUE.clear();
+        LIVE.clear();
+        LIVE_SIZE.set(0);
+        endAllDisasters();
+        int removed = removeAllTemps();
+        com.chunkchange.rng.RngManager.stop(by);
+        Outcome r = ChunkChangeManager.reset(by);
+        CHAOS.reset();
+        feed("stop", "EMERGENCY STOP by " + by + ": " + r.message() + ", " + removed + " event mobs removed");
+        ChunkChange.LOG.warn("[ChunkChange] EMERGENCY STOP by {}", by);
+        return "Emergency stop done. Events are blocked until you press Resume events.";
+    }
+
+    public static String resumeAll(String by) {
+        stopped = false;
+        QUEUE.setPaused(false);
+        feed("system", "Events resumed by " + by);
+        return "Events resumed";
+    }
+
+    public static void setQueuePaused(boolean p) {
+        QUEUE.setPaused(p);
+        feed("system", p ? "Event queue paused (events wait)" : "Event queue running");
+    }
+
+    public static boolean isStopped() { return stopped; }
+
+    // =====================================================================
+    //  execution
+    // =====================================================================
+
+    private static String label(String id) {
+        EventCatalog.Def d = EventCatalog.get(id);
+        return d == null ? id : d.label();
+    }
+
+    /** Nukes may spam into the queue, but each new nuke waits this long after the previous one ends. */
+    private static final int NUKE_GAP_TICKS = 3 * 20;
+    private static long nukeReadyTick = 0;
+
+    /**
+     * Gate for the queue. Nukes run one at a time with the gap after each one ends, and never block other events.
+     * Other disasters keep the configured limit; everything else runs.
+     */
+    private static boolean canStart(EventQueue.Request r) {
+        EventCatalog.Def d = EventCatalog.get(r.eventId());
+        if (d == null) return true;
+        if ("nuke".equals(r.eventId())) return tick >= nukeReadyTick && !nukeRunning();
+        if (d.disaster()) return otherDisasterCount() < cfg.maxConcurrentDisasters;
+        return true;
+    }
+
+    private static boolean nukeRunning() {
+        for (Disaster d : DISASTERS) if (d instanceof Nuke) return true;
+        return false;
+    }
+
+    private static int otherDisasterCount() {
+        int n = 0;
+        for (Disaster d : DISASTERS) if (!(d instanceof Nuke)) n++;
+        return n;
+    }
+
+    private static Map<String, String> params(EventCatalog.Def d, Map<String, String> request) {
+        Map<String, String> m = new LinkedHashMap<>(d.defaults());
+        m.putAll(cfg.paramsFor(d.id()));
+        m.putAll(request);
+        return m;
+    }
+
+    private static int i(Map<String, String> p, String k, int def, int lo, int hi) {
+        try { return Math.max(lo, Math.min(hi, (int) Math.round(Double.parseDouble(p.getOrDefault(k, "" + def))))); }
+        catch (Exception e) { return def; }
+    }
+
+    private static double d(Map<String, String> p, String k, double def, double lo, double hi) {
+        try { double v = Double.parseDouble(p.getOrDefault(k, "" + def)); return Double.isNaN(v) ? def : Math.max(lo, Math.min(hi, v)); }
+        catch (Exception e) { return def; }
+    }
+
+    private static boolean b(Map<String, String> p, String k) {
+        return "true".equalsIgnoreCase(p.getOrDefault(k, "false")) || "1".equals(p.get(k));
+    }
+
+    private static List<ServerPlayer> players(String who) {
+        List<ServerPlayer> out = new ArrayList<>();
+        if (server == null) return out;
+        String w = who == null ? "target" : who.toLowerCase(Locale.ROOT);
+        if (w.equals("all")) {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) if (alive(p)) out.add(p);
+        } else if (w.equals("random")) {
+            List<ServerPlayer> all = new ArrayList<>();
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) if (alive(p)) all.add(p);
+            if (!all.isEmpty()) out.add(all.get(RND.nextInt(all.size())));
+        } else if (!w.equals("target")) {
+            ServerPlayer p = server.getPlayerList().getPlayerByName(who);
+            if (alive(p)) out.add(p);
+        } else {
+            ServerPlayer p = ChunkChangeManager.getTarget(server);
+            if (alive(p)) out.add(p);
+        }
+        return out;
+    }
+
+    private static boolean alive(ServerPlayer p) {
+        return p != null && !p.isRemoved() && !p.isDeadOrDying() && !p.isSpectator();
+    }
+
+    private static ServerPlayer target() {
+        List<ServerPlayer> l = players("target");
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** Execute one event on the server thread. */
+    private static void execute(EventQueue.Request r) {
+        EventCatalog.Def def = EventCatalog.get(r.eventId());
+        if (def == null) return;
+        if (!cfg.isEnabled(def.id())) {
+            feed("skip", def.label() + " is disabled");
+            return;
+        }
+        Map<String, String> p = params(def, r.params());
+        String by = p.getOrDefault("by", r.user().isEmpty() ? r.source() : r.user());
+        String result = run(def, p, by);
+        boolean ok = result.startsWith("OK");
+        if (r.params().containsKey("_rngSpin")) {
+            com.chunkchange.rng.RngManager.onEffectResult(r.params().get("_rngSpin"), ok, result.replaceFirst("^(OK|FAIL): ?", ""));
+        }
+        feed(ok ? "event" : "fail", def.label() + (by.isEmpty() ? "" : " (" + by + ")") + ": " + result.replaceFirst("^(OK|FAIL): ?", ""));
+        try {
+            com.chunkchange.alert.AlertManager.onExecuted(def.id(), p, ok, result.replaceFirst("^(OK|FAIL): ?", ""), r.source());
+        } catch (Exception e) {
+            ChunkChange.LOG.error("[ChunkChange] Username alert failed for {}", def.id(), e);
+        }
+        if (ok) ChunkChange.LOG.info("[ChunkChange] Event {} by {} via {}", def.id(), by, r.source());
+        if (ok && cfg.combosEnabled && Chaos.countsForCombos(r.source())) {
+            for (Chaos.ComboRule c : COMBOS.record(def.id(), System.currentTimeMillis(), cfg.combos)) {
+                feed("combo", "COMBO \"" + c.name + "\" -> " + label(c.then));
+                Map<String, String> cp = new LinkedHashMap<>();
+                cp.put("by", by);
+                com.chunkchange.alert.Attribution.inherit(r.params(), cp);
+                submit(c.then, cp, "combo:" + c.name, by);
+            }
+        }
+    }
+
+    private static String ok(String m) { return "OK: " + m; }
+    private static String fail(String m) { return "FAIL: " + m; }
+    private static String of(Outcome o) { return (o.ok() ? "OK: " : "FAIL: ") + o.message(); }
+
+    private static String run(EventCatalog.Def def, Map<String, String> p, String by) {
+        String id = def.id();
+        // ---------- meta ----------
+        if (id.equals("roulette")) {
+            if (!cfg.rouletteEnabled) return fail("roulette is disabled");
+            String pick = Chaos.roulette(cfg.roulette, k -> cfg.isEnabled(k), RND);
+            if (pick == null) return fail("no enabled disasters in the roulette");
+            Map<String, String> rp = new LinkedHashMap<>();
+            rp.put("by", by);
+            com.chunkchange.alert.Attribution.inherit(p, rp);
+            submit(pick, rp, "roulette", by);
+            return ok("landed on " + label(pick));
+        }
+        if (id.equals("rng_spin")) {
+            com.chunkchange.alert.Attribution a = com.chunkchange.alert.AlertManager.get(p.get(com.chunkchange.alert.Attribution.PARAM));
+            String who = a != null ? a.shown(com.chunkchange.alert.AlertManager.config().useDisplayName)
+                    : by.isEmpty() ? com.chunkchange.alert.Attribution.FALLBACK_NAME : by;
+            int ahead = com.chunkchange.rng.RngManager.queued() + (com.chunkchange.rng.RngManager.isBusy() ? 1 : 0);
+            String why = com.chunkchange.rng.RngManager.spin(who, "event", false, null, a == null ? "" : Long.toString(a.id()));
+            if (why == null && a != null) com.chunkchange.alert.AlertManager.onRngQueued(a, ahead);
+            return why == null ? ok("spin queued") : fail(why);
+        }
+        if (id.equals("apocalypse")) {
+            String name = p.getOrDefault("sequence", "apocalypse");
+            List<Chaos.Step> steps = cfg.sequences.get(name);
+            if (steps == null || steps.isEmpty()) return fail("sequence '" + name + "' not found");
+            for (Chaos.Step s : steps) {
+                Map<String, String> sp = new LinkedHashMap<>(s.params);
+                sp.putIfAbsent("by", by);
+                com.chunkchange.alert.Attribution.inherit(p, sp);
+                submitAt(s.event, sp, "sequence:" + name, by, tick + Math.round(s.delaySeconds * 20));
+            }
+            warnAll("☠ APOCALYPSE", "Survive " + steps.size() + " waves");
+            return ok("sequence started (" + steps.size() + " steps)");
+        }
+
+        // ---------- disasters ----------
+        if (def.disaster()) {
+            ServerPlayer t = target();
+            if (t == null) return fail("no living target player");
+            if (def.destructive()) {
+                String deny = ChunkChangeManager.protectionAt(t);
+                if (deny != null) return fail("protected: " + deny);
+            }
+            Disaster dis = switch (id) {
+                case "meteor_shower" -> new MeteorShower(t, p);
+                case "creeper_avalanche" -> new CreeperAvalanche(t, p);
+                case "mob_tornado" -> new MobTornado(t, p);
+                case "gravity_chaos" -> new GravityChaos(t, p);
+                case "tnt_rain" -> new TntRain(t, p);
+                case "anvil_rain" -> new AnvilRain(t, p);
+                case "nuke" -> new Nuke(t, p);
+                default -> null;
+            };
+            if (dis == null) return fail("unknown disaster");
+            startDisaster(dis);
+            return ok("started for " + (dis.ticksTotal / 20) + "s");
+        }
+
+        // ---------- chunk events ----------
+        if (def.category() == EventCatalog.Category.CHUNK) {
+            if (id.equals("jail")) return of(ChunkChangeManager.jail(server, by.isEmpty() ? "someone" : by));
+            if (id.equals("clear9")) return of(ChunkChangeManager.clear9(server, by));
+            ServerPlayer t = target();
+            if (t == null) return fail("no living target player");
+            int below = i(p, "below", -1, -1, 384), above = i(p, "above", -1, -1, 384);
+            return switch (id) {
+                case "clear_chunk" -> of(ChunkChangeManager.clearChunk(t, by));
+                case "lava_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.LAVA.defaultBlockState(), below, above, false, 1, false, "Lava chunk", by));
+                case "water_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.WATER.defaultBlockState(), below, above, false, 1, false, "Water chunk", by));
+                case "bedrock_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.BEDROCK.defaultBlockState(), below, above, false, 1, true, "Bedrock chunk", by));
+                case "cobweb_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.COBWEB.defaultBlockState(), below, above, true,
+                        d(p, "density", 0.35, 0, 1), true, "Cobweb chunk", by));
+                case "tnt_chunk" -> {
+                    Outcome o = ChunkChangeManager.chunkEdit(t, Blocks.TNT.defaultBlockState(), below, above, false, 1, true, "TNT chunk", by);
+                    if (o.ok() && b(p, "ignite")) {
+                        ServerLevel lvl = (ServerLevel) t.level();
+                        BlockPos at = t.blockPosition().below();
+                        PrimedTnt tnt = new PrimedTnt(lvl, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, null);
+                        tnt.setFuse(80);
+                        lvl.addFreshEntity(tnt);
+                        track(lvl, tnt, "tnt");
+                    }
+                    yield of(o);
+                }
+                case "random_chunk" -> {
+                    Block blk = BlockVoteMatcher.randomBlock(RND);
+                    if (blk == null) yield fail("vote pool is empty");
+                    yield of(ChunkChangeManager.chunkEdit(t, blk.defaultBlockState(), -1, -1, false, 1, true,
+                            BlockVoteMatcher.displayName(blk) + " chunk", by));
+                }
+                case "swap_chunk" -> {
+                    BlockState st = blockById(p.get("block"));
+                    if (st == null) yield fail("unknown block " + p.get("block"));
+                    yield of(ChunkChangeManager.manual(server, st, by));
+                }
+                case "chunk_shuffle" -> of(ChunkChangeManager.shuffleChunk(t, i(p, "below", 8, 0, 64), i(p, "above", 8, 0, 64), by));
+                case "chunk_restore" -> of(ChunkChangeManager.restoreChunk(t, by));
+                case "chunk_prison" -> of(ChunkChangeManager.chunkPrison(t, i(p, "seconds", 20, 1, 600), i(p, "height", 6, 3, 20), by));
+                default -> fail("unknown chunk event");
+            };
+        }
+
+        // ---------- player events ----------
+        if (id.startsWith("spawn_")) return spawnMobs(id, p, by);
+        if (id.equals("clear_mobs")) return clearMobs(p);
+        List<ServerPlayer> who = players(p.getOrDefault("who", "target"));
+        if (who.isEmpty()) return fail("no living player for who=" + p.getOrDefault("who", "target"));
+        int done = 0;
+        for (ServerPlayer pl : who) {
+            if (playerEvent(id, pl, p)) done++;
+        }
+        return done > 0 ? ok("applied to " + done + " player(s)") : fail("could not apply");
+    }
+
+    public static BlockState blockById(String raw) {
+        if (raw == null) return null;
+        ResourceLocation rl = ResourceLocation.tryParse(raw.trim().toLowerCase(Locale.ROOT));
+        if (rl == null) return null;
+        Optional<Block> b = BuiltInRegistries.BLOCK.getOptional(rl);
+        return b.map(Block::defaultBlockState).orElse(null);
+    }
+
+
+    public static Item itemById(String raw) {
+        if (raw == null) return null;
+        ResourceLocation rl = ResourceLocation.tryParse(raw.trim().toLowerCase(Locale.ROOT));
+        if (rl == null) return null;
+        Optional<Item> it = BuiltInRegistries.ITEM.getOptional(rl);
+        return it.filter(x -> x != Items.AIR).orElse(null);
+    }
+
+    public static Holder<MobEffect> effectById(String raw) {
+        if (raw == null) return null;
+        ResourceLocation rl = ResourceLocation.tryParse(raw.trim().toLowerCase(Locale.ROOT));
+        if (rl == null) return null;
+        Optional<MobEffect> e = BuiltInRegistries.MOB_EFFECT.getOptional(rl);
+        return e.map(BuiltInRegistries.MOB_EFFECT::wrapAsHolder).orElse(null);
+    }
+
+    /** Remove hostile mobs (anything that is an Enemy, incl. wardens/withers) around the target. */
+    private static String clearMobs(Map<String, String> p) {
+        ServerPlayer t = target();
+        if (t == null) return fail("no living target player");
+        ServerLevel level = (ServerLevel) t.level();
+        int r = i(p, "radius", 48, 4, 128);
+        AABB box = t.getBoundingBox().inflate(r);
+        List<Mob> mobs = level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Enemy && !m.isRemoved());
+        for (Mob m : mobs) {
+            level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY() + 0.5, m.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
+            m.discard();
+        }
+        return ok("removed " + mobs.size() + " hostile mobs");
+    }
+
+    /**
+     * RNG path: the viewer already SAW this outcome, so it must not be dropped by cooldowns or rate limits.
+     * Runs through the queue as a priority request (still waits if another disaster is active).
+     * @return null if accepted, else why it cannot run.
+     */
+    public static String submitPriority(String eventId, Map<String, String> params, String source, String user) {
+        if (!EventCatalog.exists(eventId)) return "unknown event " + eventId;
+        if (!cfg.isEnabled(eventId)) return label(eventId) + " is disabled in the event settings";
+        if (stopped) return "events are stopped (emergency stop)";
+        QUEUE.addPriority(new EventQueue.Request(eventId, params, source, user, 0, true), tick);
+        return null;
+    }
+
+    private static boolean playerEvent(String id, ServerPlayer pl, Map<String, String> p) {
+        ServerLevel level = (ServerLevel) pl.level();
+        switch (id) {
+            case "clear_inventory" -> pl.getInventory().clearContent();
+            case "god_kit" -> {
+                pl.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+                pl.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+                pl.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+                pl.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+                give(pl, new ItemStack(Items.NETHERITE_SWORD));
+                give(pl, new ItemStack(Items.NETHERITE_PICKAXE));
+                give(pl, new ItemStack(Items.GOLDEN_APPLE, 16));
+                give(pl, new ItemStack(Items.TOTEM_OF_UNDYING));
+                give(pl, new ItemStack(Items.COOKED_BEEF, 32));
+            }
+            case "randomize_inventory" -> {
+                Inventory inv = pl.getInventory();
+                int n = Math.min(36, inv.getContainerSize());
+                List<ItemStack> items = new ArrayList<>();
+                for (int s = 0; s < n; s++) items.add(inv.getItem(s).copy());
+                Collections.shuffle(items, RND);
+                for (int s = 0; s < n; s++) inv.setItem(s, items.get(s));
+            }
+            case "drop_held" -> {
+                ItemStack held = pl.getMainHandItem();
+                if (held.isEmpty()) return false;
+                ItemStack copy = held.copy();
+                pl.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                pl.drop(copy, true, false);
+            }
+            case "drop_inventory" -> pl.getInventory().dropAll();
+            case "launch" -> {
+                double power = d(p, "power", 2.5, 0.2, 6);
+                double ang = RND.nextDouble() * Math.PI * 2;
+                pl.setDeltaMovement(Math.cos(ang) * power * 0.4, power, Math.sin(ang) * power * 0.4);
+                pl.hurtMarked = true;
+            }
+            case "lightning" -> {
+                int count = i(p, "count", 1, 1, 10);
+                for (int k = 0; k < count; k++) {
+                    BlockPos at = k == 0 ? pl.blockPosition() : around(level, pl.blockPosition(), 4);
+                    if (at != null) lightning(level, at);
+                }
+            }
+            case "blindness" -> effect(pl, MobEffects.BLINDNESS, p);
+            case "slowness" -> effect(pl, MobEffects.SLOWNESS, p);
+            case "levitation" -> effect(pl, MobEffects.LEVITATION, p);
+            case "tp_nether" -> { return tpNether(pl); }
+            case "tp_end" -> { return tpEnd(pl); }
+            case "tp_random" -> {
+                int radius = i(p, "radius", 48, 8, 256);
+                for (int tries = 0; tries < 16; tries++) {
+                    BlockPos dest = around(level, pl.blockPosition(), radius);
+                    if (dest == null) continue;
+                    BlockState below = level.getBlockState(dest.below());
+                    if (!below.getFluidState().isEmpty() || below.isAir()) continue;
+                    pl.stopRiding();
+                    pl.teleportTo(dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5);
+                    return true;
+                }
+                return false;
+            }
+            case "kill_player" -> pl.kill(level);
+            case "heal" -> {
+                pl.setHealth(pl.getMaxHealth());
+                pl.getFoodData().setFoodLevel(20);
+                pl.getFoodData().setSaturation(20f);
+                pl.clearFire();
+            }
+            case "give_item" -> {
+                Item item = itemById(p.get("item"));
+                if (item == null) return false;
+                int count = i(p, "count", 1, 1, 64 * 36);
+                while (count > 0) {
+                    int n = Math.min(count, new ItemStack(item).getMaxStackSize());
+                    give(pl, new ItemStack(item, n));
+                    count -= n;
+                }
+            }
+            case "effect" -> {
+                Holder<MobEffect> eff = effectById(p.get("effect"));
+                if (eff == null) return false;
+                effect(pl, eff, p);
+            }
+            case "invincibility" -> {
+                int t = i(p, "seconds", 20, 1, 600) * 20;
+                pl.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, t, 4));
+                pl.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, t, 0));
+                pl.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, t, 0));
+                pl.addEffect(new MobEffectInstance(MobEffects.GLOWING, t, 0));
+            }
+            case "regeneration" -> effect(pl, MobEffects.REGENERATION, p);
+            case "protection" -> {
+                int t = i(p, "seconds", 30, 1, 600) * 20;
+                pl.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, t, 1));
+                pl.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, t, 2));
+            }
+            case "diamond_gear" -> {
+                pl.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+                pl.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+                pl.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+                pl.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+                give(pl, new ItemStack(Items.DIAMOND_SWORD));
+                give(pl, new ItemStack(Items.DIAMOND_PICKAXE));
+            }
+            default -> { return false; }
+        }
+        return true;
+    }
+
+    private static void give(ServerPlayer pl, ItemStack stack) {
+        if (!pl.getInventory().add(stack)) pl.drop(stack, false, false);
+    }
+
+    private static void effect(ServerPlayer pl, Holder<MobEffect> effect, Map<String, String> p) {
+        pl.addEffect(new MobEffectInstance(effect, i(p, "seconds", 8, 1, 600) * 20, i(p, "level", 0, 0, 9)));
+    }
+
+    private static void lightning(ServerLevel level, BlockPos at) {
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.COMMAND);
+        if (bolt == null) return;
+        bolt.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        level.addFreshEntity(bolt);
+    }
+
+    private static boolean tpNether(ServerPlayer pl) {
+        ServerLevel nether = server.getLevel(Level.NETHER);
+        if (nether == null || pl.level() == nether) return false;
+        int x = (int) Math.floor(pl.getX() / 8), z = (int) Math.floor(pl.getZ() / 8);
+        nether.getChunk(x >> 4, z >> 4);   // like a portal: the destination chunk is loaded (generated if new)
+        BlockPos safe = null;
+        for (int y = 100; y > 32 && safe == null; y--) {
+            BlockPos pos = new BlockPos(x, y, z);
+            BlockState floor = nether.getBlockState(pos.below());
+            if (nether.getBlockState(pos).isAir() && nether.getBlockState(pos.above()).isAir()
+                    && !floor.isAir() && floor.getFluidState().isEmpty()) safe = pos;
+        }
+        if (safe == null) {          // build a small obsidian platform with air above, like a portal would
+            safe = new BlockPos(x, 64, z);
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                nether.setBlock(safe.offset(dx, -1, dz), Blocks.OBSIDIAN.defaultBlockState(), 3);
+                nether.setBlock(safe.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 3);
+                nether.setBlock(safe.offset(dx, 1, dz), Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        pl.stopRiding();
+        return pl.teleportTo(nether, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5, Set.of(), pl.getYRot(), pl.getXRot(), true);
+    }
+
+    private static boolean tpEnd(ServerPlayer pl) {
+        ServerLevel end = server.getLevel(Level.END);
+        if (end == null || pl.level() == end) return false;
+        return arriveInEnd(pl, "") == null;
+    }
+
+    /** Players who died while being sent to the End (uuid -> viewer name). They are sent when they respawn. */
+    private static final Map<UUID, String> END_WAITING = new HashMap<>();
+
+    /**
+     * /chunkchange endtp: send a player to the End's obsidian platform (the old Paper EndTeleport plugin, ported).
+     * A dead player is sent as soon as they respawn.
+     * @return null when sent or queued, else the reason it could not run
+     */
+    public static String endTeleport(ServerPlayer pl, String viewer) {
+        if (server == null) return "server is not ready";
+        if (pl.isDeadOrDying()) {
+            END_WAITING.put(pl.getUUID(), viewer);
+            return null;
+        }
+        return arriveInEnd(pl, viewer);
+    }
+
+    /** Called after a respawn: sends a player who died while waiting for the End. */
+    public static void onRespawn(ServerPlayer newPlayer) {
+        String viewer = END_WAITING.remove(newPlayer.getUUID());
+        if (viewer != null) arriveInEnd(newPlayer, viewer);
+    }
+
+    /** Builds the platform, teleports the player to it facing 90 degrees, stops falling and shows the title. */
+    private static String arriveInEnd(ServerPlayer pl, String viewer) {
+        ServerLevel end = server.getLevel(Level.END);
+        if (end == null) return "No End world is loaded";
+        BlockPos base = new BlockPos(100, 49, 0);   // same spot as the Paper plugin and the vanilla End arrival
+        end.getChunk(base.getX() >> 4, base.getZ() >> 4);   // load it before editing blocks
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            end.setBlock(base.offset(dx, -1, dz), Blocks.OBSIDIAN.defaultBlockState(), 3);
+            for (int dy = 0; dy <= 2; dy++) end.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+        }
+        pl.stopRiding();
+        if (!pl.teleportTo(end, base.getX() + 0.5, base.getY(), base.getZ() + 0.5, Set.of(), 90f, 0f, true)) {
+            return "teleport to the End failed";
+        }
+        pl.setDeltaMovement(Vec3.ZERO);
+        pl.resetFallDistance();
+        pl.hurtMarked = true;
+        end.playSound(null, base.getX() + 0.5, base.getY(), base.getZ() + 0.5,
+                SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
+        pl.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 10));
+        pl.connection.send(new ClientboundSetTitleTextPacket(
+                Component.literal("Welcome to the End").withStyle(ChatFormatting.LIGHT_PURPLE)));
+        pl.connection.send(new ClientboundSetSubtitleTextPacket(
+                Component.literal(viewer == null || viewer.isBlank() ? "" : "sent by " + viewer).withStyle(ChatFormatting.GRAY)));
+        return null;
+    }
+
+    /** Random standable surface position within radius, only in already-loaded chunks (never generates). */
+    private static BlockPos around(ServerLevel level, BlockPos c, int radius) {
+        for (int tries = 0; tries < 10; tries++) {
+            int x = c.getX() + RND.nextInt(radius * 2 + 1) - radius;
+            int z = c.getZ() + RND.nextInt(radius * 2 + 1) - radius;
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (y <= level.getMinY()) continue;
+            if (level.dimension() == Level.NETHER) {
+                // the nether heightmap hits the roof; search down for open space instead
+                y = Math.min(y, c.getY() + 8);
+                while (y > c.getY() - 16 && !(level.getBlockState(new BlockPos(x, y, z)).isAir()
+                        && !level.getBlockState(new BlockPos(x, y - 1, z)).isAir())) y--;
+            }
+            return new BlockPos(x, y, z);
+        }
+        return null;
+    }
+
+    // =====================================================================
+    //  temporary entities
+    // =====================================================================
+
+    private static void track(ServerLevel level, Entity e, String type) {
+        e.addTag(TEMP_TAG);
+        TEMPS.addLast(new Temp(level, e.getUUID(), tick + cfg.tempEntityLifetimeSeconds * 20L, type));
+        while (TEMPS.size() > cfg.maxTempEntities) removeTemp(TEMPS.pollFirst());
+    }
+
+    private static void removeTemp(Temp t) {
+        if (t == null) return;
+        Entity e = t.level().getEntity(t.id());
+        if (e != null && !e.isRemoved()) e.discard();
+    }
+
+    private static int countType(String type) {
+        int n = 0;
+        for (Temp t : TEMPS) {
+            if (!t.type().equals(type)) continue;
+            Entity e = t.level().getEntity(t.id());
+            if (e != null && !e.isRemoved()) n++;
+        }
+        return n;
+    }
+
+    private static void cleanupTemps(boolean all) {
+        for (Iterator<Temp> it = TEMPS.iterator(); it.hasNext(); ) {
+            Temp t = it.next();
+            Entity e = t.level().getEntity(t.id());
+            if (e == null || e.isRemoved()) { it.remove(); continue; }   // died / exploded / unloaded
+            if (all || t.expireTick() <= tick) { e.discard(); it.remove(); }
+        }
+    }
+
+    private static int removeAllTemps() {
+        int n = TEMPS.size();
+        cleanupTemps(true);
+        TEMPS.clear();
+        return n;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String spawnMobs(String id, Map<String, String> p, String by) {
+        ServerPlayer t = target();
+        if (t == null) return fail("no living target player");
+        ServerLevel level = (ServerLevel) t.level();
+        int count = i(p, "count", 1, 1, 50);
+        int radius = i(p, "radius", 6, 2, 32);
+        EntityType<? extends Mob>[] pool;
+        String type;
+        switch (id) {
+            case "spawn_wardens" -> {
+                pool = new EntityType[]{EntityType.WARDEN};
+                type = "warden";
+                count = Math.min(count, Math.max(0, cfg.maxWardens - countType(type)));
+            }
+            case "spawn_withers" -> {
+                if (ChunkChangeManager.protectionAt(t) != null) return fail("protected: withers break blocks");
+                pool = new EntityType[]{EntityType.WITHER};
+                type = "wither";
+                count = Math.min(count, Math.max(0, cfg.maxWithers - countType(type)));
+            }
+            default -> {
+                pool = new EntityType[]{EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER, EntityType.CREEPER, EntityType.HUSK};
+                type = "hostile";
+            }
+        }
+        if (count <= 0) return fail("limit reached for " + type + " (see maxWithers / maxWardens)");
+        int spawned = 0;
+        for (int k = 0; k < count; k++) {
+            BlockPos at = around(level, t.blockPosition(), radius);
+            if (at == null) continue;
+            Mob m = pool[RND.nextInt(pool.length)].spawn(level, at, EntitySpawnReason.COMMAND);
+            if (m == null) continue;
+            m.setPersistenceRequired();
+            track(level, m, type);
+            spawned++;
+        }
+        return spawned > 0 ? ok("spawned " + spawned + " " + type) : fail("no space to spawn");
+    }
+
+    // =====================================================================
+    //  disasters
+    // =====================================================================
+
+    private static final List<Disaster> DISASTERS = new ArrayList<>();
+
+    private abstract static class Disaster {
+        final String id;
+        final String label;
+        final ServerLevel level;
+        final UUID focus;
+        BlockPos center;
+        final int ticksTotal;
+        int age = 0;
+
+        Disaster(String id, ServerPlayer t, int seconds) {
+            this.id = id;
+            this.label = EventCatalog.get(id).label();
+            this.level = (ServerLevel) t.level();
+            this.focus = t.getUUID();
+            this.center = t.blockPosition();
+            this.ticksTotal = Math.max(20, seconds * 20);
+        }
+
+        /** Follows the target while they stay in the same dimension. */
+        ServerPlayer focus() {
+            ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(focus);
+            if (alive(p) && p.level() == level) { center = p.blockPosition(); return p; }
+            return null;
+        }
+
+        boolean done() { return age >= ticksTotal; }
+        abstract void step();
+        void finish() {}
+
+        /** Spread {@code total} spawns evenly over the duration. */
+        int dueThisTick(int total) {
+            long before = (long) total * age / ticksTotal;
+            long after = (long) total * (age + 1) / ticksTotal;
+            return (int) (after - before);
+        }
+
+        BlockPos sky(int radius, int height) {
+            BlockPos g = around(level, center, radius);
+            if (g == null) return null;
+            if (!ChunkChangeManager.editableAt(level, g)) return null;
+            int y = Math.min(level.getMinY() + level.getHeight() - 2, g.getY() + height);
+            BlockPos s = new BlockPos(g.getX(), y, g.getZ());
+            return level.getBlockState(s).isAir() ? s : null;
+        }
+    }
+
+    private static void startDisaster(Disaster d) {
+        DISASTERS.add(d);
+        if (cfg.survivalTracking) stats.onDisasterStart(onlineNames());
+        warnAll(d.label.toUpperCase(Locale.ROOT), d.ticksTotal / 20 + " seconds");
+    }
+
+    private static void tickDisasters() {
+        for (Iterator<Disaster> it = DISASTERS.iterator(); it.hasNext(); ) {
+            Disaster d = it.next();
+            try {
+                d.focus();
+                d.step();
+                d.age++;
+            } catch (Exception e) {
+                ChunkChange.LOG.error("[ChunkChange] Disaster {} crashed and was stopped", d.id, e);
+                d.age = d.ticksTotal;
+            }
+            if (d.done()) {
+                try { d.finish(); } catch (Exception ignored) { }
+                it.remove();
+                if (d instanceof Nuke) nukeReadyTick = tick + NUKE_GAP_TICKS;
+                feed("event", d.label + " ended");
+                if (cfg.survivalTracking) {
+                    for (String n : stats.onDisasterEnd(onlineNames(), System.currentTimeMillis())) {
+                        feed("challenge", n + " completed a survival challenge!");
+                    }
+                }
+            }
+        }
+    }
+
+    private static void endAllDisasters() {
+        for (Disaster d : DISASTERS) {
+            try { d.finish(); } catch (Exception ignored) { }
+            if (d instanceof Nuke) nukeReadyTick = tick + NUKE_GAP_TICKS;
+        }
+        DISASTERS.clear();
+    }
+
+    private static List<String> onlineNames() {
+        List<String> l = new ArrayList<>();
+        if (server != null) for (ServerPlayer p : server.getPlayerList().getPlayers()) l.add(p.getScoreboardName());
+        return l;
+    }
+
+    private static void warnAll(String title, String subtitle) {
+        if (!cfg.publicDisasterWarnings || server == null) return;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
+            p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
+            p.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
+        }
+    }
+
+    private static final class MeteorShower extends Disaster {
+        final int count, radius;
+        MeteorShower(ServerPlayer t, Map<String, String> p) {
+            super("meteor_shower", t, i(p, "seconds", 12, 3, 120));
+            count = i(p, "count", 24, 1, 200);
+            radius = i(p, "radius", 24, 4, 64);
+        }
+        @Override void step() {
+            for (int k = dueThisTick(count); k > 0; k--) {
+                BlockPos s = sky(radius, 40);
+                if (s == null) continue;
+                LargeFireball f = EntityType.FIREBALL.create(level, EntitySpawnReason.COMMAND);
+                if (f == null) continue;
+                f.setPos(s.getX() + 0.5, s.getY(), s.getZ() + 0.5);
+                f.setDeltaMovement(new Vec3((RND.nextDouble() - 0.5) * 0.3, -1.6, (RND.nextDouble() - 0.5) * 0.3));
+                level.addFreshEntity(f);
+                track(level, f, "projectile");
+            }
+        }
+    }
+
+    private static final class CreeperAvalanche extends Disaster {
+        final int count, radius;
+        CreeperAvalanche(ServerPlayer t, Map<String, String> p) {
+            super("creeper_avalanche", t, i(p, "seconds", 8, 2, 120));
+            count = i(p, "count", 12, 1, 60);
+            radius = i(p, "radius", 10, 3, 48);
+        }
+        @Override void step() {
+            for (int k = dueThisTick(count); k > 0; k--) {
+                BlockPos s = sky(radius, 14);
+                if (s == null) continue;
+                Mob m = EntityType.CREEPER.spawn(level, s, EntitySpawnReason.COMMAND);
+                if (m != null) track(level, m, "hostile");
+            }
+        }
+    }
+
+    private static final class TntRain extends Disaster {
+        final int count, radius, fuse;
+        TntRain(ServerPlayer t, Map<String, String> p) {
+            super("tnt_rain", t, i(p, "seconds", 10, 2, 120));
+            count = i(p, "count", 20, 1, 120);
+            radius = i(p, "radius", 16, 3, 48);
+            fuse = i(p, "fuse", 60, 10, 200);
+        }
+        @Override void step() {
+            for (int k = dueThisTick(count); k > 0; k--) {
+                BlockPos s = sky(radius, 20);
+                if (s == null) continue;
+                PrimedTnt tnt = new PrimedTnt(level, s.getX() + 0.5, s.getY(), s.getZ() + 0.5, null);
+                tnt.setFuse(fuse);
+                level.addFreshEntity(tnt);
+                track(level, tnt, "tnt");
+            }
+        }
+    }
+
+    private static final class AnvilRain extends Disaster {
+        final int count, radius;
+        AnvilRain(ServerPlayer t, Map<String, String> p) {
+            super("anvil_rain", t, i(p, "seconds", 10, 2, 120));
+            count = i(p, "count", 30, 1, 200);
+            radius = i(p, "radius", 10, 2, 48);
+        }
+        @Override void step() {
+            for (int k = dueThisTick(count); k > 0; k--) {
+                BlockPos s = sky(radius, 24);
+                if (s == null) continue;
+                FallingBlockEntity fb = FallingBlockEntity.fall(level, s, Blocks.ANVIL.defaultBlockState());
+                fb.setHurtsEntities(2.0f, 40);
+                track(level, fb, "projectile");
+            }
+        }
+    }
+
+    private static final class MobTornado extends Disaster {
+        final int count, radius;
+        final List<UUID> mobs = new ArrayList<>();
+        MobTornado(ServerPlayer t, Map<String, String> p) {
+            super("mob_tornado", t, i(p, "seconds", 10, 3, 60));
+            count = i(p, "count", 10, 1, 40);
+            radius = i(p, "radius", 6, 2, 24);
+        }
+        @Override void step() {
+            if (age == 0) {
+                EntityType<?>[] pool = {EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER};
+                for (int k = 0; k < count; k++) {
+                    BlockPos at = around(level, center, radius);
+                    if (at == null) continue;
+                    Entity e = pool[k % pool.length].spawn(level, at, EntitySpawnReason.COMMAND);
+                    if (e instanceof Mob m) {
+                        m.setNoAi(true);
+                        track(level, m, "hostile");
+                        mobs.add(m.getUUID());
+                    }
+                }
+            }
+            double spin = age * 0.25;
+            for (int k = 0; k < mobs.size(); k++) {
+                Entity e = level.getEntity(mobs.get(k));
+                if (e == null || e.isRemoved()) continue;
+                double a = spin + k * (Math.PI * 2 / Math.max(1, mobs.size()));
+                double r = radius * (0.6 + 0.4 * Math.sin(age * 0.05 + k));
+                double tx = center.getX() + 0.5 + Math.cos(a) * r;
+                double tz = center.getZ() + 0.5 + Math.sin(a) * r;
+                double ty = center.getY() + 1 + (k % 4) * 1.5 + Math.sin(age * 0.1 + k);
+                Vec3 to = new Vec3(tx - e.getX(), ty - e.getY(), tz - e.getZ()).scale(0.35);
+                e.setDeltaMovement(to);
+                e.hurtMarked = true;
+            }
+        }
+        @Override void finish() {
+            for (UUID id : mobs) {
+                Entity e = level.getEntity(id);
+                if (e instanceof Mob m && !m.isRemoved()) m.setNoAi(false);
+            }
+        }
+    }
+
+    private static final class GravityChaos extends Disaster {
+        final String who;
+        GravityChaos(ServerPlayer t, Map<String, String> p) {
+            super("gravity_chaos", t, i(p, "seconds", 12, 3, 120));
+            who = p.getOrDefault("who", "all");
+        }
+        @Override void step() {
+            if (age % 30 != 0) return;
+            for (ServerPlayer pl : players(who)) {
+                switch (RND.nextInt(4)) {
+                    case 0 -> pl.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 30, 1));
+                    case 1 -> pl.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0));
+                    case 2 -> { pl.setDeltaMovement(pl.getDeltaMovement().add(0, 1.2, 0)); pl.hurtMarked = true; }
+                    default -> {
+                        double a = RND.nextDouble() * Math.PI * 2;
+                        pl.setDeltaMovement(Math.cos(a) * 1.2, 0.4, Math.sin(a) * 1.2);
+                        pl.hurtMarked = true;
+                    }
+                }
+            }
+        }
+        @Override void finish() {
+            for (ServerPlayer pl : players(who)) {
+                pl.removeEffect(MobEffects.LEVITATION);
+                pl.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0));  // land safely
+            }
+        }
+    }
+
+    /** Fabric-side nuke: countdown, then expanding explosion rings spread over ticks. NukeStrike stays a separate Paper plugin. */
+    private static final class Nuke extends Disaster {
+        final int countdownTicks, rings, spacing;
+        final float power;
+        BlockPos ground;
+        int ring = 0;
+        /** Explosion points of the ring being detonated; drained a few per tick so no tick gets a burst. */
+        private final ArrayDeque<BlockPos> batch = new ArrayDeque<>();
+        private int batchRing = 0;
+
+        Nuke(ServerPlayer t, Map<String, String> p) {
+            super("nuke", t, i(p, "countdown", 5, 1, 30) + 1 + i(p, "rings", 4, 1, 8));
+            countdownTicks = i(p, "countdown", 5, 1, 30) * 20;
+            rings = i(p, "rings", 4, 1, 8);
+            spacing = i(p, "spacing", 8, 3, 20);
+            power = (float) d(p, "power", 6, 1, 10);
+        }
+
+        private ArmorStand cam;                                       // hidden rig the viewer's view is locked to
+        private final double orbitStart = RND.nextDouble() * Math.PI * 2;
+        private boolean boomed = false;
+
+        @Override void step() {
+            if (age == 0) startCamera();
+            if (age < countdownTicks) {
+                if (age % 20 == 0) {
+                    String n = "☢ NUKE IN " + ((countdownTicks - age) / 20);
+                    for (ServerPlayer pl : server.getPlayerList().getPlayers()) {
+                        if (cfg.publicDisasterWarnings) pl.displayClientMessage(Component.literal(n), true);
+                    }
+                }
+                double frac = age / (double) Math.max(1, countdownTicks);
+                orbit(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 22 - 10 * frac, 12 + 4 * frac, 1.5, 0);
+                return;
+            }
+            if (ground == null) ground = center;          // impact point is fixed when the countdown ends
+            int t = age - countdownTicks;
+            if (!boomed) { boomed = true; detonate(); }
+            cloud(t);
+            orbit(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5, 12, 14, 14, Math.max(0, 1 - t / 24.0));
+            if (batch.isEmpty()) {
+                // next ring starts on a 10-tick beat; the ring's points are drained over the following ticks
+                if (ring > rings || (age - countdownTicks) % 10 != 0) return;
+                buildRing(ring++);
+                if (batch.isEmpty()) return;
+            }
+            int perTick = Math.max(1, (batch.size() + 7) / 8);   // a ring of 24 finishes in ~8 ticks, 3 per tick
+            for (int k = 0; k < perTick && !batch.isEmpty(); k++) {
+                BlockPos at = batch.poll();
+                if (!level.hasChunk(at.getX() >> 4, at.getZ() >> 4)) continue;
+                if (!ChunkChangeManager.editableAt(level, at)) continue;
+                level.explode(null, at.getX() + 0.5, ground.getY(), at.getZ() + 0.5,
+                        batchRing == 0 ? power + 2 : power, Level.ExplosionInteraction.TNT);
+            }
+        }
+
+        /** Locks the viewer's view onto an invisible rig that circles the blast. shake > 0 jitters it (the impact). */
+        private void orbit(double fx, double fy, double fz, double radius, double height, double look, double shake) {
+            if (cam == null) return;
+            double a = orbitStart + age * 0.03;
+            double x = fx + Math.cos(a) * radius + (RND.nextDouble() - 0.5) * shake;
+            double y = fy + height + (RND.nextDouble() - 0.5) * shake;
+            double z = fz + Math.sin(a) * radius + (RND.nextDouble() - 0.5) * shake;
+            double dx = fx - x, dy = (fy + look) - y, dz = fz - z;
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+            cam.snapTo(x, y, z, yaw, pitch);
+        }
+
+        private void startCamera() {
+            ServerPlayer v = viewer();
+            if (v == null || v.level() != level) return;
+            ArmorStand rig = EntityType.ARMOR_STAND.spawn(level, center, EntitySpawnReason.COMMAND);
+            if (rig == null) return;
+            rig.setInvisible(true);
+            rig.setNoGravity(true);
+            rig.setInvulnerable(true);
+            rig.setSilent(true);
+            cam = rig;
+            v.setCamera(rig);
+        }
+
+        private ServerPlayer viewer() {
+            return server == null ? null : server.getPlayerList().getPlayer(focus);
+        }
+
+        /** The flash and the boom: loud sounds, a big burst of particles at the impact. */
+        private void detonate() {
+            double x = ground.getX() + 0.5, y = ground.getY() + 1, z = ground.getZ() + 0.5;
+            level.playSound(null, x, y, z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 8f, 0.7f);
+            level.playSound(null, x, y, z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 5f, 0.5f);
+            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, x, y, z, 12, 5, 2, 5, 0);
+            level.sendParticles(ParticleTypes.EXPLOSION, x, y + 2, z, 6, 4, 2, 4, 0);
+        }
+
+        /** Mushroom cloud: a rising stem, a fire base and a cap that blooms outward, plus a ground shockwave. */
+        private void cloud(int t) {
+            double x = ground.getX() + 0.5, z = ground.getZ() + 0.5, base = ground.getY() + 1;
+            if (t < 36) level.sendParticles(ParticleTypes.LARGE_SMOKE, x, base + t * 0.9, z, 10, 1.5, 0.5, 1.5, 0.02);
+            if (t < 24) level.sendParticles(ParticleTypes.FLAME, x, base + 1, z, 6, 4, 0.5, 4, 0.02);
+            if (t >= 14 && t < 60) {
+                double r = Math.min(10, (t - 14) * 0.3), capY = base + 30 + Math.sin(t * 0.2) * 1.5;
+                for (int k = 0; k < 10; k++) {
+                    double a = Math.PI * 2 / 10 * k + t * 0.08;
+                    level.sendParticles(ParticleTypes.LARGE_SMOKE, x + Math.cos(a) * r, capY, z + Math.sin(a) * r, 3, 1.2, 1.0, 1.2, 0.01);
+                }
+            }
+            if (t < 16) {
+                double r = t * 1.6;
+                for (int k = 0; k < 16; k++) {
+                    double a = Math.PI * 2 / 16 * k;
+                    level.sendParticles(ParticleTypes.CLOUD, x + Math.cos(a) * r, base, z + Math.sin(a) * r, 2, 0.3, 0.1, 0.3, 0.05);
+                }
+            }
+        }
+
+        /** Releases the viewer's view back to themselves and removes the rig (also on emergency stop and crash). */
+        @Override void finish() {
+            ServerPlayer v = viewer();
+            if (v != null) v.setCamera(v);
+            if (cam != null) { cam.discard(); cam = null; }
+        }
+
+        private void buildRing(int r) {
+            batchRing = r;
+            int points = r == 0 ? 1 : 6 * r;
+            for (int k = 0; k < points; k++) {
+                double a = (Math.PI * 2 / points) * k;
+                int x = ground.getX() + (int) Math.round(Math.cos(a) * r * spacing);
+                int z = ground.getZ() + (int) Math.round(Math.sin(a) * r * spacing);
+                batch.add(new BlockPos(x, ground.getY(), z));
+            }
+        }
+    }
+
+    // =====================================================================
+    //  survival hooks
+    // =====================================================================
+
+    public static void onPlayerDeath(ServerPlayer p) {
+        if (!cfg.survivalTracking) return;
+        stats.onDeath(p.getScoreboardName(), System.currentTimeMillis());
+        feed("death", p.getScoreboardName() + " died");
+    }
+
+    public static void onPlayerJoin(ServerPlayer p) {
+        if (cfg.survivalTracking) stats.onJoin(p.getScoreboardName(), System.currentTimeMillis());
+    }
+
+    // =====================================================================
+    //  dashboard state
+    // =====================================================================
+
+    private static volatile String stateJson = "{}";
+
+    public static String stateJson() { return stateJson; }
+
+    private static void publishState() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        try {
+            m.put("vote", JsonParser.parseString(ChunkChangeManager.dashboardJson()));
+        } catch (Exception e) {
+            m.put("vote", Map.of());
+        }
+        m.put("votePaused", ChunkChangeManager.isVotePaused());
+        m.put("lastChange", ChunkChangeManager.lastChange());
+        m.put("chunkJobs", ChunkChangeManager.queuedJobs());
+        m.put("maxChunkJobs", ChunkChangeManager.maxQueuedJobs());
+        m.put("jails", ChunkChangeManager.activeJails());
+        m.put("prisons", ChunkChangeManager.activePrisons());
+        m.put("stopped", stopped);
+        m.put("queuePaused", QUEUE.isPaused());
+
+        List<Map<String, Object>> active = new ArrayList<>();
+        for (Disaster d : DISASTERS) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("id", d.id);
+            x.put("label", d.label);
+            x.put("secondsLeft", Math.max(0, (d.ticksTotal - d.age) / 20.0));
+            x.put("progress", d.ticksTotal == 0 ? 1 : d.age / (double) d.ticksTotal);
+            active.add(x);
+        }
+        m.put("disasters", active);
+
+        List<Map<String, Object>> upcoming = new ArrayList<>();
+        for (EventQueue.Request r : QUEUE.pendingSnapshot(12)) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("event", label(r.eventId()));
+            x.put("by", r.user().isEmpty() ? r.source() : r.user());
+            x.put("inSeconds", Math.max(0, (r.notBeforeTick() - tick) / 20.0));
+            EventCatalog.Def d = EventCatalog.get(r.eventId());
+            x.put("danger", d != null && (d.disaster() || d.destructive()));
+            upcoming.add(x);
+        }
+        m.put("upcoming", upcoming);
+
+        Map<String, Object> q = new LinkedHashMap<>();
+        q.put("pending", QUEUE.pendingSize());
+        q.put("inbox", QUEUE.inboxSize());
+        q.put("executed", QUEUE.executedCount());
+        q.put("dropped", QUEUE.droppedTotal());
+        q.put("liveSeen", liveEventsSeen);
+        q.put("liveDropped", liveDropped);
+        m.put("queue", q);
+
+        Map<String, Object> chaos = new LinkedHashMap<>();
+        chaos.put("enabled", cfg.chaosEnabled);
+        chaos.put("value", Math.round(CHAOS.value() * 10) / 10.0);
+        chaos.put("max", cfg.chaosMax);
+        chaos.put("fraction", CHAOS.fraction(cfg.chaosMax));
+        chaos.put("event", label(cfg.chaosEvent));
+        m.put("chaos", chaos);
+
+        m.put("lastGift", lastGift);
+        m.put("likes", TRIGGERS.likeTotal());
+        m.put("tikfinity", TikFinityClient.status());
+        m.put("tempEntities", TEMPS.size());
+
+        if (server != null) {
+            double mspt = server.getAverageTickTimeNanos() / 1_000_000.0;
+            m.put("mspt", Math.round(mspt * 10) / 10.0);
+            m.put("tps", Math.round(Math.min(20.0, mspt <= 0 ? 20.0 : 1000.0 / mspt) * 10) / 10.0);
+            m.put("players", server.getPlayerList().getPlayerCount());
+        }
+
+        List<Map<String, Object>> surv = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        if (server != null) {
+            for (ServerPlayer pl : server.getPlayerList().getPlayers()) {
+                SurvivalStats.Player sp = stats.view(pl.getScoreboardName());
+                if (sp == null) continue;
+                Map<String, Object> x = new LinkedHashMap<>();
+                x.put("name", sp.name);
+                x.put("deaths", sp.deaths);
+                x.put("streak", sp.currentStreakSeconds(now));
+                x.put("best", Math.max(sp.bestStreakSeconds, sp.currentStreakSeconds(now)));
+                x.put("survived", sp.disastersSurvived);
+                x.put("challenges", sp.challengesCompleted);
+                surv.add(x);
+            }
+        }
+        m.put("survival", surv);
+
+        Map<String, Boolean> features = new LinkedHashMap<>();
+        features.put("triggersEnabled", cfg.triggersEnabled);
+        features.put("chaosEnabled", cfg.chaosEnabled);
+        features.put("rouletteEnabled", cfg.rouletteEnabled);
+        features.put("combosEnabled", cfg.combosEnabled);
+        features.put("survivalTracking", cfg.survivalTracking);
+        features.put("publicDisasterWarnings", cfg.publicDisasterWarnings);
+        features.put("tikfinityEnabled", cfg.tikfinityEnabled);
+        m.put("features", features);
+        m.put("enabled", cfg.enabled);
+        m.put("rng", com.chunkchange.rng.RngManager.state());
+        m.put("alerts", com.chunkchange.alert.AlertManager.state());
+        m.put("feedSeq", feedSeq());
+        stateJson = COMPACT.toJson(m);
+    }
+
+    /** Static list of events for the dashboard (ids, labels, categories, default params). */
+    public static String catalogJson() {
+        List<Map<String, Object>> l = new ArrayList<>();
+        for (EventCatalog.Def d : EventCatalog.all()) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("id", d.id());
+            x.put("label", d.label());
+            x.put("category", d.category().name());
+            x.put("destructive", d.destructive());
+            x.put("disaster", d.disaster());
+            x.put("defaults", d.defaults());
+            l.add(x);
+        }
+        return COMPACT.toJson(l);
+    }
+
+    /** Toggle one of the master feature switches by name (dashboard). */
+    public static synchronized boolean setFeature(String name, boolean v) {
+        switch (name) {
+            case "triggersEnabled" -> cfg.triggersEnabled = v;
+            case "chaosEnabled" -> cfg.chaosEnabled = v;
+            case "rouletteEnabled" -> cfg.rouletteEnabled = v;
+            case "combosEnabled" -> cfg.combosEnabled = v;
+            case "survivalTracking" -> cfg.survivalTracking = v;
+            case "publicDisasterWarnings" -> cfg.publicDisasterWarnings = v;
+            case "tikfinityEnabled" -> {
+                cfg.tikfinityEnabled = v;
+                if (v) TikFinityClient.start(cfg.tikfinityUrl); else TikFinityClient.stop();
+            }
+            default -> { return false; }
+        }
+        saveConfig();
+        feed("config", name + " = " + v);
+        return true;
+    }
+
+    public static synchronized boolean setEventEnabled(String id, boolean v) {
+        if (!EventCatalog.exists(id)) return false;
+        cfg.enabled.put(id, v);
+        saveConfig();
+        feed("config", label(id) + (v ? " enabled" : " disabled"));
+        return true;
+    }
+
+    public static void resetChaos() { CHAOS.reset(); feed("chaos", "Chaos meter reset"); }
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "chunkchange",
+  "version": "${version}",
+  "name": "ChunkChange",
+  "description": "Legendary Ups - TikTok LIVE / TikFinity chunk voting, jail trap and chunk clearer with a private streamer panel.",
+  "authors": ["Legendary Ups"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.chunkchange.ChunkChange"],
+    "client": ["com.chunkchange.client.ChunkChangeClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "1.21.10",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "witherstorm",
+  "version": "${version}",
+  "name": "WitherStorm Fabric",
+  "description": "Fabric port of the summonable Wither Storm for Minecraft 1.21.10.",
+  "authors": ["Legendary Ups", "Original: cozmo"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.witherstorm.fabric.WitherStormMod"] },
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "1.21.10", "java": ">=21", "fabric-api": "*" }
+}

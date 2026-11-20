@@ -1,0 +1,96 @@
+# Changelog
+
+## 2.3.0+1.21.10 — Universal paid-gift username alerts
+- **Every paid action credits the real viewer on screen.** A holographic card shows the username, the action ("NOAH JUST NUKED YOU!"), an item icon, an event-specific animation and, optionally, the gift ("sent Galaxy x5 • 5000 ◆"). It is drawn as a HUD element after the RNG reel; it moves away from the reel, the vote panel and the crosshair, and it fits the 9:16 crop.
+- **Central attribution system**: each real TikTok event is recorded once (id, username, nickname, gift, count, diamond value, message id) in a bounded ledger and an append-only log. The id travels with the event through the queue, sequences, apocalypse steps, roulette, combos and RNG effects, so a newer donor is never credited for an older event. Future events are covered automatically (fallback template).
+- **Never invented**: the username only comes from the event. A real event with no sender shows **VIEWER** and logs a warning. Input is sanitised: Unicode normalised; § colour codes, control, format and private-use characters removed; length limited; leading @ stripped. Internal keys can't be injected through commands.
+- **Event animations**: Nuke (red nuclear), God Kit (gold legendary), Clear Inventory (glitch), Remove/Clear Chunk (crack and collapse), Lava Chunk (fire), Teleport to End (purple portal), Wardens (dark-blue sonic). Every other event has its own template, and anything new uses the default.
+- **Queue**: alerts play one after another (2 on screen by default). Same sender + same action within 4 s → one card with "x3". Priority ordering, with high-value gifts first. "+N MORE INCOMING" counter. Display time shortens automatically when busy. Bounded waiting list: overflow goes to the compact feed and the log, never silently dropped. Failed actions show as failed. Alerts from the last 8 s are replayed to a client that reconnects; alerts are cleared on disconnect.
+- **TikFinity**: `chunkchange run <event> {username} [gift= count= value=]`, `rng spin {username} [gift= value=]`, `chunkchange trigger gift {username} {count} {giftname} [value=]`. The direct socket captures uniqueId, nickname, gift, count, streak, diamonds and msgId (msgId duplicates ignored). A missing sender is no longer silently renamed to "viewer".
+- **Dashboard → USERNAME ALERTS**:
+  - who gets alerts (paid on by default; free events off by default) and every look, timing and queue setting;
+  - one sound per animation style, and a per-event message/style/colour/icon/priority editor;
+  - an animated preview that uses clearly labelled **SAMPLE** names only, plus "Test in game (SAMPLE)" and "Clear screen";
+  - a recent-alerts list with ok/failed status.
+  The RNG preview also now says "SAMPLE_VIEWER (sample)".
+- **Commands**: `/chunkchange alert test [n] | clear | on | off | reload`.
+- **Fixed: infinite combo loop.** The apocalypse sequence completed the "Doomsday" combo, which started another apocalypse, endlessly. Events from sequences and combos no longer count toward combos, each combo now has a cooldown (60 s default), and combo results inherit the original viewer instead of being credited to "combo".
+
+## 2.2.0+1.21.10 — LEGENDARY RNG on-screen overlay
+- **LEGENDARY RNG**: animated slot-machine reel drawn as a HUD overlay in the Minecraft client (Fabric `HudElementRegistry`, real 1.21.10 `GuiGraphics`). No world build, no teleport, no input or camera changes.
+  - The server picks the outcome **before** the animation (weighted, `SecureRandom`) and sends the whole reel; clients only animate it, so the reel always stops on the real result.
+  - The effect fires **exactly once**, `fireDelaySeconds` into the reveal. It goes through a priority path that cooldowns, rate limits and expiry can't drop. If it still can't run (e.g. no living target), the failure is shown in the dashboard, the feed and streamer chat. It's never swapped for another result.
+  - Bounded spin queue (consecutive gifts each get their own spin, one after another), global and per-viewer cooldowns, its own on/off switch and emergency stop. The main emergency stop also stops RNG.
+  - Preview mode (`/rng preview [outcome]`, dashboard Preview) animates without running anything.
+  - 22 default outcomes, 70% chaos / 30% helpful, with item icons; red = danger, green = helpful, gold = rare.
+  - Visuals: fast start then smooth stop (4 selectable curves), center indicator, viewer name, chance %, reveal pulse, particles, flash, screen shake, tick/start/reveal sounds (vanilla sound ids, configurable). Position, scale, opacity, speed, cell count and size, and colours are all adjustable. It stays inside the TikTok 9:16 crop and moves away from the vote panel.
+- **New helpful events**: `heal`, `give_item` (any item), `effect` (any potion effect), `invincibility`, `regeneration`, `protection`, `diamond_gear`, `clear_mobs`; plus `rng_spin` so any TikTok trigger mapping can start a spin.
+- **Commands**: `/rng spin [viewer]`, `/rng preview [outcome]`, `/rng stop`, `/rng list` (exact %), `/rng enable|disable|reload`.
+- **Dashboard**: LEGENDARY RNG card with live status and history (ok/failed with reason), Spin/Preview/Stop, outcome editor with **exact live probabilities** and the chaos/helpful split, add/remove outcomes, every look/timing/sound setting, and a local animated preview.
+- **Vote HUD**: block icons for the leader and the top 5, share bars, countdown bar. It reports its position so the RNG overlay never overlaps it. Still off by default (`/chunkchange config hudenabled true`).
+
+## 2.1.0+1.21.10 — Interactive game expansion
+- **39 events**: 13 chunk events (clear, 3×3 clear, lava, water, TNT, cobweb, bedrock, random block, swap, shuffle, restore/undo, temporary prison, jail), 17 player events (inventory clear/kit/shuffle/drops, launch, lightning, blindness/slowness/levitation, Nether/End/random safe teleport, kill, hostile mobs, wardens, withers), 7 multi-tick disasters (meteor shower, creeper avalanche, mob tornado, gravity chaos, TNT rain, anvil rain, Fabric-side nuke), plus roulette and the apocalypse sequence.
+- **TikTok triggers**: configurable gift / gift streak / like milestone / follow / share / chat / !command / join / subscribe mappings (no hard-coded gifts or prices); `chunkchange trigger` for TikFinity/RCON; optional direct TikFinity WebSocket.
+- **Chaos meter, weighted disaster roulette (manual or automatic), event combos, timed sequences, survival tracking** (deaths, streaks, survived disasters, challenges). Each has its own on/off switch.
+- **Performance**: thread-safe bounded inbox → bounded pending queue; global events-per-second and per-tick limits; per-event cooldowns; at most one disaster at a time (configurable); disasters spread their spawns over ticks; all world edits on the server thread inside the existing per-tick budget; tracked event entities with lifetime and cap; crash-recovery journal for jails and prisons; no unexpected chunk generation.
+- **Private dashboard v2**: dark UI, live push updates (Server-Sent Events), countdown, leading block, tallies, Start/Stop/Pause/Resume/Skip/Cancel, 4–30 s slider, manual block override, last chunk change, active disaster with progress, chaos meter, upcoming threats, live feed, gift and queue status, TPS/MSPT, per-event toggles, feature switches, trigger-mapping editor with a test simulator, JSON settings editor, configurable hotkeys, one-click emergency stop. Token-protected POST API with Host/Origin checks.
+- **Voting**: default round is now **15 s**; pause/resume added. The **in-game vote HUD is off by default**.
+- **Windows**: `START_CHUNKCHANGE.bat` (one click) and `OPEN_DASHBOARD.ps1` (bottom-left of the secondary monitor as an app window).
+
+## 2.0.0+1.21.10 — Port from 26.2 to Minecraft Java 1.21.10
+
+### Migration (build and API)
+- **Target**: Minecraft 1.21.10, Java 21 (`options.release = 21`), `fabric.mod.json` now requires exactly `minecraft 1.21.10` and `java >=21`. Requiring an exact version is deliberate: 1.21.11 renamed core classes and would crash this jar.
+- **Loom**: `net.fabricmc.fabric-loom` (non-remapping, for unobfuscated 26.x) → `net.fabricmc.fabric-loom-remap` 1.15-SNAPSHOT, because 1.21.10 is still obfuscated. Added `mappings loom.officialMojangMappings()` so the source keeps the same Mojang names the 26.2 code used.
+- **Dependencies**: `implementation` → `modImplementation` (remapped). Fabric API `0.161.0+26.2` → `0.138.4+1.21.10`. Loader 0.18.4.
+- **Renamed APIs fixed in source**:
+  - `net.minecraft.resources.Identifier` → `ResourceLocation` (Mojang renamed it to Identifier in 1.21.11; 1.21.10 still uses ResourceLocation)
+  - `GuiGraphicsExtractor` / `g.text(...)` → `GuiGraphics` / `g.drawString(...)` (HUD)
+  - `PayloadTypeRegistry.clientboundPlay()` → `PayloadTypeRegistry.playS2C()`
+  - `Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)` → `source.hasPermission(2)` (1.21.10 uses integer permission levels)
+  - `ServerGamePacketListenerImpl.teleport(...)` → `Entity.teleportTo(x, y, z)` (stable across versions)
+- No mixins, access wideners or custom registries were involved, so there was nothing to remap there.
+- **Gradle tests**: JUnit 5 unit tests now run as part of `gradlew build`.
+- **Setup**: new `SETUP_SERVER.ps1` finds a real JDK (or downloads a portable Temurin 21), fixing the 26.2 kit's "full JDK 25 may be required" failure. It no longer hard-codes the Lunar Client JRE path.
+
+### Streamer privacy (new)
+- The vote panel is **streamer-only by default** (`panelMode: STREAMER_ONLY`). Non-streamers receive no vote data at all.
+- Panel position is configurable with 6 anchors plus offsets. The default is the left side, vertically centred, so it stays clear of the chat box and hotbar.
+- Local hide/show without affecting voting: `/ccpanel hide|show|toggle` (client-side), F1 also hides it.
+- **Private dashboard**: a token-protected web page on 127.0.0.1 with the live tally and Start/Stop/Skip/Cancel/Reset buttons, for a monitor OBS doesn't capture.
+- Public winner announcement is now opt-in (`announceWinner`, default off). TTS is unchanged and can be turned off per PC with `/cctts off`.
+- Vanilla clients can join: packets are only sent to clients that have the mod (`ServerPlayNetworking.canSend`).
+
+### Voting
+- Round logic moved into a tested state machine (`VoteRound`). It guarantees no overlapping rounds (`start` is refused while running), one vote per viewer per round (case-insensitive), deterministic ties (first-voted option wins), and a timer that always resolves.
+- Vote duration is **4–30 s**, validated in both config and command (was 1–3600). Default is 10 s; existing configs with 5 s keep working.
+- New commands: `skip` (apply now), `cancel` (discard votes, restart timer), `status`, `votew` (weighted gift votes, capped by `maxVoteWeight`).
+- Optional break between rounds (`intermissionSeconds`, 0–30, default 0 = original behaviour).
+- If the winner can't be applied (target offline, dead or spectating, protected chunk, full queue), the round result is logged and skipped instead of failing.
+
+### Safety and performance
+- Chunk job queue is capped (`maxQueuedJobs`). Requests are refused when it's full instead of growing without limit. A newer request for the same chunk replaces the pending one.
+- Per-tick block budget is configurable (`jobBudgetMs`, default 10 ms; was a fixed 20 ms).
+- Chunk jobs never force-load or generate chunks. A job for an unloaded chunk is cancelled.
+- Every player standing in a chunk being swapped keeps their feet and head space (before, only the target's position at queue time was kept).
+- Dimension allow-list, world-border check, and protected zones (`/chunkchange protect add <radius>`).
+- `manual` refuses air (use `clear9`), so a typo can't wipe a chunk down through bedrock.
+- Jail never overwrites block entities (chest contents can't be restored), is capped at `maxJailSeconds`, nobody can break a cage, and the cage is removed immediately if the jailed player dies. The target is dismounted before being caged.
+- Per-event cooldowns and on/off switches (`event`, `cooldown` commands).
+- `reset` emergency command: stops voting, cancels all chunk jobs, frees all jails.
+- Every tick subsystem is isolated. An exception is logged and that job or round is dropped instead of crashing the server.
+- All state is fully reset on server start and stop, so no stale timers or jobs carry across singleplayer world switches.
+- Config is validated and auto-repaired on load. Saves are atomic, and an invalid file is backed up as `.broken`.
+
+### Permissions and logging
+- Gameplay commands need level 2. Config, reset, streamer, protect, event, cooldown, reload and blacklist clear need level 3. RCON/TikFinity is level 4.
+- Command feedback is never broadcast to other ops' chat.
+- Start/stop/skip/cancel/reset, round results, manual swaps, clear9, jails, config changes and errors are written to the server log with who triggered them.
+- TikTok names used in jail messages are sanitised (control and formatting characters stripped, 32 characters max).
+
+### Unchanged
+- Fuzzy block matcher (aliases, typo tolerance, noise filter) and the votable block pool rules.
+- Chunk swap behaviour: the whole column is replaced, end portals are kept, lava and cobwebs are kept for swaps, iron cage jail, clear9 keeps the bedrock floor outside the End.
+- TTS via the OS voice (sanitised, max 3 queued).
+- All original commands and config keys.

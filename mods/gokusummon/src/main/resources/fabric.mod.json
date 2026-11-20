@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "gokusummon",
+  "version": "${version}",
+  "name": "GokuSummon Fabric",
+  "description": "Fabric port of GokuSummon for Minecraft 1.21.10.",
+  "authors": ["Legendary Ups", "Original: cozmo2495"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.goku.fabric.GokuSummonMod"] },
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "1.21.10", "java": ">=21", "fabric-api": "*" }
+}

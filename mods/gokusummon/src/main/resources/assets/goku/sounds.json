@@ -1,0 +1,242 @@
+{
+ "kamehameha": {
+  "subtitle": "Goku: Kamehameha!",
+  "sounds": [
+   {
+    "name": "goku:kamehameha",
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "aura": {
+  "subtitle": "Goku's aura roars",
+  "sounds": [
+   {
+    "name": "goku:aura",
+    "stream": true,
+    "attenuation_distance": 24
+   }
+  ]
+ },
+ "powerup": {
+  "subtitle": "Goku powers up",
+  "sounds": [
+   {
+    "name": "goku:powerup",
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "ui_burst": {
+  "subtitle": "Ultra Instinct bursts out",
+  "sounds": [
+   {
+    "name": "goku:ui_burst",
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "instant_transmission": {
+  "subtitle": "Instant Transmission",
+  "sounds": [
+   {
+    "name": "goku:instant_transmission",
+    "attenuation_distance": 24
+   }
+  ]
+ },
+ "sb_voice": {
+  "subtitle": "Goku: Spirit Bomb!",
+  "sounds": [
+   {
+    "name": "goku:sb_voice",
+    "stream": true,
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "sb_energy": {
+  "subtitle": "Spirit Bomb energy",
+  "sounds": [
+   {
+    "name": "goku:sb_energy",
+    "stream": true,
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "ui_theme": {
+  "subtitle": "Ultra Instinct theme",
+  "sounds": [
+   {
+    "name": "goku:ui_theme",
+    "stream": true,
+    "attenuation_distance": 16
+   }
+  ]
+ },
+ "blue_scream": {
+  "subtitle": "Goku screams",
+  "sounds": [
+   {
+    "name": "goku:blue_scream",
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "yell": {
+  "subtitle": "Goku yells",
+  "sounds": [
+   {
+    "name": "goku:yell1",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell2",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell3",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell4",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell5",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell6",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell7",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell8",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell9",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell10",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell11",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell12",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:yell13",
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "yell_long": {
+  "subtitle": "Goku roars",
+  "sounds": [
+   {
+    "name": "goku:yell_long",
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "kame_ha": {
+  "subtitle": "Goku: HAAA!",
+  "sounds": [
+   {
+    "name": "goku:kame_ha",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "punch": {
+  "subtitle": "Goku punches",
+  "sounds": [
+   {
+    "name": "goku:punch1",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch2",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch3",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch4",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch5",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch6",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch7",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch8",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch9",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch10",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch11",
+    "attenuation_distance": 32
+   },
+   {
+    "name": "goku:punch12",
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "barrage": {
+  "subtitle": "Goku: punch barrage",
+  "sounds": [
+   {
+    "name": "goku:barrage",
+    "attenuation_distance": 40
+   }
+  ]
+ },
+ "arrive": {
+  "subtitle": "Goku: Hey, it's me, Goku!",
+  "sounds": [
+   {
+    "name": "goku:arrive",
+    "attenuation_distance": 32
+   }
+  ]
+ },
+ "strong": {
+  "subtitle": "Goku: I heard you were pretty strong",
+  "sounds": [
+   {
+    "name": "goku:strong",
+    "attenuation_distance": 32
+   }
+  ]
+ }
+}
