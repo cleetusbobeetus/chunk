@@ -1,0 +1,16 @@
+{
+  "minecraft:recipes/decorations/crafting_table": {
+    "criteria": {
+      "unlock_right_away": "2026-11-19 19:24:11 -0700"
+    },
+    "done": true
+  },
+  "minecraft:adventure/adventuring_time": {
+    "criteria": {
+      "minecraft:sparse_jungle": "2026-11-19 22:07:02 -0700",
+      "minecraft:windswept_savanna": "2026-11-19 19:24:11 -0700"
+    },
+    "done": false
+  },
+  "DataVersion": 4556
+}
