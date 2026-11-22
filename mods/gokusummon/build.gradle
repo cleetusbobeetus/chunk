@@ -2,7 +2,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.15-SNAPSHOT'
 }
 
-version = '1.22.2-fabric.1+1.21.10'
+version = '1.22.2-fabric.3+1.21.10'
 group = 'dev.goku'
 base { archivesName = 'GokuSummon-Fabric' }
 
