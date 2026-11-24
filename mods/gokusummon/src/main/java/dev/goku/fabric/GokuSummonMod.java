@@ -43,7 +43,9 @@ public final class GokuSummonMod implements ModInitializer {
     private static final Map<String,SoundEvent> SOUNDS=new HashMap<>();
 
     @Override public void onInitialize() {
-        for(String key:List.of("aura","powerup","ui_burst","sb_voice","sb_energy","kamehameha","ui_theme","arrive","strong")){var id=ResourceLocation.fromNamespaceAndPath("goku",key);SOUNDS.put(key,Registry.register(BuiltInRegistries.SOUND_EVENT,id,SoundEvent.createVariableRangeEvent(id)));}
+        // Never register these: a registered sound makes Fabric refuse every player whose game does not have this mod.
+        // Unregistered sounds are sent by name and play from the server resource pack.
+        for(String key:List.of("aura","powerup","ui_burst","sb_voice","sb_energy","kamehameha","ui_theme","arrive","strong")){var id=ResourceLocation.fromNamespaceAndPath("goku",key);SOUNDS.put(key,SoundEvent.createVariableRangeEvent(id));}
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
             dispatcher.register(literal("goku").requires(s -> s.hasPermission(2))
                 .then(literal("summon").executes(c -> { ServerPlayer p=actor(c.getSource()); if(p==null)return fail(c.getSource(),"No player is online to summon Goku near."); return summon(c.getSource(),p,p,""); })
