@@ -48,7 +48,7 @@ public final class GokuSummonMod implements ModInitializer {
         for(String key:List.of("aura","powerup","ui_burst","sb_voice","sb_energy","kamehameha","ui_theme","arrive","strong")){var id=ResourceLocation.fromNamespaceAndPath("goku",key);SOUNDS.put(key,SoundEvent.createVariableRangeEvent(id));}
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
             dispatcher.register(literal("goku").requires(s -> s.hasPermission(2))
-                .then(literal("summon").executes(c -> { ServerPlayer p=actor(c.getSource()); if(p==null)return fail(c.getSource(),"No player is online to summon Goku near."); return summon(c.getSource(),p,p,""); })
+                .then(literal("summon").executes(c -> { ServerPlayer p=actor(c.getSource()); if(p==null)return fail(c.getSource(),"No player is online to summon Abdul near."); return summon(c.getSource(),p,p,""); })
                     .then(argument("player", StringArgumentType.word()).executes(c -> {
                         ServerPlayer target = find(c.getSource().getServer(), StringArgumentType.getString(c, "player"));
                         if (target == null) return fail(c.getSource(), "Player not found.");
@@ -58,18 +58,23 @@ public final class GokuSummonMod implements ModInitializer {
                         if (target == null) return fail(c.getSource(), "Player not found.");
                         ServerPlayer sender=actor(c.getSource()); return summon(c.getSource(),sender==null?target:sender, target, StringArgumentType.getString(c, "viewer"));
                     }))))
-                .then(literal("mui").executes(c->{ServerPlayer p=actor(c.getSource());if(p==null)return fail(c.getSource(),"No player is online to summon Goku near.");return summon(c.getSource(),p,p,"",4);}).then(argument("player", StringArgumentType.word()).executes(c -> {
+                .then(literal("mui").executes(c->{ServerPlayer p=actor(c.getSource());if(p==null)return fail(c.getSource(),"No player is online to summon Abdul near.");return summon(c.getSource(),p,p,"",4);}).then(argument("player", StringArgumentType.word()).executes(c -> {
                     ServerPlayer target = find(c.getSource().getServer(), StringArgumentType.getString(c, "player"));
                     if (target == null) return fail(c.getSource(), "Player not found.");
                     ServerPlayer sender=actor(c.getSource()); return summon(c.getSource(),sender==null?target:sender, target, "", 4);
                 })))
-                .then(literal("juggle").executes(c -> { for (Fight f : FIGHTS) f.juggle = 30; c.getSource().sendSuccess(() -> Component.literal("Goku's juggle combo triggered."), false); return 1; }))
-                .then(literal("arena").executes(c -> { ServerPlayer p=actor(c.getSource());if(p==null)return fail(c.getSource(),"No player is online to build an arena around.");buildArena(p); c.getSource().sendSuccess(() -> Component.literal("Goku test arena built here, with a marked escape lane to the east."), false); return 1; }))
-                .then(literal("stop").executes(c -> { int n = FIGHTS.size(); FIGHTS.forEach(Fight::stop); FIGHTS.clear(); c.getSource().sendSuccess(() -> Component.literal("Removed " + n + " Goku(s)."), false); return 1; }))
+                .then(literal("juggle").executes(c -> { for (Fight f : FIGHTS) f.juggle = 30; c.getSource().sendSuccess(() -> Component.literal("Abdul's juggle combo triggered."), false); return 1; }))
+                .then(literal("arena").executes(c -> { ServerPlayer p=actor(c.getSource());if(p==null)return fail(c.getSource(),"No player is online to build an arena around.");buildArena(p); c.getSource().sendSuccess(() -> Component.literal("Abdul test arena built here, with a marked escape lane to the east."), false); return 1; }))
+                .then(literal("stop").executes(c -> { int n = FIGHTS.size(); FIGHTS.forEach(Fight::stop); FIGHTS.clear(); c.getSource().sendSuccess(() -> Component.literal("Removed " + n + " Abdul(s)."), false); return 1; }))
                 .then(literal("clear").executes(c -> { FIGHTS.forEach(Fight::stop); FIGHTS.clear(); return 1; }))
-                .then(literal("reload").executes(c -> { loadConfig(c.getSource().getServer()); c.getSource().sendSuccess(() -> Component.literal("Goku config reloaded."), false); return 1; }))
+                .then(literal("reload").executes(c -> { loadConfig(c.getSource().getServer()); c.getSource().sendSuccess(() -> Component.literal("Abdul config reloaded."), false); return 1; }))
             );
             dispatcher.register(literal("gokusummon").redirect(dispatcher.getRoot().getChild("goku")));
+            // /abdul summons Abdul straight away: /abdul, /abdul <player>, /abdul <player> <viewer>.
+            dispatcher.register(literal("abdul").requires(s -> s.hasPermission(2))
+                .executes(c -> { ServerPlayer p = actor(c.getSource()); if (p == null) return fail(c.getSource(), "No player is online to summon Abdul near."); return summon(c.getSource(), p, p, ""); })
+                .then(argument("player", StringArgumentType.word()).executes(c -> summonTarget(c, ""))
+                    .then(argument("viewer", StringArgumentType.greedyString()).executes(c -> summonTarget(c, StringArgumentType.getString(c, "viewer"))))));
         });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerTickEvents.END_SERVER_TICK.register(server -> { if (server.getTickCount() == 1) loadConfig(server); });
@@ -81,17 +86,17 @@ public final class GokuSummonMod implements ModInitializer {
 
     /** Reports the result to the command's source: chat for a player, the RCON reply for the launcher. */
     private static int summon(net.minecraft.commands.CommandSourceStack source, ServerPlayer sender, ServerPlayer target, String viewer, int initialPhase) {
-        if (FIGHTS.size() >= maxActive) { source.sendFailure(Component.literal("§cMaximum active Goku summons reached (" + maxActive + "). Wait for a fight to end or use /goku stop.")); return 0; }
+        if (FIGHTS.size() >= maxActive) { source.sendFailure(Component.literal("§cMaximum active Abdul summons reached (" + maxActive + "). Wait for a fight to end or use /goku stop.")); return 0; }
         ServerLevel targetLevel = (ServerLevel) target.level();
         Zombie actor = EntityType.ZOMBIE.create(targetLevel, EntitySpawnReason.COMMAND);
-        if (actor == null) { source.sendFailure(Component.literal("§cGoku could not be spawned here.")); return 0; }
+        if (actor == null) { source.sendFailure(Component.literal("§cAbdul could not be spawned here.")); return 0; }
         actor.setPos(target.getX() + 4, target.getY(), target.getZ() + 4);
-        actor.setCustomName(Component.literal(viewer.isBlank() ? "§6§lSON GOKU" : "§6§lSON GOKU §7(by " + viewer + ")"));
+        actor.setCustomName(Component.literal(viewer.isBlank() ? "§6§lABDUL" : "§6§lABDUL §7(by " + viewer + ")"));
         actor.setCustomNameVisible(true);
         actor.addTag("goku_summon");
         actor.setPersistenceRequired();
         actor.setCanPickUpLoot(false);
-        // This invisible zombie is only Goku's combat hitbox. Its armor would still render
+        // This invisible zombie is only Abdul's combat hitbox. Its armor would still render
         // through invisibility, making the summon look like a zombie underneath the display rig.
         actor.setInvisible(true);
         actor.setSilent(true);
@@ -102,11 +107,11 @@ public final class GokuSummonMod implements ModInitializer {
         actor.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.42);
         actor.setTarget(target);
         targetLevel.addFreshEntity(actor);
-        // Credit the viewer who sent the gift (shown on Goku's name), not whoever ran the command.
+        // Credit the viewer who sent the gift (shown on Abdul's name), not whoever ran the command.
         Fight fight = new Fight(actor, target, viewer.isBlank() ? sender.getName().getString() : viewer, initialPhase);
         FIGHTS.add(fight); fight.start();
         playSound(targetLevel,actor,"arrive",1f,1f);
-        String done = "§6Goku summoned on " + target.getName().getString() + (viewer.isBlank() ? "" : " by " + viewer);
+        String done = "§6Abdul summoned on " + target.getName().getString() + (viewer.isBlank() ? "" : " by " + viewer);
         source.sendSuccess(() -> Component.literal(done), false);
         return 1;
     }
@@ -121,12 +126,20 @@ public final class GokuSummonMod implements ModInitializer {
             var path = server.getServerDirectory().resolve("config/gokusummon.properties");
             if (!java.nio.file.Files.exists(path)) {
                 java.nio.file.Files.createDirectories(path.getParent());
-                java.nio.file.Files.writeString(path, "# Fabric GokuSummon settings\nmax-active=3\nphase-seconds=15\npunch-damage=12\n");
+                java.nio.file.Files.writeString(path, "# Fabric Abdul summon settings\nmax-active=3\nphase-seconds=15\npunch-damage=12\n");
             }
             Properties p = new Properties(); try (var in = java.nio.file.Files.newInputStream(path)) { p.load(in); }
             maxActive = Math.max(1, Math.min(20, Integer.parseInt(p.getProperty("max-active", "3"))));
             phaseSeconds = Math.max(2, Math.min(600, Integer.parseInt(p.getProperty("phase-seconds", "15"))));
-        } catch (Exception e) { System.err.println("[GokuSummon] Could not load config: " + e); }
+        } catch (Exception e) { System.err.println("[Abdul] Could not load config: " + e); }
+    }
+
+    /** /abdul <player> [viewer]: summon on a named player, credited to the sender (or the target when run from the console). */
+    private static int summonTarget(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c, String viewer) {
+        ServerPlayer target = find(c.getSource().getServer(), StringArgumentType.getString(c, "player"));
+        if (target == null) return fail(c.getSource(), "Player not found.");
+        ServerPlayer sender = actor(c.getSource());
+        return summon(c.getSource(), sender == null ? target : sender, target, viewer);
     }
 
     private static ServerPlayer find(MinecraftServer server, String name) { return server.getPlayerList().getPlayerByName(name); }
@@ -144,17 +157,17 @@ public final class GokuSummonMod implements ModInitializer {
         final Zombie goku; final ServerPlayer target; final String viewer; final ServerBossEvent bar;
         int age, phase, juggle = 0, kameCooldown = 80; boolean stopped;
         final List<ItemDisplay> parts=new ArrayList<>();
-        final String[] forms = {"BASE", "SUPER SAIYAN", "SUPER SAIYAN GOD", "SUPER SAIYAN BLUE", "ULTRA INSTINCT SIGN", "MASTERED ULTRA INSTINCT"};
-        Fight(Zombie goku, ServerPlayer target, String viewer, int initialPhase) { this.goku=goku; this.target=target; this.viewer=viewer; this.phase=initialPhase; this.bar=new ServerBossEvent(Component.literal("§6SON GOKU"), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.PROGRESS); }
-        void start() { bar.addPlayer(target); spawnRig(); if(phase>0) transform(); target.sendSystemMessage(Component.literal("§6Goku has arrived! Prepare for the fight.")); }
-        void spawnRig(){ServerLevel level=(ServerLevel)goku.level();String[] models={phase>=5?"head_mui":phase==4?"head_base":phase==3?"head_blue":phase==2?"head_god":phase==1?"head_ssj":"head_base","torso","arm_r","arm_l","leg_r","leg_l"};for(String model:models){ItemDisplay d=EntityType.ITEM_DISPLAY.create(level,EntitySpawnReason.COMMAND);if(d==null)continue;ItemStack stack=new ItemStack(Items.PAPER);stack.set(DataComponents.ITEM_MODEL,ResourceLocation.fromNamespaceAndPath("goku",model));d.setItemStack(stack);d.setItemTransform(ItemDisplayContext.NONE);d.setBillboardConstraints(net.minecraft.world.entity.Display.BillboardConstraints.FIXED);d.setNoGravity(true);d.addTag("goku_summon");level.addFreshEntity(d);parts.add(d);}moveRig();}
-        void moveRig(){if(parts.isEmpty())return;double yaw=Math.toRadians(-goku.getYRot()),cos=Math.cos(yaw),sin=Math.sin(yaw);double[][] pivots={{0,2.325,0},{0,1.1812,0},{-.4338,2.1188,-.0689},{.3941,2.1188,-.0675},{-.203,1.1812,.0525},{.1478,1.1812,.0488}};for(int i=0;i<parts.size();i++){double[] p=pivots[i];double x=p[0]*cos-p[2]*sin,z=p[0]*sin+p[2]*cos;parts.get(i).setPos(goku.getX()+x,goku.getY()+p[1],goku.getZ()+z);parts.get(i).setYRot(goku.getYRot());}}
-        void transform(){String model=phase>=5?"head_mui":phase==4?"head_base":phase==3?"head_blue":phase==2?"head_god":"head_ssj";if(!parts.isEmpty()){ItemStack stack=new ItemStack(Items.PAPER);stack.set(DataComponents.ITEM_MODEL,ResourceLocation.fromNamespaceAndPath("goku",model));parts.get(0).setItemStack(stack);}}
+        final String[] forms = {"BASE", "SHIELD OPEN", "RIFT FORM", "CORE BURST", "STONE ARRAY", "WARDEN UNBOUND"};
+        Fight(Zombie goku, ServerPlayer target, String viewer, int initialPhase) { this.goku=goku; this.target=target; this.viewer=viewer; this.phase=initialPhase; this.bar=new ServerBossEvent(Component.literal("§6ABDUL"), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.PROGRESS); }
+        void start() { bar.addPlayer(target); spawnRig(); if(phase>0) transform(); target.sendSystemMessage(Component.literal("§6Abdul has arrived! Prepare for the fight.")); }
+        void spawnRig(){ServerLevel level=(ServerLevel)goku.level();ItemDisplay d=EntityType.ITEM_DISPLAY.create(level,EntitySpawnReason.COMMAND);if(d!=null){ItemStack stack=new ItemStack(Items.PAPER);stack.set(DataComponents.ITEM_MODEL,ResourceLocation.fromNamespaceAndPath("abdul","rift_warden"));d.setItemStack(stack);d.setItemTransform(ItemDisplayContext.NONE);d.setBillboardConstraints(net.minecraft.world.entity.Display.BillboardConstraints.FIXED);d.setNoGravity(true);d.addTag("goku_summon");level.addFreshEntity(d);parts.add(d);}moveRig();}
+        void moveRig(){if(parts.isEmpty())return;ItemDisplay d=parts.get(0);d.setPos(goku.getX(),goku.getY(),goku.getZ());d.setYRot(goku.getYRot());}
+        void transform(){ /* one Rift Warden model for every form; the forms change the name and the fight only */ }
         boolean tick(MinecraftServer server) {
             if (!goku.isAlive() || !target.isAlive() || !goku.level().dimension().equals(target.level().dimension())) return false;
             age++;
             if (age % 10 == 0) { goku.setTarget(target); double p = Math.min(1, goku.getHealth()/goku.getMaxHealth()); bar.setProgress((float)p); }
-            if (age % (phaseSeconds*20) == 0 && phase < forms.length-1) { phase++; goku.setCustomName(Component.literal("§e§l" + forms[phase] + " GOKU")); goku.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(12 + phase*4); transform(); playSound((ServerLevel)goku.level(),goku,phase>=4?"ui_burst":"powerup",1f,1f); target.sendSystemMessage(Component.literal("§6Goku transforms: §f" + forms[phase])); }
+            if (age % (phaseSeconds*20) == 0 && phase < forms.length-1) { phase++; goku.setCustomName(Component.literal("§e§l" + forms[phase] + " ABDUL")); goku.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(12 + phase*4); transform(); playSound((ServerLevel)goku.level(),goku,phase>=4?"ui_burst":"powerup",1f,1f); target.sendSystemMessage(Component.literal("§6Abdul transforms: §f" + forms[phase])); }
             moveRig();
             ServerLevel level = (ServerLevel)goku.level();
             if (age % 4 == 0) level.sendParticles(phase >= 4 ? ParticleTypes.END_ROD : ParticleTypes.FLAME, goku.getX(), goku.getY()+1, goku.getZ(), 5+phase*2, .45,.7,.45,.015);
@@ -168,7 +181,7 @@ public final class GokuSummonMod implements ModInitializer {
             for (int i=1;i<=24;i++) { Vec3 p=start.add(direction.scale(i)); level.sendParticles(ParticleTypes.END_ROD,p.x,p.y,p.z,4,0.18,0.18,0.18,.02); if (i%4==0) level.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,8,.3,.3,.3,.03); }
             if (target.distanceToSqr(start.add(direction.scale(24)))<100) target.hurtServer(level, level.damageSources().mobAttack(goku), 12+phase*5);
             level.explode(goku, target.getX(), target.getY(), target.getZ(), 1.4f+phase*.25f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
-            target.sendSystemMessage(Component.literal("§bKAMEHAMEHA!"));
+            target.sendSystemMessage(Component.literal("§bRIFT BLAST!"));
         }
         void stop() { if (stopped) return; stopped=true; bar.removeAllPlayers(); parts.forEach(d -> d.discard()); if(goku.isAlive()) goku.discard(); }
     }
