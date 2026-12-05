@@ -343,12 +343,12 @@ public final class RngOverlay {
         pose.pushMatrix();
         pose.translate(panelW / 2f, pad);
         pose.scale(1.5f, 1.5f);
-        g.drawCenteredString(font, title, 0, 0, argb(accent, fade));
+        StoneFont.drawCentered(g, font, title, 0, 0, argb(accent, fade));
         pose.popMatrix();
         int cy = pad + titleH;
         if (viewerH > 0) {
             String who = sp.preview ? "PREVIEW • no effect" : "spun by @" + sp.viewer;
-            g.drawCenteredString(font, who, panelW / 2, cy, argb(sp.preview ? 0x8FD3FF : 0xC8CCD8, fade));
+            StoneFont.drawCentered(g, font, who, panelW / 2, cy, argb(sp.preview ? 0x8FD3FF : 0xC8CCD8, fade));
             cy += viewerH;
         }
         cy += 4;
@@ -403,18 +403,18 @@ public final class RngOverlay {
         // ---- label strip ----
         Cell centre = sp.cells.get(sp.reel[Math.max(0, Math.min(sp.reel.length - 1, centerIndex))]);
         if (spinning) {
-            g.drawCenteredString(font, centre.name, panelW / 2, cy + 4, argb(0xFFFFFF, fade * 0.85));
+            StoneFont.drawCentered(g, font, centre.name, panelW / 2, cy + 4, argb(0xFFFFFF, fade * 0.85));
         } else {
             float pulse = (float) (1.6 + 0.12 * Math.sin(revealMs / 110.0));
             pose.pushMatrix();
             pose.translate(panelW / 2f, cy + 1);
             pose.scale(pulse, pulse);
-            g.drawCenteredString(font, winner.name, 0, 0, argb(mix(winner.color, 0xFFFFFF, 0.15), fade));
+            StoneFont.drawCentered(g, font, winner.name, 0, 0, argb(mix(winner.color, 0xFFFFFF, 0.15), fade));
             pose.popMatrix();
             if (b(st, "showChance", true)) {
                 String tag = (winner.kind.equals("RARE") ? "RARE" : winner.kind.equals("HELPFUL") ? "LUCKY" : "DANGER")
                         + String.format(Locale.ROOT, " • %.1f%% CHANCE", sp.chance * 100);
-                g.drawCenteredString(font, tag, panelW / 2, cy + 16, argb(0xB8BECC, fade));
+                StoneFont.drawCentered(g, font, tag, panelW / 2, cy + 16, argb(0xB8BECC, fade));
             }
         }
         pose.popMatrix();
