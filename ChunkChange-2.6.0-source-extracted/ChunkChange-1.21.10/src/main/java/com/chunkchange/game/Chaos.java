@@ -13,10 +13,16 @@ import java.util.function.Predicate;
 public final class Chaos {
     private Chaos() {}
 
+    /** Events that pull the chaos meter toward calm when they run (they make the streamer's situation better). */
+    public static final java.util.Set<String> HELPFUL = java.util.Set.of(
+            "heal", "give_item", "effect", "invincibility", "regeneration", "protection", "diamond_gear",
+            "clear_mobs", "god_kit");
+
     // =====================================================================
     //  Chaos meter
     // =====================================================================
     public static final class Meter {
+        public static final int NONE = 0, CHAOS_FULL = 1, CALM_FULL = -1;
         private double value = 0;
         private long cooldownUntilMs = 0;
 
@@ -35,8 +41,29 @@ public final class Chaos {
             return false;
         }
 
+        /**
+         * Tug of war (like Snow Legends' chaos bar): {@code delta} moves the meter, positive toward chaos and negative
+         * toward calm. Reaching +max returns {@link #CHAOS_FULL}, reaching -max returns {@link #CALM_FULL}; either side
+         * resets to the middle and starts the cooldown.
+         */
+        public int shift(double delta, double max, long nowMs, int cooldownSeconds) {
+            if (delta == 0 || max <= 0) return NONE;
+            if (nowMs < cooldownUntilMs) return NONE;
+            value = Math.max(-max, Math.min(max, value + delta));
+            if (value >= max || value <= -max) {
+                int side = value > 0 ? CHAOS_FULL : CALM_FULL;
+                value = 0;
+                cooldownUntilMs = nowMs + cooldownSeconds * 1000L;
+                return side;
+            }
+            return NONE;
+        }
+
+        /** Both sides drift back toward the middle. */
         public void decay(double perSecond, double seconds) {
-            value = Math.max(0, value - perSecond * seconds);
+            double step = perSecond * seconds;
+            if (value > 0) value = Math.max(0, value - step);
+            else value = Math.min(0, value + step);
         }
 
         public double value() { return value; }

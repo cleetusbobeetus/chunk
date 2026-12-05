@@ -46,7 +46,9 @@ public final class EventsConfig {
     public double chaosMax = 100;
     public double chaosDecayPerSecond = 0.5;
     public int chaosCooldownSeconds = 30;
-    public String chaosEvent = "roulette";
+    public String chaosEvent = "wither_storm";   // full on the chaos side (tug of war, see Chaos.Meter)
+    public String calmEvent = "clear_mobs";      // full on the calm side: ALL CLEAR
+    public double calmPerHelpful = 4.0;          // each helpful event run pulls the meter this far toward calm (x times)
     public Map<String, Double> chaosPerTrigger = defaultChaosPerTrigger();
 
     // ---- roulette / combos / sequences ----
@@ -152,6 +154,8 @@ public final class EventsConfig {
         chaosDecayPerSecond = clampD(chaosDecayPerSecond, 0, 1_000_000);
         chaosCooldownSeconds = clamp(chaosCooldownSeconds, 0, 3600);
         if (chaosEvent == null || !EventCatalog.exists(chaosEvent)) { fixes.add("chaosEvent -> roulette"); chaosEvent = "roulette"; }
+        if (calmEvent == null || !EventCatalog.exists(calmEvent)) { fixes.add("calmEvent -> clear_mobs"); calmEvent = "clear_mobs"; }
+        calmPerHelpful = clampD(calmPerHelpful, 0, 10_000);
         if (chaosPerTrigger == null) chaosPerTrigger = defaultChaosPerTrigger();
         chaosPerTrigger.replaceAll((k, v) -> clampD(v == null ? 0 : v, 0, 10_000));
 

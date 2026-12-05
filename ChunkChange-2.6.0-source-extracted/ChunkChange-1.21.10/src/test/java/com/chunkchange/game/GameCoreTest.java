@@ -336,4 +336,24 @@ class GameCoreTest {
         assertEquals(0, q.dropped(EventQueue.Drop.EXPIRED));
         assertEquals(0, q.dropped(EventQueue.Drop.COOLDOWN));
     }
+    @Test
+    void chaosTugOfWarFiresEitherSideAndDecaysToMiddle() {
+        Chaos.Meter m = new Chaos.Meter();
+        assertEquals(Chaos.Meter.NONE, m.shift(-60, 100, 0, 30));
+        assertEquals(-60, m.value(), 1e-9);
+        assertEquals(Chaos.Meter.NONE, m.shift(50, 100, 0, 30));
+        assertEquals(-10, m.value(), 1e-9);
+        m.decay(5, 1);
+        assertEquals(-5, m.value(), 1e-9);
+        assertEquals(Chaos.Meter.CALM_FULL, m.shift(-100, 100, 1000, 30));
+        assertEquals(0, m.value(), 1e-9);
+        assertEquals(Chaos.Meter.NONE, m.shift(500, 100, 2000, 30), "cooldown ignores input");
+        assertEquals(Chaos.Meter.CHAOS_FULL, m.shift(100, 100, 31_001, 30));
+        assertEquals(0, m.value(), 1e-9);
+        assertTrue(Chaos.HELPFUL.contains("heal"));
+        assertFalse(Chaos.HELPFUL.contains("nuke"));
+        assertEquals("wither_storm", new EventsConfig().chaosEvent);
+        assertEquals("clear_mobs", new EventsConfig().calmEvent);
+    }
+
 }
