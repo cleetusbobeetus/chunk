@@ -253,6 +253,32 @@ class GameCoreTest {
     }
 
     @Test
+    void chaosTugOfWarFiresEitherSideAndDecaysToMiddle() {
+        Chaos.Meter m = new Chaos.Meter();
+        assertEquals(Chaos.Meter.NONE, m.shift(-60, 100, 0, 30));
+        assertEquals(-60, m.value(), 1e-9);
+        assertEquals(Chaos.Meter.NONE, m.shift(50, 100, 0, 30));          // back toward the middle
+        assertEquals(-10, m.value(), 1e-9);
+        m.decay(5, 1);                                                     // negative side drifts up toward 0
+        assertEquals(-5, m.value(), 1e-9);
+        assertEquals(Chaos.Meter.CALM_FULL, m.shift(-100, 100, 1000, 30)); // calm side full: ALL CLEAR
+        assertEquals(0, m.value(), 1e-9);
+        assertEquals(Chaos.Meter.NONE, m.shift(500, 100, 2000, 30), "cooldown ignores input");
+        assertEquals(Chaos.Meter.CHAOS_FULL, m.shift(100, 100, 31_001, 30)); // chaos side full: WITHER STORM
+        assertEquals(0, m.value(), 1e-9);
+    }
+
+    @Test
+    void helpfulEventsAreNeverChaosAndBlackHoleIsInTheCatalog() {
+        assertTrue(Chaos.HELPFUL.contains("heal"));
+        assertFalse(Chaos.HELPFUL.contains("nuke"));
+        assertTrue(EventCatalog.exists("black_hole"));
+        assertTrue(EventCatalog.exists("wither_storm"));
+        assertEquals("wither_storm", new EventsConfig().chaosEvent);
+        assertEquals("clear_mobs", new EventsConfig().calmEvent);
+    }
+
+    @Test
     void rouletteRespectsWeightsAndFilter() {
         Map<String, Integer> w = new HashMap<>();
         w.put("a", 1);

@@ -218,6 +218,9 @@ public final class GameManager {
         if (!EventCatalog.exists(eventId)) return false;
         boolean ok = QUEUE.submit(new EventQueue.Request(eventId, params, source, user, 0, neverDrop(eventId)));
         if (!ok) feed("drop", "Queue full - dropped " + eventId + " from " + source);
+        else if (cfg != null && Chaos.HELPFUL.contains(eventId) && !source.startsWith("chaos")) {
+            addChaos(-cfg.calmPerHelpful, user);      // helping the streamer pulls the tug of war toward ALL CLEAR
+        }
         return ok;
     }
 
@@ -343,16 +346,18 @@ public final class GameManager {
     //  chaos meter / roulette
     // =====================================================================
 
+    /** Positive points push the meter toward CHAOS (WITHER STORM when full); negative points pull it toward CALM (ALL CLEAR). */
     public static void addChaos(double points, String by) {
         if (!cfg.chaosEnabled || stopped) return;
-        if (CHAOS.add(points, cfg.chaosMax, System.currentTimeMillis(), cfg.chaosCooldownSeconds)) {
-            feed("chaos", "CHAOS METER FULL -> " + label(cfg.chaosEvent));
-            com.chunkchange.alert.Attribution att = com.chunkchange.alert.AlertManager.register("CHAOS METER", "", "", 0, 0, "chaos", false, "");
-            Map<String, String> cp = new LinkedHashMap<>();
-            cp.put("by", "chaos meter");
-            cp.put(com.chunkchange.alert.Attribution.PARAM, Long.toString(att.id()));
-            submit(cfg.chaosEvent, cp, "chaos", by);
-        }
+        int side = CHAOS.shift(points, cfg.chaosMax, System.currentTimeMillis(), cfg.chaosCooldownSeconds);
+        if (side == Chaos.Meter.NONE) return;
+        String event = side == Chaos.Meter.CHAOS_FULL ? cfg.chaosEvent : cfg.calmEvent;
+        feed("chaos", (side == Chaos.Meter.CHAOS_FULL ? "CHAOS METER FULL -> " : "ALL CLEAR -> ") + label(event));
+        com.chunkchange.alert.Attribution att = com.chunkchange.alert.AlertManager.register("CHAOS METER", "", "", 0, 0, "chaos", false, "");
+        Map<String, String> cp = new LinkedHashMap<>();
+        cp.put("by", side == Chaos.Meter.CHAOS_FULL ? "chaos meter" : "all clear");
+        cp.put(com.chunkchange.alert.Attribution.PARAM, Long.toString(att.id()));
+        submit(event, cp, "chaos", by);
     }
 
     private static void tickChaos() {
@@ -557,6 +562,8 @@ public final class GameManager {
             return ok("sequence started (" + steps.size() + " steps)");
         }
 
+        if (id.equals("wither_storm")) return witherStorm(p, by);
+
         // ---------- disasters ----------
         if (def.disaster()) {
             ServerPlayer t = target();
@@ -573,6 +580,7 @@ public final class GameManager {
                 case "tnt_rain" -> new TntRain(t, p);
                 case "anvil_rain" -> new AnvilRain(t, p);
                 case "nuke" -> new Nuke(t, p);
+                case "black_hole" -> new BlackHole(t, p);
                 default -> null;
             };
             if (dis == null) return fail("unknown disaster");
@@ -1001,6 +1009,28 @@ public final class GameManager {
 
     private static final List<Disaster> DISASTERS = new ArrayList<>();
 
+    /** Summons the WitherStorm mod's storm near the target by running its own command (no compile-time dependency). */
+    private static String witherStorm(Map<String, String> p, String by) {
+        ServerPlayer t = target();
+        if (t == null) return fail("no living target player");
+        String deny = ChunkChangeManager.protectionAt(t);
+        if (deny != null) return fail("protected: " + deny);
+        if (server == null) return fail("server is not running");
+        if (server.getCommands().getDispatcher().getRoot().getChild("witherstorm") == null) {
+            return fail("WitherStorm is not installed on this server (add WitherStorm-Fabric to server/mods)");
+        }
+        String viewer = by.replaceAll("[^A-Za-z0-9_]", "");
+        if (viewer.length() > 16) viewer = viewer.substring(0, 16);
+        String cmd = "witherstorm summon " + t.getScoreboardName() + (viewer.isEmpty() ? "" : " " + viewer);
+        try {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), cmd);
+        } catch (Exception e) {
+            ChunkChange.LOG.error("[ChunkChange] WitherStorm command failed: {}", cmd, e);
+            return fail("WitherStorm command failed: " + e.getMessage());
+        }
+        return ok("WitherStorm summoned near " + t.getScoreboardName());
+    }
+
     private abstract static class Disaster {
         final String id;
         final String label;
@@ -1217,6 +1247,54 @@ public final class GameManager {
             for (UUID id : mobs) {
                 Entity e = level.getEntity(id);
                 if (e instanceof Mob m && !m.isRemoved()) m.setNoAi(false);
+            }
+        }
+    }
+
+    /**
+     * A black hole opens where the target stood and stays there. It grows over the first 30% of its life, pulls loose
+     * things (items, mobs, players) toward its centre, and swallows blocks in a sphere that never reaches protected
+     * zones or unbreakable blocks. Players inside it get slow falling so the pull never drops them to their death.
+     */
+    private static final class BlackHole extends Disaster {
+        final int rate, radius;
+        final BlockPos anchor;
+        BlackHole(ServerPlayer t, Map<String, String> p) {
+            super("black_hole", t, i(p, "seconds", 15, 3, 120));
+            rate = i(p, "rate", 40, 1, 400);
+            radius = i(p, "radius", 10, 2, 32);
+            anchor = t.blockPosition();
+        }
+        @Override void step() {
+            Vec3 c = Vec3.atCenterOf(anchor);
+            double grow = Math.min(1.0, age / (ticksTotal * 0.3));
+            double r = Math.max(1.5, radius * grow);
+            AABB box = new AABB(anchor).inflate(r * 2.5);
+            for (Entity e : level.getEntities((Entity) null, box, en -> en.isAlive())) {
+                Vec3 d = c.subtract(e.position());
+                double dist = d.length();
+                if (e instanceof ServerPlayer pl) {
+                    if (dist <= r && age % 20 == 0) pl.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0));
+                } else if (dist < 1.5 && (e instanceof net.minecraft.world.entity.item.ItemEntity
+                        || e instanceof FallingBlockEntity || e instanceof net.minecraft.world.entity.LivingEntity)) {
+                    e.discard();
+                    continue;
+                }
+                if (dist > r * 2.5 || dist < 0.01) continue;
+                Vec3 pull = d.normalize().scale(Math.min(0.7, 5.0 / (dist + 2.0)));
+                e.setDeltaMovement(e.getDeltaMovement().scale(0.6).add(pull));
+                e.hurtMarked = true;
+            }
+            int placed = 0;
+            for (int tries = 0; tries < rate * 4 && placed < rate; tries++) {
+                int dx = RND.nextInt((int) (2 * r + 1)) - (int) r, dy = RND.nextInt((int) (2 * r + 1)) - (int) r, dz = RND.nextInt((int) (2 * r + 1)) - (int) r;
+                if (dx * dx + dy * dy + dz * dz > r * r) continue;
+                BlockPos pos = anchor.offset(dx, dy, dz);
+                if (!level.hasChunkAt(pos) || !ChunkChangeManager.editableAt(level, pos)) continue;
+                var state = level.getBlockState(pos);
+                if (state.isAir() || state.getDestroySpeed(level, pos) < 0) continue;   // air, bedrock, barriers
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                placed++;
             }
         }
     }
