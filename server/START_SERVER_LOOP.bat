@@ -8,7 +8,7 @@ findstr /i "eula=true" eula.txt >nul || (echo Read https://aka.ms/MinecraftEULA 
 
 :run
 if exist restart.flag del restart.flag
-"C:\Users\Zane\Downloads\New folder\anychunk\tools\jdk21\jdk-21.0.13+9\bin\java.exe" -Xms2G -Xmx4G -jar fabric-server-launch.jar nogui
+"%~dp0..\tools\jdk21\jdk-21.0.13+9\bin\java.exe" -Xms2G -Xmx4G -jar fabric-server-launch.jar nogui
 if exist restart.flag (
   echo.
   echo Restart requested in game. Starting again in 5 seconds...

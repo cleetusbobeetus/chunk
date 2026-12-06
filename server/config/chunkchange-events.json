@@ -1,7 +1,5 @@
 {
   "triggersEnabled": true,
-  "chaosEnabled": true,
-  "rouletteEnabled": true,
   "combosEnabled": true,
   "survivalTracking": true,
   "publicDisasterWarnings": true,
@@ -52,7 +50,6 @@
     "anvil_rain": true,
     "nuke": true,
     "apocalypse": true,
-    "roulette": true,
     "rng_spin": true,
     "god_mode": true,
     "reverse_gravity": true,
@@ -71,28 +68,14 @@
     {
       "enabled": true,
       "type": "gift",
-      "match": "Finger Heart",
-      "minCount": 1,
-      "everyN": 1,
-      "repeat": true,
-      "maxRepeat": 10,
-      "event": "lightning",
-      "params": {},
-      "cooldownSeconds": 0,
-      "chaos": 0.0
-    },
-    {
-      "enabled": true,
-      "type": "gift",
       "match": "Galaxy",
       "minCount": 1,
       "everyN": 1,
       "repeat": true,
       "maxRepeat": 10,
-      "event": "roulette",
+      "event": "rng_spin",
       "params": {},
-      "cooldownSeconds": 0,
-      "chaos": 0.0
+      "cooldownSeconds": 0
     },
     {
       "enabled": false,
@@ -104,8 +87,7 @@
       "maxRepeat": 10,
       "event": "lava_chunk",
       "params": {},
-      "cooldownSeconds": 60,
-      "chaos": 0.0
+      "cooldownSeconds": 60
     }
   ],
   "inboxCapacity": 2000,
@@ -120,28 +102,6 @@
   "maxWithers": 2,
   "maxWardens": 3,
   "restoreSnapshotChunks": 18,
-  "chaosMax": 100.0,
-  "chaosDecayPerSecond": 0.5,
-  "chaosCooldownSeconds": 30,
-  "chaosEvent": "roulette",
-  "chaosPerTrigger": {
-    "gift": 4.0,
-    "like": 0.02,
-    "follow": 2.0,
-    "share": 3.0,
-    "chat": 0.1,
-    "subscribe": 10.0
-  },
-  "roulette": {
-    "meteor_shower": 20,
-    "creeper_avalanche": 20,
-    "mob_tornado": 15,
-    "gravity_chaos": 15,
-    "tnt_rain": 10,
-    "anvil_rain": 15,
-    "nuke": 5
-  },
-  "autoRouletteSeconds": 0,
   "combos": [
     {
       "enabled": true,

@@ -34,10 +34,10 @@ public final class EventCatalog {
         // ---- chunk events (target's current chunk) ----
         add("clear_chunk", Category.CHUNK, "Clear Chunk", true, false);
         add("clear9", Category.CHUNK, "Clear 3x3 Chunks", true, false);
-        add("lava_chunk", Category.CHUNK, "Lava Chunk", true, false, "below", "6", "above", "0");
+        add("lava_chunk", Category.CHUNK, "Lava Chunk", true, false, "below", "-1", "above", "-1");
         add("water_chunk", Category.CHUNK, "Water Chunk", true, false, "below", "6", "above", "0");
         add("tnt_chunk", Category.CHUNK, "TNT Chunk", true, false, "below", "2", "above", "0", "ignite", "false");
-        add("cobweb_chunk", Category.CHUNK, "Cobweb Chunk", true, false, "below", "0", "above", "3", "density", "0.35");
+        add("cobweb_chunk", Category.CHUNK, "Cobweb Chunk", true, false, "below", "-1", "above", "-1", "density", "1");
         add("bedrock_chunk", Category.CHUNK, "Bedrock Chunk", true, false, "below", "4", "above", "0");
         add("random_chunk", Category.CHUNK, "Random Block Chunk", true, false);
         add("swap_chunk", Category.CHUNK, "Swap Chunk To Block", true, false, "block", "minecraft:diamond_block");

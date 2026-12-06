@@ -37,7 +37,6 @@ public final class AlertConfig {
     public boolean commandEventsArePaid = true;// "chunkchange run <event> {username}" from TikFinity counts as paid
     public boolean showFailed = true;          // "NOAH'S NUKE COULD NOT RUN"
     public boolean announceRngOutcome = false; // the RNG overlay already credits the spinner
-    public boolean chaosMeterAlerts = true;    // "CHAOS METER FULL" (crowd, no single sender)
     public boolean useDisplayName = false;     // false = @uniqueId (safe ASCII); true = TikTok nickname
     public String viewers = "EVERYONE";        // EVERYONE (clients with the mod) or STREAMERS
 
@@ -147,7 +146,6 @@ public final class AlertConfig {
         t(m, "nuke", "{USER} JUST NUKED YOU!", "NUCLEAR", red, "minecraft:end_crystal", 3);
         // specials
         t(m, "apocalypse", "{USER} STARTED THE APOCALYPSE!", "NUCLEAR", red, "minecraft:wither_skeleton_skull", 3);
-        t(m, "roulette", "{USER} SPUN THE DISASTER ROULETTE!", "PORTAL", gold, "minecraft:nether_star", 2);
         t(m, "rng_spin", "{USER} ACTIVATED LEGENDARY RNG!", "LEGENDARY", gold, "minecraft:nether_star", 2);
         return m;
     }

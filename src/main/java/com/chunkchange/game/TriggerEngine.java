@@ -34,7 +34,6 @@ public final class TriggerEngine {
         public String event = "lightning"; // EventCatalog id
         public Map<String, String> params = new LinkedHashMap<>();
         public int cooldownSeconds = 0;
-        public double chaos = 0;           // extra chaos-meter points each time it fires
 
         public Mapping() {}
         public Mapping(String type, String match, String event) { this.type = type; this.match = match; this.event = event; }

@@ -100,12 +100,10 @@ public final class GameManager {
     private static long liveDropped = 0;
 
     private static final TriggerEngine TRIGGERS = new TriggerEngine();
-    private static final Chaos.Meter CHAOS = new Chaos.Meter();
     private static final Chaos.ComboDetector COMBOS = new Chaos.ComboDetector();
     private static SurvivalStats stats = new SurvivalStats();
 
     private static long tick = 0;
-    private static long lastAutoRouletteTick = 0;
     private static boolean stopped = false;      // emergency stop latch (cleared by resumeAll)
     private static MinecraftServer server;
 
@@ -174,7 +172,6 @@ public final class GameManager {
         stopped = false;
         QUEUE.clear();
         QUEUE.setPaused(false);
-        CHAOS.reset();
         TRIGGERS.resetSession();
         TEMPS.clear();
         RestoreJournal.recover(s);
@@ -263,7 +260,6 @@ public final class GameManager {
         server = s;
         tick++;
         try { drainLive(); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Trigger processing failed", e); }
-        try { tickChaos(); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Chaos tick failed", e); }
 
         if (!stopped) {
             List<EventQueue.Request> ready;
@@ -303,13 +299,6 @@ public final class GameManager {
             if (!cfg.triggersEnabled || stopped) continue;
             long now = System.currentTimeMillis();
             List<TriggerEngine.Fired> fired = TRIGGERS.handle(ev, cfg.mappings, now);
-            // chaos meter from raw interaction
-            if (cfg.chaosEnabled) {
-                Double per = cfg.chaosPerTrigger.get(ev.type());
-                if (per != null && !(ev.type().equals("gift") && ev.streakable() && !ev.streakEnd())) {
-                    addChaos(per * ev.count(), ev.user());
-                }
-            }
             com.chunkchange.alert.Attribution att = null;
             if (!fired.isEmpty()) {
                 att = com.chunkchange.alert.AlertManager.register(ev.user(), ev.nickname(), ev.type().equals("gift") ? ev.giftName() : "",
@@ -324,7 +313,6 @@ public final class GameManager {
                         com.chunkchange.alert.AlertManager.onExecuted(f.mapping().event, p, false, "event queue full", "tiktok:" + ev.type());
                     }
                 }
-                if (f.mapping().chaos > 0) addChaos(f.mapping().chaos * f.times(), ev.user());
                 feed("trigger", describe(ev) + " -> " + label(f.mapping().event) + (f.times() > 1 ? " x" + f.times() : ""));
             }
         }
@@ -337,31 +325,6 @@ public final class GameManager {
             case "chat" -> ev.user() + ": " + (ev.text().length() > 40 ? ev.text().substring(0, 40) + "..." : ev.text());
             default -> ev.user() + " " + ev.type();
         };
-    }
-
-    // =====================================================================
-    //  chaos meter / roulette
-    // =====================================================================
-
-    public static void addChaos(double points, String by) {
-        if (!cfg.chaosEnabled || stopped) return;
-        if (CHAOS.add(points, cfg.chaosMax, System.currentTimeMillis(), cfg.chaosCooldownSeconds)) {
-            feed("chaos", "CHAOS METER FULL -> " + label(cfg.chaosEvent));
-            com.chunkchange.alert.Attribution att = com.chunkchange.alert.AlertManager.register("CHAOS METER", "", "", 0, 0, "chaos", false, "");
-            Map<String, String> cp = new LinkedHashMap<>();
-            cp.put("by", "chaos meter");
-            cp.put(com.chunkchange.alert.Attribution.PARAM, Long.toString(att.id()));
-            submit(cfg.chaosEvent, cp, "chaos", by);
-        }
-    }
-
-    private static void tickChaos() {
-        if (tick % 20 == 0 && cfg.chaosEnabled) CHAOS.decay(cfg.chaosDecayPerSecond, 1.0);
-        if (cfg.rouletteEnabled && cfg.autoRouletteSeconds > 0 && cfg.triggersEnabled && !stopped
-                && tick - lastAutoRouletteTick >= cfg.autoRouletteSeconds * 20L) {
-            lastAutoRouletteTick = tick;
-            submit("roulette", Map.of(), "auto-roulette", "");
-        }
     }
 
     // =====================================================================
@@ -378,7 +341,6 @@ public final class GameManager {
         int removed = removeAllTemps();
         com.chunkchange.rng.RngManager.stop(by);
         Outcome r = ChunkChangeManager.reset(by);
-        CHAOS.reset();
         feed("stop", "EMERGENCY STOP by " + by + ": " + r.message() + ", " + removed + " event mobs removed");
         ChunkChange.LOG.warn("[ChunkChange] EMERGENCY STOP by {}", by);
         return "Emergency stop done. Events are blocked until you press Resume events.";
@@ -524,16 +486,6 @@ public final class GameManager {
     private static String run(EventCatalog.Def def, Map<String, String> p, String by) {
         String id = def.id();
         // ---------- meta ----------
-        if (id.equals("roulette")) {
-            if (!cfg.rouletteEnabled) return fail("roulette is disabled");
-            String pick = Chaos.roulette(cfg.roulette, k -> cfg.isEnabled(k), RND);
-            if (pick == null) return fail("no enabled disasters in the roulette");
-            Map<String, String> rp = new LinkedHashMap<>();
-            rp.put("by", by);
-            com.chunkchange.alert.Attribution.inherit(p, rp);
-            submit(pick, rp, "roulette", by);
-            return ok("landed on " + label(pick));
-        }
         if (id.equals("rng_spin")) {
             com.chunkchange.alert.Attribution a = com.chunkchange.alert.AlertManager.get(p.get(com.chunkchange.alert.Attribution.PARAM));
             String who = a != null ? a.shown(com.chunkchange.alert.AlertManager.config().useDisplayName)
@@ -1455,14 +1407,6 @@ public final class GameManager {
         q.put("liveDropped", liveDropped);
         m.put("queue", q);
 
-        Map<String, Object> chaos = new LinkedHashMap<>();
-        chaos.put("enabled", cfg.chaosEnabled);
-        chaos.put("value", Math.round(CHAOS.value() * 10) / 10.0);
-        chaos.put("max", cfg.chaosMax);
-        chaos.put("fraction", CHAOS.fraction(cfg.chaosMax));
-        chaos.put("event", label(cfg.chaosEvent));
-        m.put("chaos", chaos);
-
         m.put("lastGift", lastGift);
         m.put("likes", TRIGGERS.likeTotal());
         m.put("tikfinity", TikFinityClient.status());
@@ -1495,8 +1439,6 @@ public final class GameManager {
 
         Map<String, Boolean> features = new LinkedHashMap<>();
         features.put("triggersEnabled", cfg.triggersEnabled);
-        features.put("chaosEnabled", cfg.chaosEnabled);
-        features.put("rouletteEnabled", cfg.rouletteEnabled);
         features.put("combosEnabled", cfg.combosEnabled);
         features.put("survivalTracking", cfg.survivalTracking);
         features.put("publicDisasterWarnings", cfg.publicDisasterWarnings);
@@ -1529,8 +1471,6 @@ public final class GameManager {
     public static synchronized boolean setFeature(String name, boolean v) {
         switch (name) {
             case "triggersEnabled" -> cfg.triggersEnabled = v;
-            case "chaosEnabled" -> cfg.chaosEnabled = v;
-            case "rouletteEnabled" -> cfg.rouletteEnabled = v;
             case "combosEnabled" -> cfg.combosEnabled = v;
             case "survivalTracking" -> cfg.survivalTracking = v;
             case "publicDisasterWarnings" -> cfg.publicDisasterWarnings = v;
@@ -1553,5 +1493,4 @@ public final class GameManager {
         return true;
     }
 
-    public static void resetChaos() { CHAOS.reset(); feed("chaos", "Chaos meter reset"); }
 }

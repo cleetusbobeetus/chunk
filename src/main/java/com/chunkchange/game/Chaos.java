@@ -6,15 +6,11 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
-import java.util.function.Predicate;
 
-/** Chaos meter, disaster roulette and combo detection. Pure Java (unit-tested). */
+/** Event combos and timed sequences. Pure Java (unit-tested). */
 public final class Chaos {
     private Chaos() {}
 
-    // =====================================================================
-    //  Chaos meter
     // =====================================================================
     public static final class Meter {
         private double value = 0;
@@ -42,37 +38,6 @@ public final class Chaos {
         public double value() { return value; }
         public double fraction(double max) { return max <= 0 ? 0 : value / max; }
         public void reset() { value = 0; cooldownUntilMs = 0; }
-    }
-
-    // =====================================================================
-    //  Weighted roulette
-    // =====================================================================
-    /** @return a weighted random key whose weight > 0 and that passes {@code allowed}, or null. */
-    public static String roulette(Map<String, Integer> weights, Predicate<String> allowed, Random rnd) {
-        long total = 0;
-        for (Map.Entry<String, Integer> e : weights.entrySet()) {
-            if (e.getValue() != null && e.getValue() > 0 && allowed.test(e.getKey())) total += e.getValue();
-        }
-        if (total <= 0) return null;
-        long pick = (long) (rnd.nextDouble() * total);
-        for (Map.Entry<String, Integer> e : weights.entrySet()) {
-            if (e.getValue() == null || e.getValue() <= 0 || !allowed.test(e.getKey())) continue;
-            pick -= e.getValue();
-            if (pick < 0) return e.getKey();
-        }
-        return null;
-    }
-
-    public static Map<String, Integer> defaultRoulette() {
-        Map<String, Integer> m = new LinkedHashMap<>();
-        m.put("meteor_shower", 20);
-        m.put("creeper_avalanche", 20);
-        m.put("mob_tornado", 15);
-        m.put("gravity_chaos", 15);
-        m.put("tnt_rain", 10);
-        m.put("anvil_rain", 15);
-        m.put("nuke", 5);
-        return m;
     }
 
     // =====================================================================

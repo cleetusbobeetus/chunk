@@ -1,0 +1,138 @@
+# ---------------- Goku Summon ----------------
+# Needs the GokuSummon resource pack (models + sounds). See README.
+
+# Size of Goku. 0.75 = about 2.25 blocks tall.
+model-scale: 0.75
+# Set to true ONLY if Goku appears to face away from you / punches backwards.
+model-flip: false
+# Render Goku fully lit (glowing aura look, always visible at night).
+full-bright: true
+
+# Seconds Goku fights in each form before transforming
+# (Base -> Super Saiyan -> SSJ God -> SSJ Blue -> UI Sign -> Mastered UI).
+phase-seconds: 15
+# Seconds of MUI fighting before (and between) Kamehamehas.
+mui-fight-seconds: 20
+
+# Punch damage in half-hearts for Base Goku. Every form hits much harder:
+# x1.5 Super Saiyan, x2.2 God, x3 Blue, x3.8 UI Sign, x4.5 Mastered UI (13.5 = almost 7 hearts).
+# Armour still reduces it, but big hits get through netherite - bring golden apples.
+punch-damage: 2.0
+# Chance (0-1) that Goku throws a rapid punch barrage instead of a normal combo (not in base form).
+barrage-chance: 0.3
+# Punches per barrage, and damage of each barrage punch compared to a normal punch.
+barrage-hits: 9
+barrage-hit-damage: 0.4
+# true = punches can kill. If they do, Goku waits for the respawn, Instant Transmissions
+# to the player and finishes them with a Kamehameha, then leaves.
+punches-can-kill: true
+
+# If you survive the Kamehameha, Goku charges a Spirit Bomb (20 s, voice lines) that homes in on you.
+# There is no escaping it.
+spirit-bomb: true
+# Spirit Bomb diameter in blocks when fully charged, and the crater it leaves.
+spirit-bomb-size: 100
+spirit-bomb-crater-radius: 44
+spirit-bomb-breaks-blocks: true
+
+# Goku blows a crater into the ground when he lands and every time he transforms.
+power-up-breaks-blocks: true
+power-up-crater-radius: 5
+# Goku flies around walls, but smashes straight through blocks when he's stuck
+# or can't otherwise reach the player (boxed in, underground, inside a house).
+break-blocks-to-reach: true
+
+# The Kamehameha tunnels through terrain (bedrock included) along its path.
+kamehameha-breaks-blocks: true
+kamehameha-dig-radius: 2.5
+
+# Only used when spirit-bomb is false: how many Kamehamehas before he leaves.
+kamehameha-attempts: 3
+# Blocks the beam reaches (512 = well past render distance). Dodge it by moving sideways.
+kamehameha-range: 512
+# Blocks per tick the beam front travels.
+kamehameha-beam-speed: 6
+
+# Cinematic camera for the spawn-in and Mastered Ultra Instinct transformation.
+cutscenes: true
+# Also show cutscenes to other players near the target.
+cutscene-all-nearby: true
+cutscene-radius: 48
+
+# Players within this many blocks of MUI Goku hear the Ultra Instinct theme.
+music-radius: 48
+# How far in front of the target Goku lands.
+spawn-distance: 9
+# Maximum Gokus at once. Extra summons (more gifts) are queued, never lost: they arrive as
+# soon as a slot frees up or the player respawns / leaves a cutscene.
+max-active: 20
+
+# Visible flame-shaped aura field around Goku (yellow SSJ, red God, blue SSJ Blue,
+# silver UI Sign, white MUI). Turn off if your PC struggles.
+aura-field: true
+aura-field-size: 1.0
+
+# Test-world helper: build the /goku arena at world spawn the first time someone joins.
+test-arena-on-first-join: false
+
+# Sound played when Goku uses Instant Transmission.
+instant-transmission-sound: "goku:instant_transmission"
+
+# Log every Goku state change to the console (for troubleshooting).
+debug-log: false
+
+# ---- Settings added by a GokuSummon update (at their defaults) ----
+
+# Share of each punch (0-1) that is ki damage piercing armour AND Protection enchantments.
+# 0.6 = enchanted netherite can't tank him; golden apples (absorption, Resistance) still help.
+punch-armor-pierce: 0.6
+
+# Scales how far his punches send you. Knockback grows with each form from Super Saiyan:
+# Super Saiyan 15 blocks across / 12 up, God 25 / 25, Blue 45 / 45, UI Sign 60 / 70, Mastered UI 75 / 100.
+# Hit while already in the air, each punch only pops you up (he juggles you) instead of the full lift again:
+# Super Saiyan 3 blocks, God 5, Blue 6, UI Sign 8, Mastered UI 10.
+# Doesn't change punch damage (the height is fixed per form). 0 = no knockback, 2 = twice as far across.
+punch-knockback: 1.0
+
+# In the End, knockback (sideways and up) is multiplied by this: full knockback there flings you into the void. 1 = same as elsewhere.
+end-knockback: 0.3
+
+# Take fall damage when a punch launches you (from Blue up the fall alone is usually fatal). false = launches never hurt on landing.
+knockback-fall-damage: true
+
+# From Super Saiyan Blue up, slamming into the ground or a wall after a launch makes an explosion and a crater.
+knockback-craters: true
+
+# Chance (0-1) that a landed punch plays a Dragon Ball punch sound (otherwise a normal hit sound).
+punch-sound-chance: 0.35
+
+# Chance (0-1) that Goku starts an air juggle combo instead: uppercut, punches from all sides in the air,
+# a barrage, then a two-fisted slam into the ground (Super Saiyan and up).
+juggle-chance: 0.15
+
+# How many blocks up the uppercut sends you before the juggle and slam.
+juggle-height: 100
+
+# It explodes once the middle of the bomb is this many blocks from the player.
+spirit-bomb-blast-distance: 5
+
+# ---- Settings added by a GokuSummon update (at their defaults) ----
+
+# Sending Goku's resource pack to players when they join (added next to other server packs, e.g. Wither Storm's).
+# built-in: this plugin hosts plugins/GokuSummon/GokuSummon-ResourcePack.zip itself (works when players can reach this
+#           machine on resource-pack-port: the same PC or the same network). Replace the zip and restart to update it.
+# url:      you uploaded the zip somewhere yourself: set resource-pack-url to its direct download link.
+# off:      don't send it (players install the pack themselves).
+resource-pack: off
+
+# The address players download from. auto = this PC for a player on it, otherwise this machine's network address.
+resource-pack-host: auto
+
+resource-pack-port: 8174
+
+resource-pack-url: ""
+
+# true = players who decline the pack are kicked.
+resource-pack-required: false
+
+resource-pack-prompt: "Goku's models, effects and sounds"

@@ -105,7 +105,25 @@ function createBridge({ config, rcon, logger, now }) {
       candidates.push(h.authorization.slice(7));
     }
     if (bodyObj && typeof bodyObj.key === 'string') candidates.push(bodyObj.key);
-    return candidates.some((c) => typeof c === 'string' && c.length > 0 && safeEqual(c, config.apiKey));
+    return candidates.some((c) => typeof c === 'string' && c.length > 0 && safeEqual(cleanKey(c), config.apiKey));
+  }
+
+  // A key pasted into TikFinity often picks up spaces, quotes or a "Bearer " prefix. Strip those.
+  function cleanKey(v) {
+    let k = String(v).trim().replace(/^bearers+/i, '');
+    return k.replace(/^["']+|["']+$/g, '').trim();
+  }
+
+  // Why a key was refused, without revealing it: only lengths and yes/no comparisons.
+  function rejectionHint(req) {
+    const h = req.headers;
+    const sent = h['x-servertap-key'] ?? h['key'] ?? h.authorization;
+    if (typeof sent !== 'string' || sent.length === 0) return 'no key sent';
+    const k = cleanKey(sent);
+    const parts = [`sent ${k.length} chars, expected ${config.apiKey.length}`];
+    if (config.rcon && config.rcon.password && safeEqual(k, config.rcon.password)) parts.push('it is the RCON password, not the bridge key');
+    else if (k.toLowerCase() === String(config.apiKey).toLowerCase()) parts.push('differs only in upper/lower case');
+    return parts.join('; ');
   }
 
   function readBody(req) {
@@ -224,7 +242,7 @@ function createBridge({ config, rcon, logger, now }) {
     }
     if (!authorized(req, body)) {
       counters.rejected.auth++;
-      log('warn', `rejected request without a valid key: ${req.method} ${path}`);
+      log('warn', `rejected request without a valid key: ${req.method} ${path} (${rejectionHint(req)})`);
       return send(req, res, 401, { ok: false, error: 'unauthorized', detail: 'send the bridge key in the x-servertap-key header' });
     }
 

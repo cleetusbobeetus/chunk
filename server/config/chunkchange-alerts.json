@@ -5,7 +5,6 @@
   "commandEventsArePaid": true,
   "showFailed": true,
   "announceRngOutcome": false,
-  "chaosMeterAlerts": true,
   "useDisplayName": false,
   "viewers": "EVERYONE",
   "displaySeconds": 4.0,
@@ -373,13 +372,6 @@
       "color": "#FF3B3B",
       "icon": "minecraft:wither_skeleton_skull",
       "priority": 3
-    },
-    "roulette": {
-      "text": "{USER} SPUN THE DISASTER ROULETTE!",
-      "style": "PORTAL",
-      "color": "#FFC83D",
-      "icon": "minecraft:nether_star",
-      "priority": 2
     },
     "rng_spin": {
       "text": "{USER} ACTIVATED LEGENDARY RNG!",

@@ -319,7 +319,9 @@ class GameCoreTest {
         for (String id : Chaos.defaultRoulette().keySet()) assertTrue(EventCatalog.get(id).disaster(), id);
         for (List<Chaos.Step> seq : Chaos.defaultSequences().values()) for (Chaos.Step s : seq) assertTrue(EventCatalog.exists(s.event));
         for (Chaos.ComboRule r : Chaos.defaultCombos()) assertTrue(EventCatalog.exists(r.then));
-        assertEquals("6", EventCatalog.get("lava_chunk").param(Map.of(), "below"));
+        assertEquals("-1", EventCatalog.get("lava_chunk").param(Map.of(), "below"));
+        assertEquals("-1", EventCatalog.get("cobweb_chunk").param(Map.of(), "above"));
+        assertEquals("1", EventCatalog.get("cobweb_chunk").param(Map.of(), "density"));
         assertEquals("9", EventCatalog.get("lava_chunk").param(Map.of("below", "9"), "below"));
     }
 

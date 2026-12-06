@@ -13,7 +13,6 @@ TikFinity's viewer-name placeholder: insert it with TikFinity's own variable pic
 | AIR CHUNK | `chunkchange run clear_chunk {username}` | Clear Chunk |
 | LAVA CHUNK | `chunkchange run lava_chunk {username}` | Lava Chunk |
 | TP TO END | `chunkchange run tp_end {username}` | Teleport to End |
-| RANDOM WHEEL | `chunkchange run roulette {username}` | Disaster Roulette |
 | BLACK HOLE | `chunkchange run black_hole {username}` | Black Hole |
 | JAIL | `chunkchange run jail {username}` | Jail |
 | COBWEB CHUNK | `chunkchange run cobweb_chunk {username}` | Cobweb Chunk |

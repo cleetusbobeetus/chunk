@@ -103,9 +103,8 @@ public final class RngConfig {
         l.add(new Outcome("inventory_wipe", "INVENTORY WIPED", Kind.DANGER, false, "minecraft:lava_bucket", "clear_inventory", 6));
         l.add(new Outcome("warden", "WARDEN", Kind.DANGER, false, "minecraft:warden_spawn_egg", "spawn_wardens", 6));
         l.add(new Outcome("mob_swarm", "MOB SWARM", Kind.DANGER, false, "minecraft:zombie_head", "spawn_hostiles", 5, "count", "8"));
-        l.add(new Outcome("wither", "WITHER BOSS", Kind.RARE, false, "minecraft:wither_skeleton_skull", "spawn_withers", 3));
-        l.add(new Outcome("nuke", "NUKE", Kind.RARE, false, "minecraft:end_crystal", "nuke", 2));
-        l.add(new Outcome("random_disaster", "RANDOM DISASTER", Kind.RARE, false, "minecraft:nether_star", "roulette", 2));
+        l.add(new Outcome("wither", "WITHER BOSS", Kind.RARE, false, "minecraft:wither_skeleton_skull", "spawn_withers", 4));
+        l.add(new Outcome("nuke", "NUKE", Kind.RARE, false, "minecraft:end_crystal", "nuke", 3));
         // helpful = 30
         l.add(new Outcome("diamond_gear", "DIAMOND GEAR", Kind.HELPFUL, true, "minecraft:diamond_chestplate", "diamond_gear", 6));
         l.add(new Outcome("full_heal", "FULL HEAL", Kind.HELPFUL, true, "minecraft:glistering_melon_slice", "heal", 5));

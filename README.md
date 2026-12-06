@@ -1,6 +1,6 @@
 # Legendary Ups — ChunkChange for Minecraft Java 1.21.10 (Fabric)
 
-TikTok LIVE interactive Minecraft: chat votes on chunk swaps, and gifts, likes, follows, shares and chat commands trigger 39 events (chunk events, player events and large disasters), a chaos meter, disaster roulette, combos and survival tracking. Everything is controlled from a **private streamer dashboard** that stays off your stream.
+TikTok LIVE interactive Minecraft: chat votes on chunk swaps, and gifts, likes, follows, shares and chat commands trigger 39 events (chunk events, player events and large disasters), combos and survival tracking. Everything is controlled from a **private streamer dashboard** that stays off your stream.
 
 **New in 2.2: LEGENDARY RNG.** An animated slot-machine reel appears on screen when a gift triggers it (`rng spin {username}`) and lands on a weighted random outcome (default 70% chaos / 30% helpful). The outcome runs exactly once after the reveal. The overlay is HUD-only: no teleport, no world build, no frozen controls. Outcomes, chances, look, timing and sounds are all set in the dashboard. **The overlay is drawn by the client mod, so put the new jar from `CLIENT_MODS` in your Minecraft client too.**
 

@@ -99,12 +99,6 @@ public final class ChunkChangeCommand {
                 .then(literal("queue")
                         .then(literal("pause").executes(c -> { GameManager.setQueuePaused(true); return ok(c, "Event queue paused"); }))
                         .then(literal("resume").executes(c -> { GameManager.setQueuePaused(false); return ok(c, "Event queue running"); })))
-                .then(literal("chaos")
-                        .then(literal("add").then(argument("points", IntegerArgumentType.integer(1, 100000)).executes(c -> {
-                            GameManager.addChaos(IntegerArgumentType.getInteger(c, "points"), by(c));
-                            return ok(c, "Chaos added");
-                        })))
-                        .then(literal("reset").executes(c -> { GameManager.resetChaos(); return ok(c, "Chaos meter reset"); })))
                 .then(literal("events").requires(ADMIN)
                         .then(literal("reload").executes(c -> { GameManager.loadConfig(); return ok(c, "Reloaded config/chunkchange-events.json"); }))
                         .then(literal("enable").then(argument("event", StringArgumentType.word()).then(argument("value", BoolArgumentType.bool()).executes(c ->

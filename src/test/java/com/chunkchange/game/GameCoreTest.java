@@ -3,10 +3,8 @@ package com.chunkchange.game;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -238,36 +236,7 @@ class GameCoreTest {
         assertEquals(0, te.handle(new TriggerEngine.LiveEvent("share", "b", "", "", "", 1, false, true, ""), List.of(off), 0).size());
     }
 
-    // ------------------------------------------------------------- chaos
-    @Test
-    void chaosMeterFillsDecaysAndCoolsDown() {
-        Chaos.Meter m = new Chaos.Meter();
-        assertFalse(m.add(60, 100, 0, 30));
-        m.decay(10, 2);
-        assertEquals(40, m.value(), 1e-9);
-        assertTrue(m.add(60, 100, 1000, 30));
-        assertEquals(0, m.value(), 1e-9);
-        assertFalse(m.add(500, 100, 2000, 30), "cooldown after explosion");
-        assertEquals(0, m.value(), 1e-9);
-        assertTrue(m.add(100, 100, 31_001, 30));
-    }
-
-    @Test
-    void rouletteRespectsWeightsAndFilter() {
-        Map<String, Integer> w = new HashMap<>();
-        w.put("a", 1);
-        w.put("b", 3);
-        w.put("c", 0);
-        Random r = new Random(42);
-        Map<String, Integer> counts = new HashMap<>();
-        for (int i = 0; i < 40_000; i++) counts.merge(Chaos.roulette(w, k -> true, r), 1, Integer::sum);
-        assertNull(counts.get("c"));
-        double ratio = counts.get("b") / (double) counts.get("a");
-        assertTrue(ratio > 2.7 && ratio < 3.3, "ratio " + ratio);
-        assertEquals("a", Chaos.roulette(w, k -> !k.equals("b"), r));
-        assertNull(Chaos.roulette(w, k -> false, r));
-    }
-
+    // ------------------------------------------------------------- combos
     @Test
     void combosNeedOrderAndWindowAndFireOnce() {
         Chaos.ComboDetector d = new Chaos.ComboDetector();
@@ -309,17 +278,13 @@ class GameCoreTest {
         c.mappings.add(new TriggerEngine.Mapping("gift", "x", "not_an_event"));
         c.mappings.add(new TriggerEngine.Mapping("dance", "x", "nuke"));
         c.maxEventsPerTick = 0;
-        c.chaosEvent = "nope";
         c.tikfinityUrl = "ws://evil.example.com/";
-        c.roulette.put("bogus", 5);
         c.sequences.put("bad", new ArrayList<>(List.of(new Chaos.Step("nope", 1), new Chaos.Step("nuke", -5))));
         List<String> fixes = c.validate();
         assertFalse(fixes.isEmpty());
         assertEquals(EventsConfig.defaultMappings().size(), c.mappings.size());
         assertEquals(1, c.maxEventsPerTick);
-        assertEquals("roulette", c.chaosEvent);
         assertEquals("ws://127.0.0.1:21213/", c.tikfinityUrl);
-        assertFalse(c.roulette.containsKey("bogus"));
         assertEquals(1, c.sequences.get("bad").size());
         assertEquals(0, c.sequences.get("bad").get(0).delaySeconds, 1e-9);
     }
@@ -327,7 +292,6 @@ class GameCoreTest {
     @Test
     void catalogIsConsistent() {
         assertTrue(EventCatalog.all().size() >= 38);
-        for (String id : Chaos.defaultRoulette().keySet()) assertTrue(EventCatalog.get(id).disaster(), id);
         for (List<Chaos.Step> seq : Chaos.defaultSequences().values()) for (Chaos.Step s : seq) assertTrue(EventCatalog.exists(s.event));
         for (Chaos.ComboRule r : Chaos.defaultCombos()) assertTrue(EventCatalog.exists(r.then));
         assertEquals("6", EventCatalog.get("lava_chunk").param(Map.of(), "below"));
