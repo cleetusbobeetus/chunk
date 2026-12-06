@@ -37,6 +37,7 @@ public final class EventsConfig {
     public int tempEntityLifetimeSeconds = 120;
     public int maxWithers = 2;
     public int maxWardens = 3;
+    public int maxActiveBosses = 1;            // Wither Storm / Goku at the same time
     public int restoreSnapshotChunks = 18;    // chunk_restore memory (each chunk up to ~0.8 MB)
 
     // ---- combos / sequences ----
@@ -128,6 +129,7 @@ public final class EventsConfig {
         maxWithers = clamp(maxWithers, 0, 10);
         maxWardens = clamp(maxWardens, 0, 20);
         restoreSnapshotChunks = clamp(restoreSnapshotChunks, 0, 200);
+        maxActiveBosses = clamp(maxActiveBosses, 0, 10);
 
         if (combos == null) combos = new ArrayList<>();
         combos.removeIf(c -> c == null || c.events == null || c.events.isEmpty() || c.then == null

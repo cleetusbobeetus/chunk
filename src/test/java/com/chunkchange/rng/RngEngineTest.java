@@ -43,12 +43,13 @@ class RngEngineTest {
     @Test
     void defaultsAreSeventyThirty() {
         RngConfig c = cfg();
-        assertEquals(0.30, c.helpfulShare(), 1e-9);
+        // helpful weights stay 30; restored Goku/Wither Storm/Black Hole add 14 chaos-side weight (total 114)
+        assertEquals(30.0 / 114.0, c.helpfulShare(), 1e-9);
         double sum = 0;
         for (RngConfig.Outcome o : c.outcomes) sum += c.probability(o);
         assertEquals(1.0, sum, 1e-9, "probabilities sum to exactly 100%");
-        assertEquals(8 / 100.0, c.probability(c.find("tnt_rain")), 1e-12);
-        assertEquals(1 / 100.0, c.probability(c.find("invincible")), 1e-12);
+        assertEquals(8 / 114.0, c.probability(c.find("tnt_rain")), 1e-12);
+        assertEquals(1 / 114.0, c.probability(c.find("invincible")), 1e-12);
     }
 
     @Test
@@ -77,7 +78,7 @@ class RngEngineTest {
         }
         int helpful = 0;
         for (RngConfig.Outcome o : en) if (o.helpful) helpful += n.getOrDefault(o.id, 0);
-        assertEquals(0.30, helpful / (double) N, 0.004);
+        assertEquals(30.0 / 114.0, helpful / (double) N, 0.004);
     }
 
     @Test

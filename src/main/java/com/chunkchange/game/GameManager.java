@@ -33,6 +33,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -509,6 +510,8 @@ public final class GameManager {
             return ok("sequence started (" + steps.size() + " steps)");
         }
 
+        if (id.equals("wither_storm")) return witherStorm(p, by);
+
         // ---------- disasters ----------
         if (def.disaster()) {
             ServerPlayer t = target();
@@ -525,6 +528,8 @@ public final class GameManager {
                 case "tnt_rain" -> new TntRain(t, p);
                 case "anvil_rain" -> new AnvilRain(t, p);
                 case "nuke" -> new Nuke(t, p);
+                case "black_hole" -> new BlackHole(t, p);
+                case "goku" -> activeBosses() >= cfg.maxActiveBosses ? null : new SaiyanFighter(t, p);
                 default -> null;
             };
             if (dis == null) return fail("unknown disaster");
@@ -759,6 +764,33 @@ public final class GameManager {
         pl.addEffect(new MobEffectInstance(effect, i(p, "seconds", 8, 1, 600) * 20, i(p, "level", 0, 0, 9)));
     }
 
+    static void sound(ServerLevel level, BlockPos at, String id, float volume, float pitch) {
+        net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(id);
+        if (rl == null) return;
+        net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getOptional(rl).ifPresent(ev ->
+                level.playSound(null, at, ev, net.minecraft.sounds.SoundSource.HOSTILE, volume, pitch));
+    }
+
+    /** Mythic/legendary arrival: visual-only lightning ring + global sound + title. */
+    private static void bossArrival(ServerLevel level, BlockPos at, String title, String sub, String soundId) {
+        for (int k = 0; k < 6; k++) {
+            LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.COMMAND);
+            if (bolt == null) continue;
+            double a = k * Math.PI / 3;
+            bolt.setPos(at.getX() + Math.cos(a) * 6, at.getY(), at.getZ() + Math.sin(a) * 6);
+            bolt.setVisualOnly(true);
+            level.addFreshEntity(bolt);
+        }
+        sound(level, at, soundId, 4.0f, 0.8f);
+        warnAll(title, sub);
+    }
+
+    private static int activeBosses() {
+        int n = 0;
+        for (Disaster d : DISASTERS) if (d instanceof BossDisaster) n++;
+        return n;
+    }
+
     private static void lightning(ServerLevel level, BlockPos at) {
         LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.COMMAND);
         if (bolt == null) return;
@@ -952,6 +984,28 @@ public final class GameManager {
     // =====================================================================
 
     private static final List<Disaster> DISASTERS = new ArrayList<>();
+
+    /** Summons the WitherStorm mod's storm near the target by running its own command (no compile-time dependency). */
+    private static String witherStorm(Map<String, String> p, String by) {
+        ServerPlayer t = target();
+        if (t == null) return fail("no living target player");
+        String deny = ChunkChangeManager.protectionAt(t);
+        if (deny != null) return fail("protected: " + deny);
+        if (server == null) return fail("server is not running");
+        if (server.getCommands().getDispatcher().getRoot().getChild("witherstorm") == null) {
+            return fail("WitherStorm is not installed on this server (add WitherStorm-Fabric to server/mods)");
+        }
+        String viewer = by.replaceAll("[^A-Za-z0-9_]", "");
+        if (viewer.length() > 16) viewer = viewer.substring(0, 16);
+        String cmd = "witherstorm summon " + t.getScoreboardName() + (viewer.isEmpty() ? "" : " " + viewer);
+        try {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), cmd);
+        } catch (Exception e) {
+            ChunkChange.LOG.error("[ChunkChange] WitherStorm command failed: {}", cmd, e);
+            return fail("WitherStorm command failed: " + e.getMessage());
+        }
+        return ok("WitherStorm summoned near " + t.getScoreboardName());
+    }
 
     private abstract static class Disaster {
         final String id;
@@ -1169,6 +1223,151 @@ public final class GameManager {
             for (UUID id : mobs) {
                 Entity e = level.getEntity(id);
                 if (e instanceof Mob m && !m.isRemoved()) m.setNoAi(false);
+            }
+        }
+    }
+
+    /** Base for limited, time-boxed boss encounters: the boss is removed when time runs out or on stop. */
+    private abstract static class BossDisaster extends Disaster {
+        Mob boss;
+        BossDisaster(String id, ServerPlayer t, int seconds) { super(id, t, seconds); }
+        boolean bossGone() { return boss == null || boss.isRemoved() || !boss.isAlive(); }
+        @Override boolean done() { return super.done() || (age > 40 && bossGone()); }
+        void setup(Mob m, String name, double health, int nameColor) {
+            boss = m;
+            m.setCustomName(Component.literal(name).withStyle(s -> s.withColor(nameColor).withBold(true)));
+            m.setCustomNameVisible(true);
+            m.setPersistenceRequired();
+            var hp = m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            if (hp != null) { hp.setBaseValue(health); m.setHealth((float) health); }
+            m.addTag(TEMP_TAG);
+        }
+        @Override void finish() {
+            if (!bossGone()) {
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, boss.getX(), boss.getY() + 1, boss.getZ(), 40, 1, 1, 1, 0.05);
+                boss.discard();
+            }
+        }
+    }
+
+    /** Mythic fighter (displayed as GOKU by default, name configurable). Reduced scope: a fast, strong humanoid
+     *  (vanilla Husk body, gold armour, aura) that teleports behind you ("instant transmission") and fires a
+     *  charged energy beam. No custom model. */
+    private static final class SaiyanFighter extends BossDisaster {
+        final float beamDamage; int charge = -1; Vec3 beamTo;
+        SaiyanFighter(ServerPlayer t, Map<String, String> p) {
+            super("goku", t, i(p, "seconds", 30, 10, 300));
+            beamDamage = (float) d(p, "beam_damage", 6, 0, 40);
+            String name = p.getOrDefault("name", "GOKU");
+            name = name.replaceAll("[\\u00a7\\p{Cntrl}]", "");
+            if (name.isBlank() || name.length() > 24) name = "GOKU";
+            bossArrival(level, t.blockPosition(), "§6§l" + name, "§eMYTHIC ROLL", "minecraft:entity.lightning_bolt.thunder");
+            BlockPos at = around(level, t.blockPosition(), 6);
+            Mob m = EntityType.HUSK.spawn(level, at == null ? t.blockPosition() : at, EntitySpawnReason.COMMAND);
+            if (m == null) return;
+            setup(m, name, d(p, "health", 200, 20, 1024), 0xFFA21F);
+            m.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            m.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE));
+            m.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.GOLDEN_LEGGINGS));
+            m.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            var spd = m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            if (spd != null) spd.setBaseValue(0.36);
+            var atk = m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            if (atk != null) atk.setBaseValue(7);
+        }
+        @Override void step() {
+            if (bossGone()) return;
+            ServerPlayer f = focus();
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME, boss.getX(), boss.getY() + 1, boss.getZ(), 2, 0.35, 0.6, 0.35, 0.01);
+            if (f == null) return;
+            boss.setTarget(f);
+            if (age % 70 == 35 && charge < 0) {            // instant transmission: behind the player
+                Vec3 back = f.getLookAngle().multiply(-2.5, 0, -2.5);
+                BlockPos to = BlockPos.containing(f.getX() + back.x, f.getY(), f.getZ() + back.z);
+                if (level.getBlockState(to).isAir() && level.getBlockState(to.above()).isAir()) {
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, boss.getX(), boss.getY() + 1, boss.getZ(), 20, 0.3, 0.6, 0.3, 0.05);
+                    boss.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+                    sound(level, to, "minecraft:entity.enderman.teleport", 1.0f, 1.6f);
+                }
+            }
+            if (age % 140 == 100 && charge < 0) {           // start charging the beam
+                charge = 30;
+                sound(level, boss.blockPosition(), "minecraft:block.beacon.power_select", 2.0f, 1.4f);
+            }
+            if (charge > 0) {
+                charge--;
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, boss.getX(), boss.getY() + 1.2, boss.getZ(), 6, 0.3, 0.3, 0.3, 0.1);
+                beamTo = f.position().add(0, 1, 0);
+            } else if (charge == 0) {
+                charge = -1;
+                Vec3 from = boss.position().add(0, 1.3, 0);
+                Vec3 dir = beamTo.subtract(from);
+                double len = Math.min(32, dir.length());
+                dir = dir.normalize();
+                for (double s = 0; s < len; s += 0.6) {
+                    Vec3 pt = from.add(dir.scale(s));
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 1, 0.05, 0.05, 0.05, 0);
+                }
+                sound(level, boss.blockPosition(), "minecraft:entity.warden.sonic_boom", 2.0f, 1.3f);
+                // hit only what is actually on the beam line
+                Vec3 to = from.add(dir.scale(len));
+                net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(from, to).inflate(1.0);
+                for (LivingEntity le : level.getEntitiesOfClass(LivingEntity.class, box, e -> e != boss)) {
+                    Vec3 rel = le.position().add(0, 1, 0).subtract(from);
+                    double along = rel.dot(dir);
+                    if (along < 0 || along > len || rel.subtract(dir.scale(along)).length() > 1.3) continue;
+                    if (beamDamage > 0) le.hurtServer(level, level.damageSources().magic(), beamDamage);
+                    le.setDeltaMovement(le.getDeltaMovement().add(dir.scale(0.8)).add(0, 0.3, 0));
+                    le.hurtMarked = true;
+                }
+            }
+        }
+    }
+
+    /**
+     * A black hole opens where the target stood and stays there. It grows over the first 30% of its life, pulls loose
+     * things (items, mobs, players) toward its centre, and swallows blocks in a sphere that never reaches protected
+     * zones or unbreakable blocks. Players inside it get slow falling so the pull never drops them to their death.
+     */
+    private static final class BlackHole extends Disaster {
+        final int rate, radius;
+        final BlockPos anchor;
+        BlackHole(ServerPlayer t, Map<String, String> p) {
+            super("black_hole", t, i(p, "seconds", 15, 3, 120));
+            rate = i(p, "rate", 40, 1, 400);
+            radius = i(p, "radius", 10, 2, 32);
+            anchor = t.blockPosition();
+        }
+        @Override void step() {
+            Vec3 c = Vec3.atCenterOf(anchor);
+            double grow = Math.min(1.0, age / (ticksTotal * 0.3));
+            double r = Math.max(1.5, radius * grow);
+            AABB box = new AABB(anchor).inflate(r * 2.5);
+            for (Entity e : level.getEntities((Entity) null, box, en -> en.isAlive())) {
+                Vec3 d = c.subtract(e.position());
+                double dist = d.length();
+                if (e instanceof ServerPlayer pl) {
+                    if (dist <= r && age % 20 == 0) pl.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0));
+                } else if (dist < 1.5 && (e instanceof net.minecraft.world.entity.item.ItemEntity
+                        || e instanceof FallingBlockEntity || e instanceof net.minecraft.world.entity.LivingEntity)) {
+                    e.discard();
+                    continue;
+                }
+                if (dist > r * 2.5 || dist < 0.01) continue;
+                Vec3 pull = d.normalize().scale(Math.min(0.7, 5.0 / (dist + 2.0)));
+                e.setDeltaMovement(e.getDeltaMovement().scale(0.6).add(pull));
+                e.hurtMarked = true;
+            }
+            int placed = 0;
+            for (int tries = 0; tries < rate * 4 && placed < rate; tries++) {
+                int dx = RND.nextInt((int) (2 * r + 1)) - (int) r, dy = RND.nextInt((int) (2 * r + 1)) - (int) r, dz = RND.nextInt((int) (2 * r + 1)) - (int) r;
+                if (dx * dx + dy * dy + dz * dz > r * r) continue;
+                BlockPos pos = anchor.offset(dx, dy, dz);
+                if (!level.hasChunkAt(pos) || !ChunkChangeManager.editableAt(level, pos)) continue;
+                var state = level.getBlockState(pos);
+                if (state.isAir() || state.getDestroySpeed(level, pos) < 0) continue;   // air, bedrock, barriers
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                placed++;
             }
         }
     }

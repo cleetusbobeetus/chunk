@@ -105,6 +105,9 @@ public final class RngConfig {
         l.add(new Outcome("mob_swarm", "MOB SWARM", Kind.DANGER, false, "minecraft:zombie_head", "spawn_hostiles", 5, "count", "8"));
         l.add(new Outcome("wither", "WITHER BOSS", Kind.RARE, false, "minecraft:wither_skeleton_skull", "spawn_withers", 4));
         l.add(new Outcome("nuke", "NUKE", Kind.RARE, false, "minecraft:end_crystal", "nuke", 3));
+        l.add(new Outcome("wither_storm", "WITHER STORM", Kind.RARE, false, "minecraft:command_block", "wither_storm", 1));
+        l.add(new Outcome("goku", "GOKU", Kind.RARE, false, "minecraft:blaze_rod", "goku", 1));
+        l.add(new Outcome("black_hole", "BLACK HOLE", Kind.DANGER, false, "minecraft:ender_eye", "black_hole", 12));
         // helpful = 30
         l.add(new Outcome("diamond_gear", "DIAMOND GEAR", Kind.HELPFUL, true, "minecraft:diamond_chestplate", "diamond_gear", 6));
         l.add(new Outcome("full_heal", "FULL HEAL", Kind.HELPFUL, true, "minecraft:glistering_melon_slice", "heal", 5));

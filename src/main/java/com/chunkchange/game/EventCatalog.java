@@ -80,6 +80,9 @@ public final class EventCatalog {
         add("tnt_rain", Category.DISASTER, "TNT Rain", true, true, "seconds", "10", "count", "20", "radius", "16", "fuse", "60");
         add("anvil_rain", Category.DISASTER, "Anvil Rain", true, true, "seconds", "10", "count", "30", "radius", "10");
         add("nuke", Category.DISASTER, "Nuke", true, true, "countdown", "5", "power", "6", "rings", "4", "spacing", "8");
+        add("black_hole", Category.DISASTER, "Black Hole", true, true, "seconds", "15", "radius", "10", "rate", "40");
+        add("goku", Category.DISASTER, "Goku (mythic fighter)", false, true, "seconds", "30", "health", "200", "name", "GOKU", "beam_damage", "6");
+        add("wither_storm", Category.META, "Wither Storm", true, false);
         add("apocalypse", Category.META, "Apocalypse Sequence", true, false, "sequence", "apocalypse");
         add("rng_spin", Category.META, "LEGENDARY RNG Spin", false, false);
     }
