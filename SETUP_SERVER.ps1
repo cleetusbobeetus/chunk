@@ -192,6 +192,60 @@ try {
     Copy-Item $packZip $serverResources -Force
     Copy-Item $packZip $clientPacks -Force
 
+    # This PC's Minecraft: put the pack in .minecraft\resourcepacks and switch it on in options.txt (Options > Resource Packs).
+    $mcDir = Join-Path $env:APPDATA '.minecraft'
+    $packId = 'file/' + (Split-Path $packZip -Leaf)
+    if (Test-Path $mcDir) {
+        $mcPacks = Join-Path $mcDir 'resourcepacks'
+        New-Item -ItemType Directory -Force -Path $mcPacks | Out-Null
+        Get-ChildItem $mcPacks -Filter 'GokuSummon-ResourcePack-*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
+        Copy-Item $packZip $mcPacks -Force
+        # The player's client needs Fabric (loader and profile) and the same mods as the server, or the pack alone does nothing.
+        $fabricVersionDir = Join-Path $mcDir ("versions\fabric-loader-$LoaderVersion-$McVersion")
+        if (-not (Test-Path $fabricVersionDir)) {
+            $clientInstaller = Join-Path $tools 'fabric-installer-client.jar'
+            if (-not (Test-Path $clientInstaller)) {
+                $fInstallers = Invoke-RestMethod -Uri 'https://meta.fabricmc.net/v2/versions/installer' -TimeoutSec 60
+                $fInstaller = @($fInstallers | Where-Object { $_.stable }) | Select-Object -First 1
+                Invoke-WebRequest -Uri $fInstaller.url -OutFile $clientInstaller
+            }
+            & $javaExe -jar $clientInstaller client -dir $mcDir -mcversion $McVersion -loader $LoaderVersion -noprofile
+            if ($LASTEXITCODE -ne 0) { throw "Fabric client installer failed with exit code $LASTEXITCODE." }
+        }
+        Write-Host "Fabric $LoaderVersion for Minecraft $McVersion is in $mcDir (profile: fabric-loader-$LoaderVersion-$McVersion)." -ForegroundColor Green
+        # Same mods as CLIENT_MODS. Only ChunkChange, GokuSummon, WitherStorm and Fabric API jars in .minecraft\mods are replaced; other mods stay.
+        $mcMods = Join-Path $mcDir 'mods'
+        New-Item -ItemType Directory -Force -Path $mcMods | Out-Null
+        Get-ChildItem $mcMods -Filter '*.jar' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(chunkchange|GokuSummon-Fabric|WitherStorm-Fabric|fabric-api)-' } | Remove-Item -Force
+        Get-ChildItem $client -Filter '*.jar' | Copy-Item -Destination $mcMods -Force
+        Write-Host "Client mods copied to $mcMods." -ForegroundColor Green
+        $options = Join-Path $mcDir 'options.txt'
+        if (-not (Test-Path $options)) {
+            Write-Host 'Minecraft has not been started on this PC yet: start it once, close it, then run setup again to switch the Goku pack on.' -ForegroundColor Yellow
+        } else {
+            if (Get-Process -Name javaw, Minecraft -ErrorAction SilentlyContinue) {
+                Write-Host 'Minecraft is open: close it and run setup again. Minecraft rewrites options.txt when it closes and would drop the pack switch.' -ForegroundColor Yellow
+            }
+            if (-not (Test-Path "$($options).before-goku")) { Copy-Item $options "$($options).before-goku" }
+            $lines = @(Get-Content $options)
+            $idx = -1
+            for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^resourcePacks:') { $idx = $i } }
+            $items = @()
+            if ($idx -ge 0) {
+                $inner = $lines[$idx] -replace '^resourcePacks:\[(.*)\]\s*$', '$1'
+                $items = @($inner -split ',' | ForEach-Object { $_.Trim().Trim('"') } | Where-Object { $_ })
+            }
+            $items = @($items | Where-Object { $_ -notlike 'file/GokuSummon-ResourcePack-*' })
+            $items += $packId
+            $value = 'resourcePacks:[' + (($items | ForEach-Object { '"' + $_ + '"' }) -join ',') + ']'
+            if ($idx -ge 0) { $lines[$idx] = $value } else { $lines += $value }
+            [IO.File]::WriteAllLines($options, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
+            Write-Host "Goku pack switched on in $options (other packs kept; backup: options.txt.before-goku)." -ForegroundColor Green
+        }
+    } else {
+        Write-Host 'No .minecraft folder on this PC: copy CLIENT_RESOURCEPACKS\GokuSummon-ResourcePack-1.21.10.zip into the resourcepacks folder of the Minecraft that plays AnyChunk.' -ForegroundColor Yellow
+    }
+
     # ---------------------------------------------------------------- 6. SERVER CONFIG
     Step 6 'Configuring server.properties (port, RCON for TikFinity)...'
     $props = Join-Path $server 'server.properties'
@@ -244,7 +298,7 @@ pause
     Write-Host "Game port    : $ServerPort   (connect to localhost:$ServerPort)"
     Write-Host "RCON         : 127.0.0.1:$RconPort  password in server\server.properties (for TikFinity)"
     Write-Host 'Client mods  : copy everything in CLIENT_MODS into each 1.21.10 Fabric client mods folder'
-    Write-Host 'Client pack  : put CLIENT_RESOURCEPACKS\GokuSummon-ResourcePack-1.21.10.zip in each player''s .minecraft\resourcepacks folder, then turn it on'
+    Write-Host 'Client pack  : copied to .minecraft\resourcepacks and switched on for this PC (other players: copy CLIENT_RESOURCEPACKS zip in and turn it on)'
     Write-Host 'Next         : accept the EULA in server\eula.txt, then run server\START_SERVER.bat'
 }
 catch {
