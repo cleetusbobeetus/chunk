@@ -33,6 +33,14 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemContainerContents;
+import java.util.Arrays;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import java.util.HashSet;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -261,6 +269,10 @@ public final class GameManager {
         server = s;
         tick++;
         try { drainLive(); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Trigger processing failed", e); }
+        try { recordHistory(); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] History tick failed", e); }
+        if (tick % 20 == 0) {
+            try { flushKitOverflow(s); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Kit overflow flush failed", e); }
+        }
 
         if (!stopped) {
             List<EventQueue.Request> ready;
@@ -530,6 +542,9 @@ public final class GameManager {
                 case "nuke" -> new Nuke(t, p);
                 case "black_hole" -> new BlackHole(t, p);
                 case "goku" -> activeBosses() >= cfg.maxActiveBosses ? null : new SaiyanFighter(t, p);
+                case "tornado" -> new Tornado(t, p);
+                case "floor_is_lava" -> new FloorIsLava(t, p);
+                case "ender_dragon" -> activeBosses() >= cfg.maxActiveBosses ? null : new DragonEncounter(t, p);
                 default -> null;
             };
             if (dis == null) return fail("unknown disaster");
@@ -743,6 +758,29 @@ public final class GameManager {
                 pl.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, t, 1));
                 pl.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, t, 2));
             }
+            case "god_mode" -> {
+                int t = i(p, "seconds", 20, 1, 600) * 20;
+                pl.setHealth(pl.getMaxHealth());
+                pl.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, t, 4));
+                pl.addEffect(new MobEffectInstance(MobEffects.REGENERATION, t, 2));
+                pl.addEffect(new MobEffectInstance(MobEffects.STRENGTH, t, 2));
+                pl.addEffect(new MobEffectInstance(MobEffects.SPEED, t, 1));
+                pl.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, t, 0));
+                pl.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, t, 4));
+                pl.addEffect(new MobEffectInstance(MobEffects.GLOWING, t, 0));
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, pl.getX(), pl.getY() + 1, pl.getZ(), 60, 0.6, 1, 0.6, 0.3);
+                sound(level, pl.blockPosition(), "minecraft:block.beacon.activate", 1.0f, 1.2f);
+            }
+            case "reverse_gravity" -> {
+                int t = i(p, "seconds", 6, 1, 60) * 20;
+                pl.addEffect(new MobEffectInstance(MobEffects.LEVITATION, t, i(p, "level", 2, 0, 9)));
+                // the way back down is survivable: slow falling outlasts the levitation
+                pl.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, t + 160, 0));
+                sound(level, pl.blockPosition(), "minecraft:entity.shulker.shoot", 1.0f, 0.6f);
+            }
+            case "time_rewind" -> { return timeRewind(pl, i(p, "seconds", 10, 2, 60)); }
+            case "cheap_kit" -> deliverKit(pl, KIT_HEART);
+
             case "diamond_gear" -> {
                 pl.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
                 pl.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
@@ -789,6 +827,162 @@ public final class GameManager {
         int n = 0;
         for (Disaster d : DISASTERS) if (d instanceof BossDisaster) n++;
         return n;
+    }
+
+    private record Past(ServerLevel level, double x, double y, double z, float yRot, float xRot, float health, int food, long tick) {}
+    private static final Map<UUID, ArrayDeque<Past>> HISTORY = new HashMap<>();
+    private static void recordHistory() {
+        if (server == null || tick % 20 != 0) return;
+        Set<UUID> online = new HashSet<>();
+        for (ServerPlayer pl : server.getPlayerList().getPlayers()) {
+            online.add(pl.getUUID());
+            if (!alive(pl)) continue;
+            ArrayDeque<Past> h = HISTORY.computeIfAbsent(pl.getUUID(), k -> new ArrayDeque<>());
+            h.addLast(new Past((ServerLevel) pl.level(), pl.getX(), pl.getY(), pl.getZ(), pl.getYRot(), pl.getXRot(),
+                    pl.getHealth(), pl.getFoodData().getFoodLevel(), tick));
+            while (h.size() > 61) h.pollFirst();
+        }
+        HISTORY.keySet().retainAll(online);   // no leak for players who left
+    }
+    private static boolean timeRewind(ServerPlayer pl, int seconds) {
+        ArrayDeque<Past> h = HISTORY.get(pl.getUUID());
+        if (h == null || h.isEmpty()) return false;
+        Past best = null;
+        for (Past past : h) if (past.tick() <= tick - seconds * 20L) best = past;
+        if (best == null) best = h.peekFirst();
+        ServerLevel lvl = best.level();
+        pl.level().getServer();
+        lvl.sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL, pl.getX(), pl.getY() + 1, pl.getZ(), 80, 0.5, 1, 0.5, 0.05);
+        pl.stopRiding();
+        pl.teleportTo(lvl, best.x(), best.y(), best.z(), Set.of(), best.yRot(), best.xRot(), true);
+        pl.setHealth(Math.max(pl.getHealth(), best.health()));
+        pl.getFoodData().setFoodLevel(Math.max(pl.getFoodData().getFoodLevel(), best.food()));
+        pl.clearFire();
+        pl.fallDistance = 0;
+        lvl.sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL, best.x(), best.y() + 1, best.z(), 80, 0.5, 1, 0.5, 0.05);
+        sound(lvl, pl.blockPosition(), "minecraft:block.respawn_anchor.deplete", 1.0f, 0.7f);
+        return true;
+    }
+
+    /**
+     * Items that did not fit in the player's inventory. They are never dropped into the world; they wait
+     * here and are retried every second by {@link #flushKitOverflow}. Memory only: lost on server restart.
+     */
+    private static final Map<UUID, List<ItemStack>> KIT_OVERFLOW = new HashMap<>();
+    /**
+     * Gives a stack to a player. Splits it into legal stack sizes (never above the item's max stack size,
+     * which is the limit the save codec enforces: a larger count makes the container fail to save and
+     * triggers the serialization errors that preceded the God Kit crashes). Leftovers wait in KIT_OVERFLOW.
+     */
+    private static void giveKit(ServerPlayer pl, ItemStack stack) {
+        ItemStack rest = stack.copy();
+        while (!rest.isEmpty()) {
+            ItemStack part = rest.split(rest.getMaxStackSize());
+            pl.getInventory().add(part);           // returns false when full; part keeps what did not fit
+            if (!part.isEmpty()) {
+                KIT_OVERFLOW.computeIfAbsent(pl.getUUID(), k -> new ArrayList<>()).add(part);
+                ChunkChange.LOG.warn("[ChunkChange] Inventory full for {}: {} x{} queued until there is room",
+                        pl.getName().getString(), part.getItem(), part.getCount());
+            }
+        }
+    }
+    /** Moves queued kit overflow into inventories that now have room. Runs on the server thread. */
+    private static void flushKitOverflow(MinecraftServer s) {
+        if (KIT_OVERFLOW.isEmpty()) return;
+        Iterator<Map.Entry<UUID, List<ItemStack>>> it = KIT_OVERFLOW.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, List<ItemStack>> e = it.next();
+            ServerPlayer pl = s.getPlayerList().getPlayer(e.getKey());
+            if (pl == null) continue;              // offline: keep waiting
+            Iterator<ItemStack> si = e.getValue().iterator();
+            while (si.hasNext()) {
+                ItemStack st = si.next();
+                pl.getInventory().add(st);
+                if (st.isEmpty()) si.remove();
+            }
+            if (e.getValue().isEmpty()) it.remove();
+        }
+    }
+    /** Digging tools: Efficiency 3 and Unbreaking 3. */
+    private static ItemStack tool(ServerPlayer pl, ItemStack stack) {
+        return enchanted(pl, enchanted(pl, stack, Enchantments.EFFICIENCY, 3), Enchantments.UNBREAKING, 3);
+    }
+    /** Adds one enchantment to a stack, looked up from the server's own registry. */
+    private static ItemStack enchanted(ServerPlayer pl, ItemStack stack, ResourceKey<Enchantment> key, int level) {
+        Holder<Enchantment> ench = pl.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+        stack.enchant(ench, level);
+        return stack;
+    }
+    static final int KIT_NONE = 0, KIT_HEART = 1, KIT_GOD = 2;
+    /** Which kit tier the player is wearing, judged by the chestplate. */
+    private static int wornKit(ServerPlayer pl) {
+        ItemStack chest = pl.getItemBySlot(EquipmentSlot.CHEST);
+        if (chest.is(Items.NETHERITE_CHESTPLATE)) return KIT_GOD;
+        if (chest.is(Items.DIAMOND_CHESTPLATE)) return KIT_HEART;
+        return KIT_NONE;
+    }
+    /**
+     * Gives a kit. If the player already wears this tier or a higher one, the whole kit goes into a
+     * shulker box. Otherwise the kit is equipped, and the old armor goes into the inventory.
+     */
+    private static void deliverKit(ServerPlayer pl, int tier) {
+        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        ItemStack[] armor;
+        List<ItemStack> items = new ArrayList<>();
+        if (tier == KIT_GOD) {
+            armor = new ItemStack[]{
+                enchanted(pl, new ItemStack(Items.NETHERITE_HELMET), Enchantments.PROTECTION, 1),
+                enchanted(pl, new ItemStack(Items.NETHERITE_CHESTPLATE), Enchantments.PROTECTION, 1),
+                enchanted(pl, new ItemStack(Items.NETHERITE_LEGGINGS), Enchantments.PROTECTION, 1),
+                enchanted(pl, new ItemStack(Items.NETHERITE_BOOTS), Enchantments.PROTECTION, 1)};
+            items.add(enchanted(pl, enchanted(pl, new ItemStack(Items.NETHERITE_SWORD), Enchantments.SHARPNESS, 1), Enchantments.UNBREAKING, 3));
+            items.add(tool(pl, new ItemStack(Items.NETHERITE_PICKAXE)));
+            items.add(tool(pl, new ItemStack(Items.NETHERITE_SHOVEL)));
+            items.add(tool(pl, new ItemStack(Items.NETHERITE_AXE)));
+            items.add(enchanted(pl, enchanted(pl, new ItemStack(Items.BOW), Enchantments.POWER, 1), Enchantments.INFINITY, 1));
+            items.add(new ItemStack(Items.ARROW));
+            items.add(new ItemStack(Items.ENDER_PEARL, 16));
+            items.add(new ItemStack(Items.ENDER_EYE, 16));
+            items.add(new ItemStack(Items.GOLDEN_APPLE, 16));
+            items.add(new ItemStack(Items.TOTEM_OF_UNDYING));
+            items.add(new ItemStack(Items.COOKED_BEEF, 32));
+            items.add(new ItemStack(Items.OBSIDIAN, 64));   // max stack size is 64; 128 broke the save codec
+            items.add(new ItemStack(Items.WATER_BUCKET));
+        } else {
+            armor = new ItemStack[]{
+                new ItemStack(Items.DIAMOND_HELMET),
+                new ItemStack(Items.DIAMOND_CHESTPLATE),
+                new ItemStack(Items.DIAMOND_LEGGINGS),
+                new ItemStack(Items.DIAMOND_BOOTS)};
+            items.add(enchanted(pl, enchanted(pl, new ItemStack(Items.DIAMOND_SWORD), Enchantments.SHARPNESS, 1), Enchantments.UNBREAKING, 3));
+            items.add(tool(pl, new ItemStack(Items.DIAMOND_SHOVEL)));
+            items.add(tool(pl, new ItemStack(Items.DIAMOND_AXE)));
+            items.add(new ItemStack(Items.GOLDEN_APPLE, 5));
+            items.add(new ItemStack(Items.ENDER_PEARL, 16));
+            items.add(new ItemStack(Items.ENDER_EYE, 16));
+            items.add(new ItemStack(Items.WATER_BUCKET));
+            items.add(new ItemStack(Items.OBSIDIAN, 32));
+            items.add(new ItemStack(Items.BOW));
+            items.add(new ItemStack(Items.ARROW, 64));
+            items.add(enchanted(pl, new ItemStack(Items.DIAMOND_PICKAXE), Enchantments.EFFICIENCY, 5));
+        }
+
+        int worn = wornKit(pl);
+        if (worn != KIT_NONE && worn >= tier) {
+            List<ItemStack> all = new ArrayList<>(Arrays.asList(armor));
+            all.addAll(items);
+            ItemStack box = new ItemStack(Items.SHULKER_BOX);
+            box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(all));
+            box.set(DataComponents.CUSTOM_NAME, Component.literal(tier == KIT_GOD ? "GOD KIT" : "HEART ME KIT"));
+            giveKit(pl, box);
+            return;
+        }
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack old = pl.getItemBySlot(slots[i]);
+            if (!old.isEmpty()) giveKit(pl, old.copy());
+            pl.setItemSlot(slots[i], armor[i]);
+        }
+        for (ItemStack s2 : items) giveKit(pl, s2);
     }
 
     private static void lightning(ServerLevel level, BlockPos at) {
@@ -1323,6 +1517,118 @@ public final class GameManager {
             }
         }
     }
+
+    /** Tornado: a moving funnel that drifts toward the target and throws entities around. No block damage. */
+    private static final class Tornado extends Disaster {
+        final int radius; final double speed, lift; double tx, tz;
+        Tornado(ServerPlayer t, Map<String, String> p) {
+            super("tornado", t, i(p, "seconds", 12, 3, 60));
+            radius = i(p, "radius", 5, 2, 12);
+            speed = d(p, "speed", 0.10, 0.02, 0.4);
+            lift = d(p, "lift", 0.45, 0.1, 1.5);
+            double a = RND.nextDouble() * Math.PI * 2;
+            tx = t.getX() + Math.cos(a) * 14; tz = t.getZ() + Math.sin(a) * 14;
+        }
+        @Override void step() {
+            ServerPlayer f = focus();
+            if (f != null) {
+                double dx = f.getX() - tx, dz = f.getZ() - tz, l = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
+                tx += dx / l * speed + (RND.nextDouble() - 0.5) * 0.15;
+                tz += dz / l * speed + (RND.nextDouble() - 0.5) * 0.15;
+            }
+            int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(tx), (int) Math.floor(tz));
+            for (int h = 0; h < 22; h += 2) {        // ~11 particles per tick: cheap
+                double a = age * 0.6 + h * 0.7, r = 0.6 + h * 0.18;
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, tx + Math.cos(a) * r, gy + h, tz + Math.sin(a) * r, 1, 0, 0, 0, 0);
+            }
+            if (age % 40 == 0) sound(level, BlockPos.containing(tx, gy, tz), "minecraft:entity.breeze.wind_burst", 2.0f, 0.6f);
+            Vec3 c = new Vec3(tx, gy, tz);
+            net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(tx - radius, gy - 1, tz - radius, tx + radius, gy + 24, tz + radius);
+            for (Entity e : level.getEntities((Entity) null, box, e -> e instanceof LivingEntity || e instanceof net.minecraft.world.entity.item.ItemEntity)) {
+                if (e instanceof ServerPlayer sp && (sp.isCreative() || sp.isSpectator())) continue;
+                double dx = e.getX() - tx, dz = e.getZ() - tz, dist = Math.sqrt(dx * dx + dz * dz);
+                if (dist > radius) continue;
+                Vec3 tangent = new Vec3(-dz, 0, dx).normalize().scale(0.35);
+                Vec3 in = new Vec3(-dx, 0, -dz).normalize().scale(0.08);
+                double up = e.getY() - c.y > 18 ? -0.2 : lift * 0.5;
+                e.setDeltaMovement(tangent.x + in.x, up, tangent.z + in.z);
+                e.hurtMarked = true;
+                e.fallDistance = Math.min(e.fallDistance, 6);  // a ride, not an instant death
+            }
+        }
+    }
+
+    /** Floor is lava: the ground under the target turns to magma (or another block) and is ALWAYS restored. */
+    private static final class FloorIsLava extends Disaster {
+        final Map<BlockPos, BlockState> saved = new LinkedHashMap<>();
+        final String journalId = "floor_is_lava_" + System.nanoTime();
+        FloorIsLava(ServerPlayer t, Map<String, String> p) {
+            super("floor_is_lava", t, i(p, "seconds", 10, 3, 60));
+            int radius = i(p, "radius", 5, 1, 8);
+            Block b = Blocks.MAGMA_BLOCK;
+            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(p.getOrDefault("block", "minecraft:magma_block"));
+            if (rl != null) b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(rl).orElse(Blocks.MAGMA_BLOCK);
+            if (b == Blocks.AIR || b == Blocks.LAVA) b = Blocks.MAGMA_BLOCK;     // never spreading fluids
+            BlockPos c = t.blockPosition();
+            for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+                if (dx * dx + dz * dz > radius * radius) continue;
+                for (int dy = 0; dy >= -3; dy--) {
+                    BlockPos pos = c.offset(dx, dy - 1, dz);
+                    if (!level.isLoaded(pos) || !ChunkChangeManager.editableAt(level, pos)) break;
+                    BlockState st = level.getBlockState(pos);
+                    if (st.isAir() || !st.getFluidState().isEmpty() || st.hasBlockEntity() || st.getDestroySpeed(level, pos) < 0) continue;
+                    if (!level.getBlockState(pos.above()).isAir() && dy != 0) continue;
+                    saved.put(pos.immutable(), st);
+                    break;
+                }
+            }
+            RestoreJournal.begin(journalId, level, saved);   // restored even after a crash/restart
+            for (BlockPos pos : saved.keySet()) level.setBlock(pos, b.defaultBlockState(), 2);
+            sound(level, c, "minecraft:block.lava.ambient", 2.0f, 1.0f);
+        }
+        @Override void step() {
+            if (age % 4 != 0 || saved.isEmpty()) return;
+            int k = 0;
+            for (BlockPos pos : saved.keySet()) {
+                if ((k++ + age) % 9 != 0) continue;
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 1, 0.2, 0, 0.2, 0);
+            }
+        }
+        @Override void finish() {
+            for (Map.Entry<BlockPos, BlockState> e : saved.entrySet()) {
+                if (level.isLoaded(e.getKey())) level.setBlock(e.getKey(), e.getValue(), 2);
+            }
+            RestoreJournal.end(journalId);
+            saved.clear();
+        }
+    }
+
+    /** Ender Dragon encounter in the current world: real dragon, re-aimed at the player every few seconds,
+     *  removed when the encounter ends. Terrain it flies through can be destroyed (mobGriefing). */
+    private static final class DragonEncounter extends BossDisaster {
+        DragonEncounter(ServerPlayer t, Map<String, String> p) {
+            super("ender_dragon", t, i(p, "seconds", 40, 10, 300));
+            bossArrival(level, t.blockPosition(), "§5§lENDER DRAGON", "§dLEGENDARY ROLL", "minecraft:entity.ender_dragon.growl");
+            var dragon = EntityType.ENDER_DRAGON.create(level, EntitySpawnReason.COMMAND);
+            if (dragon == null) return;
+            dragon.setPos(t.getX(), t.getY() + 30, t.getZ());
+            dragon.setFightOrigin(t.blockPosition());
+            level.addFreshEntity(dragon);
+            dragon.getPhaseManager().setPhase(net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase.HOLDING_PATTERN);
+            setup(dragon, "ENDER DRAGON", d(p, "health", 200, 20, 1024), 0xC66BFF);
+        }
+        @Override void step() {
+            if (bossGone()) return;
+            ServerPlayer f = focus();
+            if (f == null || age % 120 != 60) return;
+            var dragon = (net.minecraft.world.entity.boss.enderdragon.EnderDragon) boss;
+            dragon.setFightOrigin(f.blockPosition());
+            dragon.getPhaseManager().setPhase(net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase.CHARGING_PLAYER);
+            var ph = dragon.getPhaseManager().getPhase(net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase.CHARGING_PLAYER);
+            ph.setTarget(f.position());
+        }
+    }
+
 
     /**
      * A black hole opens where the target stood and stays there. It grows over the first 30% of its life, pulls loose

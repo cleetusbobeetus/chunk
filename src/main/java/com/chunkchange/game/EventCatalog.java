@@ -84,6 +84,13 @@ public final class EventCatalog {
         add("goku", Category.DISASTER, "Goku (mythic fighter)", false, true, "seconds", "30", "health", "200", "name", "GOKU", "beam_damage", "6");
         add("wither_storm", Category.META, "Wither Storm", true, false);
         add("apocalypse", Category.META, "Apocalypse Sequence", true, false, "sequence", "apocalypse");
+        add("cheap_kit", Category.PLAYER, "Heart Me Kit", false, false, "who", "target");
+        add("god_mode", Category.PLAYER, "God Mode", false, false, "who", "target", "seconds", "20");
+        add("reverse_gravity", Category.PLAYER, "Reverse Gravity", false, false, "who", "target", "seconds", "6", "level", "2");
+        add("time_rewind", Category.PLAYER, "Time Rewind", false, false, "who", "target", "seconds", "10");
+        add("tornado", Category.DISASTER, "Tornado", false, true, "seconds", "12", "radius", "5", "speed", "0.10", "lift", "0.45");
+        add("floor_is_lava", Category.DISASTER, "Floor Is Lava", true, true, "seconds", "10", "radius", "5", "block", "minecraft:magma_block");
+        add("ender_dragon", Category.DISASTER, "Ender Dragon", true, true, "seconds", "40", "health", "200");
         add("rng_spin", Category.META, "LEGENDARY RNG Spin", false, false);
     }
 
