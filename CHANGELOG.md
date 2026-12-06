@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Removed Disaster Roulette** entirely: the `roulette` event, its feature switch, weights, auto-spin timer, alert card, the Galaxy gift mapping and the RNG "RANDOM DISASTER" outcome.
+- **Removed the chaos meter** entirely: the meter, its feature switch, all `chaos*` settings, per-mapping `chaos` points, the `chunkchange chaos add|reset` command, the dashboard meter, reset button and warning, and the `chaosMeterAlerts` alert option. Nothing fires in its place.
+
 ## 2.3.0+1.21.10 — Universal paid-gift username alerts
 - **Every paid action credits the real viewer on screen.** A holographic card shows the username, the action ("NOAH JUST NUKED YOU!"), an item icon, an event-specific animation and, optionally, the gift ("sent Galaxy x5 • 5000 ◆"). It is drawn as a HUD element after the RNG reel; it moves away from the reel, the vote panel and the crosshair, and it fits the 9:16 crop.
 - **Central attribution system**: each real TikTok event is recorded once (id, username, nickname, gift, count, diamond value, message id) in a bounded ledger and an append-only log. The id travels with the event through the queue, sequences, apocalypse steps, roulette, combos and RNG effects, so a newer donor is never credited for an older event. Future events are covered automatically (fallback template).

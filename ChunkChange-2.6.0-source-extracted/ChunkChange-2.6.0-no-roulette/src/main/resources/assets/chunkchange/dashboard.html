@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ChunkChange - Streamer Control</title>
+<meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0b0d12;--panel:#141821;--panel2:#1b2030;--line:#262c3d;--text:#e8ebf2;--muted:#8a93a8;--gold:#f5b942;
+--green:#2fbf71;--red:#e5484d;--blue:#4c8dff;--purple:#9b6bff;--orange:#ff8a3d}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.35 "Segoe UI",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:#0f121a;border-bottom:1px solid var(--line)}
+header b{color:var(--gold);letter-spacing:.5px}.pill{padding:2px 7px;border-radius:99px;background:var(--panel2);color:var(--muted);font-size:11px;white-space:nowrap}
+.pill.ok{color:#bff5d6;background:#13321f}.pill.bad{color:#ffd0d0;background:#3a1416}.sp{flex:1}
+main{padding:8px;display:grid;gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h3{margin:0 0 8px;font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;display:flex;gap:6px;align-items:center}
+.big{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}.lead{font-size:18px;font-weight:700;color:var(--gold);margin-top:4px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.muted{color:var(--muted)}.small{font-size:11px}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer;font:inherit}
+button:hover{border-color:#3b4560}button.g{background:#163a26;border-color:#1f5a38}button.r{background:#3d1517;border-color:#6b2226}
+button.b{background:#162847;border-color:#24427a}button:disabled{opacity:.45;cursor:default}
+#panic{width:100%;padding:12px;font-size:16px;font-weight:800;background:linear-gradient(#c62828,#8e1b1b);border:0;color:#fff;letter-spacing:1px}
+#panic.stopped{background:linear-gradient(#2e7d32,#1b5e20)}
+.bar{height:10px;background:#0c0f16;border-radius:99px;overflow:hidden;border:1px solid var(--line)}.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--purple),var(--red));transition:width .3s}
+.tally{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-top:6px}.tally div:nth-child(odd){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feed{max-height:200px;min-height:60px;overflow:auto;font-size:12px}.feed div{padding:2px 0;border-bottom:1px solid #1a1f2c}
+.k-trigger{color:#9ecbff}.k-event{color:#bff5d6}.k-fail,.k-error,.k-drop{color:#ffb3b3}.k-combo{color:#e0c3ff}.k-stop{color:#fff;background:#5a1a1a}.k-challenge{color:var(--gold)}.k-death{color:#ff9d6e}
+.tabs{display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap}.tabs button{padding:4px 8px;font-size:12px}.tabs button.on{background:#2a3350;border-color:#3f4c78}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}.ev{display:flex;align-items:center;gap:4px}.ev button{flex:1;text-align:left;padding:5px 7px;font-size:12px}
+.ev input{accent-color:var(--green)}.danger{border-left:3px solid var(--red)}
+input[type=text],input[type=number],select,textarea{background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font:inherit}
+textarea{width:100%;height:220px;font:12px Consolas,monospace}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:500}
+.maps input,.maps select{width:100%;padding:3px;font-size:11px}#toast{position:fixed;bottom:8px;left:8px;right:8px;background:#222a3d;padding:8px;border-radius:8px;display:none;z-index:9}
+.dz{display:flex;justify-content:space-between;gap:6px}.threat{padding:3px 0;border-bottom:1px solid #1a1f2c}.threat.d{color:#ffb3b3}
+details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:1px solid #333b52;border-radius:4px;padding:0 4px;font-size:11px}
+
+.rng h3 b{color:var(--gold)}.kD{color:#ff8f93}.kH{color:#7ee2a8}.kR{color:var(--gold)}
+#rngcanvas{width:100%;background:#000;border-radius:8px;border:1px solid var(--line);display:block}
+.orow{border:1px solid var(--line);border-left:4px solid var(--red);border-radius:7px;padding:5px;margin:5px 0;display:grid;gap:4px}
+.orow.H{border-left-color:var(--green)}.orow.R{border-left-color:var(--gold)}.orow.off{opacity:.45}
+.ol1{display:grid;grid-template-columns:auto 1fr 78px 56px 58px auto;gap:4px;align-items:center}
+.ol2{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:4px;align-items:center}
+.otab input,.otab select{width:100%;padding:3px;font-size:11px;min-width:0}.otab input[type=checkbox]{width:auto}
+.pct{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;text-align:right}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}.form label{display:flex;flex-direction:column;font-size:11px;color:var(--muted)}
+.form input,.form select{margin-top:2px}.hist div{padding:2px 0;border-bottom:1px solid #1a1f2c;font-size:12px}
+.al h3 b{color:#33e1ff}#alcanvas{width:100%;background:#000;border-radius:8px;border:1px solid var(--line);display:block}
+.trow{border:1px solid var(--line);border-radius:7px;padding:4px;margin:4px 0;display:grid;gap:3px}
+.tl1{display:grid;grid-template-columns:110px 1fr;gap:4px;align-items:center}.tl2{display:grid;grid-template-columns:100px 40px 1fr 46px;gap:4px;align-items:center}
+.trow input,.trow select{width:100%;padding:3px;font-size:11px;min-width:0}.trow span{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-sample{color:#ffcf66}
+</style></head><body>
+<header><b>CHUNKCHANGE</b><span class="pill">PRIVATE</span><span class="sp"></span>
+<span class="pill" id="tps">TPS -</span><span class="pill" id="pl">0 players</span><span class="pill" id="tf">TikFinity off</span><span class="pill" id="conn">connecting</span></header>
+<main>
+<button id="panic" title="Shift+Esc">EMERGENCY STOP</button>
+
+<section class="card"><h3>Chunk vote <span id="vphase" class="pill"></span></h3>
+ <div class="dz"><div><div class="big" id="timer">--</div><div class="lead" id="lead">&nbsp;</div></div>
+ <div class="small muted" style="text-align:right" id="vinfo"></div></div>
+ <div class="tally" id="tally"></div>
+ <div class="row" style="margin-top:8px">
+  <button class="g" data-a="start">Start</button><button class="r" data-a="stop">Stop</button>
+  <button data-a="pause">Pause</button><button data-a="resume">Resume</button>
+  <button class="b" data-a="skip">Skip</button><button data-a="cancel">Cancel</button></div>
+ <div class="row" style="margin-top:8px"><span class="muted">Round</span><input type="range" id="dur" min="4" max="30" style="flex:1"><b id="durv">15s</b></div>
+ <div class="row" style="margin-top:6px"><input type="text" id="block" placeholder="minecraft:diamond_block" list="blocks" style="flex:1"><button class="b" id="manual">Override chunk</button></div>
+ <datalist id="blocks"><option>minecraft:diamond_block<option>minecraft:gold_block<option>minecraft:tnt<option>minecraft:slime_block<option>minecraft:glass<option>minecraft:honey_block<option>minecraft:obsidian<option>minecraft:magma_block</datalist>
+ <div class="small muted" style="margin-top:6px">Last change: <span id="last">-</span></div>
+</section>
+
+
+<section class="card rng"><h3><b>LEGENDARY RNG</b> <span id="rngstate" class="pill"></span><span class="sp"></span>
+ <label class="ev small"><input type="checkbox" id="rngon"> enabled</label></h3>
+ <canvas id="rngcanvas" width="460" height="150"></canvas>
+ <div class="small muted" id="rnginfo" style="margin-top:4px"></div>
+ <div class="row" style="margin-top:6px">
+  <button class="g" id="rngspin">Spin (real)</button><button class="b" id="rngprev">Preview</button>
+  <select id="rngforce" style="max-width:150px"><option value="">random outcome</option></select>
+  <button class="r" id="rngstop">Stop RNG</button><button id="rnglocal" title="Animate here only">&#9654; local preview</button></div>
+ <div class="hist" id="rnghist" style="margin-top:6px;max-height:110px;overflow:auto"></div>
+ <details style="margin-top:8px"><summary>Outcomes &amp; exact probabilities <span id="rngshare" class="pill"></span></summary>
+  <div id="otab" class="otab"></div>
+  <div class="row" style="margin-top:6px"><button id="oadd">+ Outcome</button><button id="oeven">Reset to 70/30 defaults</button><button class="g" id="osave">Save outcomes</button></div>
+ </details>
+ <details style="margin-top:8px"><summary>Look, timing &amp; sounds</summary><div class="form" id="rngform"></div>
+  <div class="row" style="margin-top:6px"><button class="g" id="ssave">Save look &amp; timing</button><button id="stest">Save + preview in game</button></div></details>
+</section>
+<section class="card al"><h3><b>USERNAME ALERTS</b> <span id="alstate" class="pill"></span><span class="sp"></span>
+ <label class="ev small"><input type="checkbox" id="alon"> enabled</label></h3>
+ <canvas id="alcanvas" width="460" height="190"></canvas>
+ <div class="small muted" style="margin-top:4px">Preview uses clearly labelled <b class="k-sample">SAMPLE</b> names only. Real alerts always use the TikTok sender.</div>
+ <div class="row" style="margin-top:6px">
+  <button id="alprev">&#9654; Preview here</button><select id="alprevstyle"><option value="">all styles</option></select>
+  <button class="b" id="altest">Test in game (SAMPLE)</button><button class="r" id="alclear">Clear screen</button></div>
+ <div class="hist" id="alhist" style="margin-top:6px;max-height:120px;overflow:auto"></div>
+ <details style="margin-top:8px"><summary>Who gets an alert</summary><div class="form" id="alwho"></div></details>
+ <details style="margin-top:8px"><summary>Look, timing &amp; queue</summary><div class="form" id="allook"></div></details>
+ <details style="margin-top:8px"><summary>Sounds per animation style</summary><div class="form" id="alsnd"></div></details>
+ <details style="margin-top:8px"><summary>Per-event messages &amp; animations</summary>
+  <div class="small muted">Placeholders: {USER} {user} {EVENT} {AMOUNT} {S} {GIFT} {GIFTCOUNT}. Priority 0-3 (higher shows first).</div>
+  <div id="altpl" style="max-height:440px;overflow:auto"></div></details>
+ <div class="row" style="margin-top:6px"><button class="g" id="alsave">Save alert settings</button><button id="alsavetest">Save + test in game</button><button id="aldefaults">Reset to defaults</button></div>
+</section>
+<section class="card"><h3>Active disaster</h3><div id="dis" class="muted">None</div>
+</section>
+
+<section class="card"><h3>Upcoming threats</h3><div id="threats" class="small muted">Nothing queued</div></section>
+
+<section class="card"><h3>Events <span class="sp"></span><button id="qpause" style="padding:2px 6px;font-size:11px">pause queue</button></h3>
+ <div class="tabs" id="cats"></div><div class="grid" id="evs"></div>
+ <div class="small muted" style="margin-top:6px">Click to run now. Checkbox = enabled for TikTok triggers. Red edge = destructive.</div></section>
+
+<section class="card"><h3>Live feed <span class="sp"></span><span class="pill" id="gift">no gifts yet</span></h3><div class="feed" id="feed"></div>
+ <div class="small muted" id="qinfo" style="margin-top:4px"></div></section>
+
+<section class="card"><h3>Survival</h3><table><thead><tr><th>Player</th><th>Deaths</th><th>Streak</th><th>Best</th><th>Survived</th><th>Challenges</th></tr></thead><tbody id="surv"></tbody></table></section>
+
+<section class="card"><h3>Settings</h3>
+ <div id="features" class="grid"></div>
+ <details style="margin-top:8px"><summary>TikTok trigger mappings</summary>
+  <div style="overflow:auto"><table class="maps"><thead><tr><th>On</th><th>Type</th><th>Gift / keyword</th><th>Event</th><th>Params k=v</th><th>Every N / min</th><th>CD s</th><th></th></tr></thead><tbody id="maps"></tbody></table></div>
+  <div class="row" style="margin-top:6px"><button id="addmap">+ Mapping</button><button class="g" id="savemaps">Save mappings</button></div>
+  <div class="row" style="margin-top:8px"><span class="muted">Test:</span><select id="ttype"></select><input type="text" id="tname" placeholder="gift name / chat text" style="flex:1"><input type="number" id="tcount" value="1" min="1" style="width:60px"><button id="tsend">Simulate</button></div>
+ </details>
+ <details style="margin-top:8px"><summary>Hotkeys (this window)</summary><div id="hk" class="grid small"></div><div class="small muted">Hotkeys work while this dashboard window is focused. Saved in this browser.</div></details>
+ <details style="margin-top:8px"><summary>Advanced: full event settings JSON</summary><textarea id="json"></textarea><div class="row"><button id="loadjson">Reload</button><button class="g" id="savejson">Validate &amp; save</button></div></details>
+</section>
+</main><div id="toast"></div>
+<script>
+'use strict';
+const T=new URLSearchParams(location.search).get('t')||'';
+const $=id=>document.getElementById(id);
+let S={},CAT=[],cat='CHUNK',CFG=null;
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500);}
+async function api(a,body){try{const r=await fetch('/api/'+a,{method:'POST',headers:{'X-CC-Token':T,'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+ const txt=await r.text();let m=txt;try{m=JSON.parse(txt).message}catch(e){}toast(m);return m;}catch(e){toast('Dashboard offline: '+e.message)}}
+async function get(p){const r=await fetch(p+(p.includes('?')?'&':'?')+'t='+encodeURIComponent(T),{cache:'no-store'});return r.json();}
+const fmt=s=>s>=60?Math.floor(s/60)+'m'+String(s%60).padStart(2,'0'):s+'s';
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;}
+
+function render(){
+ const v=S.vote||{};const ph=v.phase||'IDLE';
+ $('vphase').textContent=S.votePaused?'PAUSED':ph;
+ $('timer').textContent=ph==='IDLE'?'--':(v.secondsLeft||0).toFixed(1);
+ $('lead').textContent=v.leading?'▶ '+v.leading:' ';
+ $('vinfo').innerHTML='';[('Round '+(v.round||0)),(v.voters||0)+' voters',(v.voteSeconds||'?')+'s rounds','Target: '+(v.target||'none')].forEach(t=>$('vinfo').append(el('div','',t)));
+ const ta=$('tally');ta.replaceChildren();(v.top||[]).forEach((e,i)=>{ta.append(el('div','',(i+1)+'. '+e.name));ta.append(el('b','',e.count));});
+ if(document.activeElement!==$('dur')){$('dur').value=v.voteSeconds||15;$('durv').textContent=(v.voteSeconds||15)+'s';}
+ $('last').textContent=S.lastChange||'-';
+ const d=$('dis');d.replaceChildren();
+ if(!(S.disasters||[]).length)d.append(el('span','muted','None'));
+ (S.disasters||[]).forEach(x=>{const w=el('div');w.append(el('b','',x.label+' '),el('span','muted',x.secondsLeft.toFixed(0)+'s left'));const b=el('div','bar');const i=el('i');i.style.width=(x.progress*100)+'%';b.append(i);w.append(b);d.append(w);});
+ const th=$('threats');th.replaceChildren();const up=S.upcoming||[];
+ up.forEach(u=>th.append(el('div','threat'+(u.danger?' d':''),(u.inSeconds>0?'in '+u.inSeconds.toFixed(0)+'s: ':'next: ')+u.event+' ('+u.by+')')));
+ if(!th.childNodes.length)th.append(el('span','','Nothing queued'));
+ const tps=S.tps==null?'-':S.tps;$('tps').textContent='TPS '+tps+(S.mspt!=null?' · '+S.mspt+'ms':'');$('tps').className='pill '+(S.tps>=18?'ok':(S.tps==null?'':'bad'));
+ $('pl').textContent=(S.players||0)+' players';$('tf').textContent='TikFinity '+(S.tikfinity||'off');$('tf').className='pill '+(String(S.tikfinity).startsWith('connected')?'ok':'');
+ $('gift').textContent=S.lastGift||'no gifts yet';
+ const q=S.queue||{};$('qinfo').textContent='Queue '+q.pending+' waiting · '+q.executed+' run · '+q.dropped+' dropped · '+(S.likes||0)+' likes · chunk jobs '+S.chunkJobs+'/'+S.maxChunkJobs+' · event mobs '+S.tempEntities;
+ $('panic').textContent=S.stopped?'EVENTS STOPPED - CLICK TO RESUME':'EMERGENCY STOP';$('panic').className=S.stopped?'stopped':'';
+ $('qpause').textContent=S.queuePaused?'resume queue':'pause queue';
+ const sv=$('surv');sv.replaceChildren();(S.survival||[]).forEach(p=>{const r=sv.insertRow();[p.name,p.deaths,fmt(p.streak),fmt(p.best),p.survived,p.challenges].forEach(x=>r.insertCell().textContent=x);});
+ renderEvents(false);renderFeatures();renderRngState();renderAlertState();
+}
+function renderEvents(force){
+ const box=$('evs');if(!force&&box.dataset.cat===cat&&box.childNodes.length){box.querySelectorAll('input').forEach(i=>{if(document.activeElement!==i)i.checked=(S.enabled||{})[i.dataset.id]!==false});return;}
+ box.dataset.cat=cat;box.replaceChildren();
+ CAT.filter(e=>e.category===cat).forEach(e=>{const w=el('div','ev'+(e.destructive?' danger':''));const cb=el('input');cb.type='checkbox';cb.dataset.id=e.id;cb.checked=(S.enabled||{})[e.id]!==false;
+  cb.onchange=()=>api('toggle',{event:e.id,enabled:cb.checked});const b=el('button','',e.label);b.title=e.id+' '+JSON.stringify(e.defaults);b.onclick=()=>api('run',{event:e.id});w.append(cb,b);box.append(w);});
+}
+function renderFeatures(){const f=$('features');const F=S.features||{};const names={triggersEnabled:'TikTok triggers',combosEnabled:'Event combos',survivalTracking:'Survival tracking',publicDisasterWarnings:'Public disaster warnings',tikfinityEnabled:'Direct TikFinity socket'};
+ if(!f.childNodes.length){Object.keys(names).forEach(k=>{const l=el('label','ev');const cb=el('input');cb.type='checkbox';cb.dataset.k=k;cb.onchange=()=>api('feature',{name:k,enabled:cb.checked});l.append(cb,el('span','',names[k]));f.append(l);});}
+ f.querySelectorAll('input').forEach(i=>{if(document.activeElement!==i)i.checked=!!F[i.dataset.k]});}
+function renderFeed(lines){const f=$('feed');f.replaceChildren();lines.slice().reverse().forEach(l=>{const t=new Date(l.at).toLocaleTimeString();f.append(el('div','k-'+l.kind,t+'  '+l.text));});}
+
+// ---- tabs
+function tabs(){const c=$('cats');[['CHUNK','Chunk'],['PLAYER','Player'],['DISASTER','Disasters'],['META','Specials']].forEach(([k,n])=>{const b=el('button',k===cat?'on':'',n);b.onclick=()=>{cat=k;c.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderEvents(true);};c.append(b);});}
+
+// ---- mappings editor
+const TYPES=['gift','gift_streak','like','follow','share','chat','command','join','subscribe'];
+function mapRow(m){const r=$('maps').insertRow();
+ const on=el('input');on.type='checkbox';on.checked=m.enabled!==false;
+ const ty=el('select');TYPES.forEach(t=>{const o=el('option','',t);o.value=t;ty.append(o)});ty.value=m.type||'gift';
+ const mt=el('input');mt.type='text';mt.value=m.match||'';
+ const ev=el('select');CAT.forEach(e=>{const o=el('option','',e.label);o.value=e.id;ev.append(o)});ev.value=m.event||'lightning';
+ const pr=el('input');pr.type='text';pr.value=Object.entries(m.params||{}).map(([k,v])=>k+'='+v).join(' ');
+ const n=el('input');n.type='number';n.min=1;n.value=m.type==='like'?(m.everyN||1):(m.minCount||1);
+ const cd=el('input');cd.type='number';cd.min=0;cd.value=m.cooldownSeconds||0;
+ const del=el('button','','✕');del.onclick=()=>r.remove();
+ [on,ty,mt,ev,pr,n,cd,del].forEach(x=>r.insertCell().append(x));r._m=m;r._f={on,ty,mt,ev,pr,n,cd};}
+async function loadCfg(){CFG=await get('/config');$('maps').replaceChildren();(CFG.mappings||[]).forEach(mapRow);$('json').value=JSON.stringify(CFG,null,2);}
+$('addmap').onclick=()=>mapRow({type:'gift',match:'',event:'lightning',enabled:true});
+$('savemaps').onclick=async()=>{await loadCfgIfNeeded();const maps=[...$('maps').rows].map(r=>{const f=r._f;const params={};f.pr.value.trim().split(/\s+/).filter(Boolean).forEach(kv=>{const i=kv.indexOf('=');if(i>0)params[kv.slice(0,i)]=kv.slice(i+1)});
+ const m=Object.assign({},r._m,{enabled:f.on.checked,type:f.ty.value,match:f.mt.value,event:f.ev.value,params,cooldownSeconds:+f.cd.value||0});
+ if(m.type==='like')m.everyN=+f.n.value||1;else m.minCount=+f.n.value||1;return m;});
+ CFG.mappings=maps;await api('config',{json:JSON.stringify(CFG)});loadCfg();};
+async function loadCfgIfNeeded(){if(!CFG)await loadCfg();}
+$('loadjson').onclick=loadCfg;$('savejson').onclick=async()=>{try{JSON.parse($('json').value)}catch(e){toast('Invalid JSON: '+e.message);return;}await api('config',{json:$('json').value});loadCfg();};
+TYPES.forEach(t=>{const o=el('option','',t);o.value=t;$('ttype').append(o)});
+$('tsend').onclick=()=>api('test',{type:$('ttype').value,name:$('tname').value,count:+$('tcount').value||1});
+
+// ---- controls
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>api(b.dataset.a));
+$('dur').oninput=()=>$('durv').textContent=$('dur').value+'s';$('dur').onchange=()=>api('duration',{seconds:+$('dur').value});
+$('manual').onclick=()=>api('manual',{block:$('block').value});
+$('panic').onclick=()=>S.stopped?api('resumeevents'):api('stopall');
+$('qpause').onclick=()=>api('queuepause',{paused:!S.queuePaused});
+
+// ---- hotkeys (persisted in this browser)
+const HK_DEF={start:'F6',stop:'F7',pause:'F8',resume:'F9',skip:'F10',cancel:'F11',stopall:'Shift+Escape'};
+let HK=Object.assign({},HK_DEF);try{Object.assign(HK,JSON.parse(localStorage.getItem('cc_hotkeys')||'{}'))}catch(e){}
+function hkUI(){const h=$('hk');h.replaceChildren();Object.keys(HK_DEF).forEach(a=>{const l=el('label','ev');const i=el('input');i.type='text';i.value=HK[a];i.style.width='110px';
+ i.onkeydown=e=>{e.preventDefault();const k=(e.shiftKey?'Shift+':'')+(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+e.key;if(['Shift','Control','Alt'].includes(e.key))return;i.value=k;HK[a]=k;try{localStorage.setItem('cc_hotkeys',JSON.stringify(HK))}catch(x){}};
+ l.append(el('span','',a),i);h.append(l);});}
+document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
+ const k=(e.shiftKey?'Shift+':'')+(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+e.key;for(const[a,v]of Object.entries(HK))if(v===k){e.preventDefault();api(a);}});
+
+
+// ================= LEGENDARY RNG =================
+let RCFG=null, RNGLOCAL=null;
+const RFIELDS=[ // [path,label,type,min,max,step | options]
+ ['spinSeconds','Spin seconds','num',2,15,0.5],['revealSeconds','Reveal seconds','num',1,10,0.5],['rareRevealExtraSeconds','Extra reveal for LEGENDARY/MYTHIC (s)','num',0,5,0.5],['fireDelaySeconds','Effect fires after (s into reveal)','num',0,10,0.1],
+ ['queueCapacity','Max queued spins','num',1,100,1],['cooldownSeconds','Cooldown between spins (s)','num',0,3600,1],['perViewerCooldownSeconds','Per-viewer cooldown (s)','num',0,3600,1],
+ ['viewers','Who sees the overlay','sel',['EVERYONE','STREAMERS']],['reelLength','Reel length (cells)','num',20,200,1],
+ ['style.title','Title','text'],['style.anchor','Position','sel',['TOP_CENTER','CENTER','BOTTOM_CENTER','TOP_LEFT','TOP_RIGHT','BOTTOM_LEFT','BOTTOM_RIGHT']],
+ ['style.offsetX','Offset X','num',-2000,2000,1],['style.offsetY','Offset Y','num',-2000,2000,1],['style.scale','Scale','num',0.4,3,0.05],['style.opacity','Background opacity','num',0.1,1,0.05],
+ ['style.visibleCells','Visible cells','sel',[3,5,7,9]],['style.cellSize','Cell size','num',24,96,2],['style.easing','Slow-down curve','sel',['QUINT','QUART','EXPO','CUBIC']],['style.speed','Reel speed','num',0.3,3,0.1],
+ ['style.verticalSafeArea','Keep in TikTok 9:16 crop','bool'],['style.avoidVotePanel','Avoid vote panel','bool'],['style.showViewer','Show viewer name','bool'],['style.showChance','Show chance %','bool'],
+ ['style.showWhenHudHidden','Show while F1 hides HUD','bool'],['style.dangerColor','Danger colour','color'],['style.helpfulColor','Helpful colour','color'],['style.rareColor','Rare colour','color'],['style.accentColor','Accent colour','color'],
+ ['style.particles','Particles','bool'],['style.particleCount','Particle count','num',0,300,5],['style.flash','Flash','bool'],['style.flashStrength','Flash strength','num',0,1,0.05],
+ ['style.shake','Screen shake','bool'],['style.shakeStrength','Shake strength','num',0,30,1],['style.sounds','Sounds','bool'],['style.volume','Volume','num',0,2,0.05],['style.tickSound','Tick sound','bool'],
+ ['style.tickStyle','Tick style','sel',['CASE','RISING']],['style.tickVolume','Tick volume','num',0,1.5,0.05],['style.suspense','Suspense notes on last items','bool'],['style.suspenseCells','Suspense items','num',0,10,1],['style.suspenseSoundId','Suspense sound','text'],['style.suspenseVolume','Suspense volume','num',0,1.5,0.05],['style.lockSoundId','Lock sound (on stop)','text'],['style.lockVolume','Lock volume','num',0,1.5,0.05],['style.revealVolume','Reveal volume','num',0,1.5,0.05],['style.legendarySoundId','LEGENDARY stinger','text'],['style.mythicSoundId','MYTHIC stinger','text'],['style.rareEffects','Rare-result effects','bool'],['style.announceViewer','Show "@user ..." result line','bool'],['style.commonColor','Common colour','color'],['style.uncommonColor','Uncommon colour','color'],['style.rareTierColor','Rare colour','color'],['style.legendaryColor','Legendary colour','color'],['style.mythicColor','Mythic colour','color'],['style.tickSoundId','Tick sound id','text'],['style.tickPitch','Tick pitch (CASE)','num',0.5,2,0.05],['style.tickLayer','Layer XP sound on ticks','bool'],['style.tickLayerSoundId','Layer sound id','text'],['style.tickLayerVolume','Layer volume','num',0,1.5,0.05],['style.startSoundId','Start sound id','text'],['style.dangerSoundId','Danger reveal sound','text'],['style.helpfulSoundId','Helpful reveal sound','text'],['style.rareSoundId','Rare reveal sound','text']];
+const getp=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
+const setp=(o,p,v)=>{const ks=p.split('.');let a=o;ks.slice(0,-1).forEach(k=>a=a[k]);a[ks[ks.length-1]]=v;};
+function buildForm(){const f=$('rngform');f.replaceChildren();RFIELDS.forEach(([p,l,t,a,b,c])=>{const lab=el('label','',l);let i;
+ if(t==='sel'){i=el('select');a.forEach(v=>{const o=el('option','',v);o.value=v;i.append(o)});}else{i=el('input');i.type=t==='num'?'number':t==='bool'?'checkbox':t==='color'?'color':'text';if(t==='num'){i.min=a;i.max=b;i.step=c;}}
+ const v=getp(RCFG,p);if(t==='bool')i.checked=!!v;else i.value=v;i.dataset.p=p;i.dataset.t=t;lab.append(i);f.append(lab);});}
+function readForm(){$('rngform').querySelectorAll('[data-p]').forEach(i=>{const t=i.dataset.t;let v=t==='bool'?i.checked:i.value;if(t==='num')v=+v;if(i.dataset.p==='style.visibleCells')v=+v;setp(RCFG,i.dataset.p,v);});}
+function pctOf(o){const tot=(RCFG.outcomes||[]).filter(x=>x.enabled&&x.weight>0).reduce((a,x)=>a+(+x.weight),0);return (!o.enabled||o.weight<=0||!tot)?0:o.weight/tot*100;}
+function readOutcomes(){return [...$('otab').children].map(r=>{const f=r._f;const params={};f.pr.value.trim().split(/\s+/).filter(Boolean).forEach(kv=>{const i=kv.indexOf('=');if(i>0)params[kv.slice(0,i)]=kv.slice(i+1)});
+ return Object.assign({},r._o,{enabled:f.on.checked,name:f.nm.value,kind:f.kd.value,helpful:f.hp.checked,icon:f.ic.value.trim(),event:f.ev.value,params,weight:+f.wt.value||0,rarity:f.ra.value,message:f.ms.value});});}
+function refreshPct(){RCFG.outcomes=readOutcomes();[...$('otab').children].forEach((r,i)=>{const o=RCFG.outcomes[i];r._f.pc.textContent=pctOf(o).toFixed(2)+'%';
+  r.className='orow '+(o.kind==='HELPFUL'?'H':o.kind==='RARE'?'R':'')+(o.enabled&&o.weight>0?'':' off');});
+ const tot=RCFG.outcomes.filter(x=>x.enabled&&x.weight>0).reduce((a,x)=>a+x.weight,0);const h=RCFG.outcomes.filter(x=>x.enabled&&x.weight>0&&x.helpful).reduce((a,x)=>a+x.weight,0);
+ $('rngshare').textContent=tot?('chaos '+(100-h/tot*100).toFixed(1)+'% / helpful '+(h/tot*100).toFixed(1)+'%'):'no outcomes';
+ const fs=$('rngforce');const cur=fs.value;fs.replaceChildren(el('option','','random outcome'));fs.firstChild.value='';RCFG.outcomes.forEach(o=>{const op=el('option','',o.name);op.value=o.id;fs.append(op)});fs.value=cur;}
+function outRow(o){const r=el('div','orow');$('otab').append(r);const mk=(t,v,ph)=>{const i=el('input');i.type=t;if(t==='checkbox')i.checked=v;else i.value=v;if(ph)i.placeholder=ph;i.oninput=refreshPct;i.onchange=refreshPct;return i;};
+ const on=mk('checkbox',o.enabled!==false),nm=mk('text',o.name||'','name on reel'),hp=mk('checkbox',!!o.helpful),ic=mk('text',o.icon||'minecraft:barrier','icon item id'),wt=mk('number',o.weight??1);wt.min=0;wt.step='any';wt.title='weight';
+ const kd=el('select');['DANGER','HELPFUL','RARE'].forEach(k=>{const op=el('option','',k);op.value=k;kd.append(op)});kd.value=o.kind||'DANGER';kd.onchange=refreshPct;
+ const ev=el('select');CAT.filter(e=>e.id!=='rng_spin').forEach(e=>{const op=el('option','',e.label);op.value=e.id;ev.append(op)});ev.value=o.event||'lightning';
+ const pr=mk('text',Object.entries(o.params||{}).map(([k,v])=>k+'='+v).join(' '),'params k=v');const pc=el('span','pct');const del=el('button','','✕');del.title='remove';del.onclick=()=>{r.remove();refreshPct();};
+ const hl=el('label','ev small');hl.append(hp,el('span','','helpful'));
+ const ra=el('select');[['','auto rarity'],['COMMON','COMMON'],['UNCOMMON','UNCOMMON'],['RARE','RARE'],['LEGENDARY','LEGENDARY'],['MYTHIC','MYTHIC']].forEach(([v,t])=>{const op=el('option','',t);op.value=v;ra.append(op)});ra.value=o.rarity||'';
+ const ms=mk('text',o.message||'','reveal text e.g. {USER} UNLEASHED A WARDEN!');
+ const l1=el('div','ol1');l1.append(on,nm,kd,wt,pc,del);const l2=el('div','ol2');l2.append(ev,pr,ic,hl);const l3=el('div','ol2');l3.append(ra,ms);r.append(l1,l2,l3);r._o=o;r._f={on,nm,kd,hp,ic,ev,pr,wt,pc,ra,ms};}
+async function loadRng(){RCFG=await get('/rngconfig');$('otab').replaceChildren();(RCFG.outcomes||[]).forEach(outRow);buildForm();refreshPct();}
+$('oadd').onclick=()=>{outRow({enabled:true,name:'NEW OUTCOME',kind:'DANGER',helpful:false,icon:'minecraft:tnt',event:'lightning',params:{},weight:1});refreshPct();};
+$('oeven').onclick=()=>{if(!confirm('Replace all outcomes with the default 70/30 list?'))return;RCFG.outcomes=null;api('rngconfig',{json:JSON.stringify(Object.assign({},RCFG,{outcomes:undefined}))}).then(loadRng);};
+$('osave').onclick=async()=>{RCFG.outcomes=readOutcomes();await api('rngconfig',{json:JSON.stringify(RCFG)});loadRng();};
+$('ssave').onclick=async()=>{readForm();RCFG.outcomes=readOutcomes();await api('rngconfig',{json:JSON.stringify(RCFG)});loadRng();};
+$('stest').onclick=async()=>{readForm();RCFG.outcomes=readOutcomes();await api('rngconfig',{json:JSON.stringify(RCFG)});await api('rng',{action:'preview',outcome:$('rngforce').value});loadRng();};
+$('rngspin').onclick=()=>api('rng',{action:'spin',viewer:'streamer'});
+$('rngprev').onclick=()=>api('rng',{action:'preview',outcome:$('rngforce').value});
+$('rngstop').onclick=()=>api('rng',{action:'stop'});
+$('rngon').onchange=()=>api('rng',{action:$('rngon').checked?'enable':'disable'});
+$('rnglocal').onclick=()=>{if(!RCFG)return;readForm();RCFG.outcomes=readOutcomes();startLocal();};
+
+function renderRngState(){const r=S.rng;if(!r)return;if(document.activeElement!==$('rngon'))$('rngon').checked=r.enabled;
+ $('rngstate').textContent=r.enabled?(r.phase+(r.current?(' • '+r.current.outcome):'')):'DISABLED';
+ $('rnginfo').textContent='Queue '+r.queued+'/'+r.queueCapacity+' • '+r.spins+' spins • '+r.fires+' effects fired • '+r.dropped+' refused';
+ const h=$('rnghist');h.replaceChildren();(r.history||[]).forEach(e=>{const k=e.kind==='HELPFUL'?'kH':e.kind==='RARE'?'kR':'kD';
+  const d=el('div');d.append(el('span','muted',new Date(e.at).toLocaleTimeString()+' '),el('b',k,e.outcome),el('span','',' ('+(e.chance*100).toFixed(1)+'%) by '+e.viewer+' — '),
+  el('span',e.status==='failed'?'k-fail':e.status==='ok'?'k-event':'muted',e.status+(e.message?(': '+e.message):'')));h.append(d);});
+ const c=r.current;if(c&&!RNGLOCAL)drawIdle('Spinning in game: '+c.outcome+(c.preview?' (preview)':''));else if(!RNGLOCAL)drawIdle(r.enabled?'Waiting for a spin...':'RNG disabled');}
+
+// ---- canvas preview (mirrors the in-game layout & easing; icons are symbols here) ----
+const EASE={CUBIC:x=>1-Math.pow(1-x,3),QUART:x=>1-Math.pow(1-x,4),QUINT:x=>1-Math.pow(1-x,5),EXPO:x=>x>=1?1:(1-Math.pow(2,-10*x))/(1-Math.pow(2,-10))};
+function drawIdle(msg){const cv=$('rngcanvas'),g=cv.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#8a93a8';g.font='13px Segoe UI';g.textAlign='center';g.fillText(msg,cv.width/2,cv.height/2);}
+function startLocal(){const outs=RCFG.outcomes.filter(o=>o.enabled&&o.weight>0);if(!outs.length)return;const st=RCFG.style;
+ const tot=outs.reduce((a,o)=>a+o.weight,0);let x=Math.random()*tot,w=0;for(;w<outs.length-1;w++){x-=outs[w].weight;if(x<0)break;}
+ const vis=st.visibleCells|1,len=Math.max(Math.round(RCFG.reelLength*st.speed),vis+10),stop=len-1-Math.floor(vis/2),reel=[];
+ for(let i=0;i<len;i++){let k=Math.floor(Math.random()*outs.length);if(outs.length>2&&i&&k===reel[i-1])k=(k+1)%outs.length;reel.push(k);}reel[stop]=w;
+ RNGLOCAL={outs,reel,stop,t0:performance.now(),spin:RCFG.spinSeconds*1000,rev:RCFG.revealSeconds*1000,chance:outs[w].weight/tot,parts:[]};requestAnimationFrame(frame);}
+function colOf(o,st){return o.color||(o.kind==='HELPFUL'?st.helpfulColor:o.kind==='RARE'?st.rareColor:st.dangerColor);}
+function frame(now){const L=RNGLOCAL;if(!L)return;const st=RCFG.style,cv=$('rngcanvas'),g=cv.getContext('2d');const t=now-L.t0;
+ if(t>L.spin+L.rev+350){RNGLOCAL=null;renderRngState();return;}
+ const vis=st.visibleCells|1,cell=Math.min(st.cellSize,Math.floor((cv.width-40)/vis)),reelW=vis*cell,px=(cv.width-reelW)/2,top=34;
+ const spinning=t<L.spin,pos=spinning?L.stop*(EASE[st.easing]||EASE.QUINT)(t/L.spin):L.stop,win=L.outs[L.reel[L.stop]],wc=colOf(win,st);
+ let sx=0,sy=0;const rt=t-L.spin;if(!spinning&&st.shake&&rt<600){const a=st.shakeStrength*(1-rt/600);sx=(Math.random()*2-1)*a;sy=(Math.random()*2-1)*a;}
+ g.setTransform(1,0,0,1,sx,sy);g.fillStyle='#000';g.fillRect(-40,-40,cv.width+80,cv.height+80);
+ const grd=g.createLinearGradient(0,0,0,cv.height);grd.addColorStop(0,'rgba(14,16,24,'+st.opacity+')');grd.addColorStop(1,'rgba(5,6,10,'+st.opacity+')');g.fillStyle=grd;g.fillRect(px-8,4,reelW+16,cv.height-8);
+ g.strokeStyle=spinning?st.accentColor:wc;g.lineWidth=1;g.strokeRect(px-8,4,reelW+16,cv.height-8);
+ g.textAlign='center';g.fillStyle=st.accentColor;g.font='bold 17px Segoe UI';g.fillText(st.title,cv.width/2,22);
+ if(st.showViewer){g.fillStyle='#c8ccd8';g.font='11px Segoe UI';g.fillText('spun by @SAMPLE_VIEWER (sample)',cv.width/2,32);}
+ g.save();g.beginPath();g.rect(px,top+4,reelW,cell);g.clip();
+ for(let i=Math.floor(pos-vis/2-1);i<=Math.ceil(pos+vis/2+1);i++){if(i<0||i>=L.reel.length)continue;const o=L.outs[L.reel[i]],c=colOf(o,st),cx=px+reelW/2+(i-pos)*cell;
+  g.fillStyle=c;g.globalAlpha=0.35;g.fillRect(cx-cell/2+1,top+5,cell-2,cell-2);g.globalAlpha=1;g.fillRect(cx-cell/2+1,top+5,cell-2,2);
+  g.fillStyle='#fff';g.font=Math.round(cell*0.45)+'px Segoe UI';g.fillText(o.kind==='HELPFUL'?'✚':o.kind==='RARE'?'★':'☠',cx,top+4+cell*0.66);}
+ g.restore();g.strokeStyle=spinning?st.accentColor:wc;g.lineWidth=spinning?2:3;g.strokeRect(px+reelW/2-cell/2,top+2,cell,cell+4);
+ const ci=Math.max(0,Math.min(L.reel.length-1,Math.floor(pos+0.5)));
+ if(spinning){g.fillStyle='#fff';g.font='12px Segoe UI';g.fillText(L.outs[L.reel[ci]].name,cv.width/2,top+cell+22);}
+ else{g.fillStyle=wc;g.font='bold '+Math.round(18+2*Math.sin(rt/110))+'px Segoe UI';g.fillText(win.name,cv.width/2,top+cell+24);
+  if(st.showChance){g.fillStyle='#b8becc';g.font='11px Segoe UI';g.fillText((win.kind==='RARE'?'RARE':win.helpful?'LUCKY':'DANGER')+' • '+(L.chance*100).toFixed(1)+'% CHANCE',cv.width/2,top+cell+38);}
+  if(!L.parts.length&&st.particles)for(let k=0;k<Math.min(st.particleCount,200);k++){const a=Math.random()*6.283,v=40+Math.random()*160;L.parts.push({x:cv.width/2,y:top+4+cell/2,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,l:0.7+Math.random()*0.8,c:[ '#fff',st.accentColor,wc][k%3]});}
+  if(st.flash&&rt<380){g.fillStyle=wc;g.globalAlpha=st.flashStrength*(1-rt/380)*0.6;g.fillRect(-40,-40,cv.width+80,cv.height+80);g.globalAlpha=1;}}
+ const dt=1/60;L.parts.forEach(p=>{p.l-=dt;p.vy+=220*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.l>0){g.globalAlpha=Math.min(1,p.l*1.4);g.fillStyle=p.c;g.fillRect(p.x,p.y,2,2);}});g.globalAlpha=1;g.setTransform(1,0,0,1,0,0);
+ requestAnimationFrame(frame);}
+
+
+// ================= USERNAME ALERTS =================
+let ACFG=null, ALOCAL=null;
+const ASTYLES=['HOLO','NUCLEAR','LEGENDARY','GLITCH','CRACK','FIRE','PORTAL','SONIC','STORM','HEAL'];
+const AWHO=[['paidAlerts','Alerts for paid gifts / subs','bool'],['freeAlerts','Alerts for FREE events (likes, follows, chat)','bool'],
+ ['commandEventsArePaid','TikFinity commands count as paid','bool'],['showFailed','Show failed actions ("could not run")','bool'],
+ ['announceRngOutcome','Extra alert for the RNG result','bool'],
+ ['useDisplayName','Show TikTok nickname instead of @username','bool'],['viewers','Who sees alerts','sel',['EVERYONE','STREAMERS']],
+ ['highValueDiamonds','High-value gift jumps queue at (diamonds)','num',0,1000000,1]];
+const ALOOK=[['anchor','Position','sel',['TOP_CENTER','TOP_LEFT','TOP_RIGHT','BOTTOM_CENTER','BOTTOM_LEFT','BOTTOM_RIGHT']],
+ ['offsetX','Offset X','num',-4000,4000,1],['offsetY','Offset Y','num',-4000,4000,1],['scale','Size','num',0.4,3,0.05],['nameScale','Username font scale','num',1,3,0.1],
+ ['opacity','Background opacity','num',0.1,1,0.05],['intensity','Effect intensity','num',0,2,0.1],['particles','Particles','bool'],
+ ['nameColor','Username colour','color'],['showGiftLine','Show gift line ("sent Galaxy x5")','bool'],
+ ['avoidRng','Avoid RNG reel & vote panel','bool'],['verticalSafeArea','Keep in TikTok 9:16 crop','bool'],['maxScreenHeight','Max screen height used (0.15-0.6)','num',0.15,0.6,0.01],
+ ['displaySeconds','Display time (s)','num',1,20,0.5],['minDisplaySeconds','Min display time when busy (s)','num',0.5,20,0.5],
+ ['maxVisible','Max alerts on screen','num',1,5,1],['maxPending','Max waiting alerts','num',1,500,1],['groupWindowSeconds','Group same sender+action within (s)','num',0,30,0.5],
+ ['feedVisible','Compact gift feed','bool'],['feedSize','Feed lines','num',1,10,1],['resendOnJoinSeconds','Replay to reconnecting client (s)','num',0,60,1],
+ ['sounds','Sounds','bool'],['volume','Volume','num',0,2,0.05]];
+function formInto(box,cfg,fields){box.replaceChildren();fields.forEach(([p,l,t,a,b,c])=>{const lab=el('label','',l);let i;
+ if(t==='sel'){i=el('select');a.forEach(v=>{const o=el('option','',v);o.value=v;i.append(o)});}else{i=el('input');i.type=t==='num'?'number':t==='bool'?'checkbox':t==='color'?'color':'text';if(t==='num'){i.min=a;i.max=b;i.step=c;}}
+ const v=getp(cfg,p);if(t==='bool')i.checked=!!v;else i.value=v;i.dataset.p=p;i.dataset.t=t;lab.append(i);box.append(lab);});}
+function formRead(box,cfg){box.querySelectorAll('[data-p]').forEach(i=>{const t=i.dataset.t;let v=t==='bool'?i.checked:i.value;if(t==='num')v=+v;setp(cfg,i.dataset.p,v);});}
+function tplRow(id,label,t){const r=el('div','trow');const lab=el('span','',label);lab.title=id;
+ const tx=el('input');tx.type='text';tx.value=t.text;const st=el('select');ASTYLES.forEach(v=>{const o=el('option','',v);o.value=v;st.append(o)});st.value=t.style;
+ const co=el('input');co.type='color';co.value=t.color;const ic=el('input');ic.type='text';ic.value=t.icon;ic.placeholder='icon item id';
+ const pr=el('input');pr.type='number';pr.min=0;pr.max=3;pr.value=t.priority;pr.title='priority 0-3';
+ const l1=el('div','tl1');l1.append(lab,tx);const l2=el('div','tl2');l2.append(st,co,ic,pr);r.append(l1,l2);r.style.borderLeft='4px solid '+t.color;co.oninput=()=>r.style.borderLeft='4px solid '+co.value;r._id=id;r._f={tx,st,co,ic,pr};return r;}
+function buildAlertForms(){formInto($('alwho'),ACFG,AWHO);formInto($('allook'),ACFG,ALOOK);
+ formInto($('alsnd'),ACFG,ASTYLES.map(s=>['styleSounds.'+s,s+' sound','text']));
+ const box=$('altpl');box.replaceChildren();box.append(tplRow('_fallback','(any other event)',ACFG.fallback));
+ CAT.forEach(e=>{const t=ACFG.templates[e.id]||Object.assign({},ACFG.fallback);box.append(tplRow(e.id,e.label,t));});
+ const ps=$('alprevstyle');if(ps.options.length<2)ASTYLES.forEach(s=>{const o=el('option','',s);o.value=s;ps.append(o)});}
+function readAlertForms(){formRead($('alwho'),ACFG);formRead($('allook'),ACFG);formRead($('alsnd'),ACFG);
+ [...$('altpl').children].forEach(r=>{const f=r._f;const t={text:f.tx.value,style:f.st.value,color:f.co.value,icon:f.ic.value.trim(),priority:+f.pr.value||0};
+  if(r._id==='_fallback')ACFG.fallback=t;else ACFG.templates[r._id]=t;});}
+async function loadAlerts(){ACFG=await get('/alertconfig');buildAlertForms();}
+async function saveAlerts(){readAlertForms();await api('alertconfig',{json:JSON.stringify(ACFG)});await loadAlerts();}
+$('alsave').onclick=saveAlerts;
+$('alsavetest').onclick=async()=>{await saveAlerts();api('alerttest',{count:4});};
+$('aldefaults').onclick=async()=>{if(!confirm('Reset ALL username alert settings and messages to defaults?'))return;const d=await get('/alertdefaults');d.enabled=ACFG?ACFG.enabled:true;await api('alertconfig',{json:JSON.stringify(d)});loadAlerts();};
+$('altest').onclick=()=>api('alerttest',{count:4});
+$('alclear').onclick=()=>api('alertclear');
+$('alon').onchange=async()=>{if(!ACFG)await loadAlerts();ACFG.enabled=$('alon').checked;readAlertForms();await api('alertconfig',{json:JSON.stringify(ACFG)});};
+$('alprev').onclick=()=>{if(!ACFG)return;readAlertForms();startAlertPreview($('alprevstyle').value);};
+function renderAlertState(){const a=S.alerts;if(!a)return;if(document.activeElement!==$('alon'))$('alon').checked=a.enabled;
+ $('alstate').textContent=(a.enabled?'ON':'OFF')+' • '+a.announced+' shown • '+a.failed+' failed'+(a.missingSender?(' • '+a.missingSender+' without sender'):'');
+ const h=$('alhist');h.replaceChildren();(a.recent||[]).forEach(e=>{const d=el('div');d.append(el('span','muted',new Date(e.at).toLocaleTimeString()+' '),
+  el('span',e.status==='failed'?'k-fail':e.status==='sample'?'k-sample':'k-event',(e.status==='sample'?'[SAMPLE] ':'')+e.text+(e.detail?(' — '+e.detail):'')));h.append(d);});}
+
+// ---- canvas preview of the in-game cards (SAMPLE names only) ----
+const SAMPLE=[['SAMPLE_NOAH','nuke',1,'Galaxy',1,1000],['SAMPLE_EMMA','god_kit',1,'Lion',1,29999],['SAMPLE_JAKE','clear_inventory',1,'Rose',5,5],
+ ['SAMPLE_SARAH','clear_chunk',1,'Rose',1,1],['SAMPLE_ALEX','lava_chunk',1,'Finger Heart',1,5],['SAMPLE_MIKE','tp_end',1,'Galaxy',1,1000],
+ ['SAMPLE_LUCAS','spawn_wardens',3,'Rose',3,3],['SAMPLE_SOPHIA','heal',1,'GG',1,1]];
+function tplFor(id){return (ACFG.templates&&ACFG.templates[id])||ACFG.fallback;}
+function fmtTpl(t,u,label,amt,gift,gc){return t.replace(/\{USER\}/g,u.toUpperCase()).replace(/\{user\}/g,u).replace(/\{EVENT\}/g,label.toUpperCase())
+ .replace(/\{AMOUNT\}/g,Math.max(1,amt)).replace(/\{S\}/g,amt>1?'S':'').replace(/\{GIFT\}/g,gift).replace(/\{GIFTCOUNT\}/g,Math.max(1,gc));}
+function startAlertPreview(onlyStyle){let list=SAMPLE.map(([u,ev,amt,gift,gc,val])=>{const t=tplFor(ev),lab=(CAT.find(e=>e.id===ev)||{label:ev}).label;
+  return {u,text:fmtTpl(t.text,u,lab,amt,gift,gc),sub:ACFG.showGiftLine?('sent '+gift+(gc>1?' x'+gc:'')+' • '+val+' ◆'):'',style:t.style,color:t.color,prio:t.priority+(val>=ACFG.highValueDiamonds&&ACFG.highValueDiamonds>0?2:0)};});
+ if(onlyStyle)list=list.map(x=>Object.assign(x,{style:onlyStyle}));
+ list.sort((a,b)=>b.prio-a.prio);
+ ALOCAL={list,t0:performance.now(),disp:ACFG.displaySeconds*1000,max:ACFG.maxVisible,parts:[]};requestAnimationFrame(alFrame);}
+function hexA(h,a){const n=parseInt((h||'#33e1ff').slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+Math.max(0,Math.min(1,a))+')';}
+function alFrame(now){const L=ALOCAL;if(!L)return;const cv=$('alcanvas'),g=cv.getContext('2d'),t=now-L.t0;
+ const slots=Math.ceil(L.list.length/L.max),total=slots*L.disp+500;if(t>total){ALOCAL=null;drawAlIdle();return;}
+ g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
+ // 9:16 safe-area guide
+ const sw=cv.height*9/16;g.strokeStyle='#1d2433';g.setLineDash([4,4]);g.strokeRect((cv.width-sw)/2,0,sw,cv.height);g.setLineDash([]);
+ g.fillStyle='#2a3142';g.fillRect(cv.width/2-1,cv.height/2-5,2,10);g.fillRect(cv.width/2-5,cv.height/2-1,10,2);
+ const slot=Math.floor(t/L.disp),local=t-slot*L.disp,vis=L.list.slice(slot*L.max,slot*L.max+L.max);
+ const sc=ACFG.scale,ns=ACFG.nameScale,op=ACFG.opacity,I=ACFG.intensity;let y=6+(+ACFG.offsetY||0)*0.5;
+ const pend=Math.max(0,L.list.length-(slot+1)*L.max);
+ vis.forEach((a,k)=>{const age=local/1000,enter=Math.min(1,age/0.32),exit=Math.max(0,(local-(L.disp-450))/450),al=op*Math.min(1,enter*1.4)*(1-exit);
+  g.font='bold '+Math.round(11*ns*sc)+'px Segoe UI';const nw=g.measureText(a.u).width;g.font=Math.round(11*sc)+'px Segoe UI';
+  const w=Math.min(cv.width-10,Math.max(200*sc,46*sc+Math.max(nw,g.measureText(a.text).width,g.measureText(a.sub).width)+12)),h=(14+11*ns+16+(a.sub?12:0))*sc;
+  let x=ACFG.anchor.endsWith('LEFT')?6:ACFG.anchor.endsWith('RIGHT')?cv.width-w-6:(cv.width-w)/2;
+  const cy=ACFG.anchor.startsWith('BOTTOM')?cv.height-6-(k+1)*(h+5):y;
+  let jx=0;if(a.style==='GLITCH'&&(age<0.6||Math.random()<0.07))jx=(Math.random()*4-2)*I;
+  const yy=cy+(1-enter)*-12+(a.style==='CRACK'?exit*exit*40:-exit*10);
+  g.save();g.translate(x+jx,yy);
+  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,hexA(a.color,al*0.25));gr.addColorStop(0.3,'rgba(10,14,22,'+al+')');gr.addColorStop(1,'rgba(4,6,11,'+al+')');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.strokeStyle=hexA(a.color,al);g.strokeRect(0.5,0.5,w-1,h-1);g.fillStyle=hexA(a.color,al);g.fillRect(0,0,3,h);
+  // style effects
+  const st=a.style;
+  if(st==='NUCLEAR'){g.fillStyle=hexA('#ff1a1a',al*0.18*(0.5+0.5*Math.sin(age*10))*I);g.fillRect(0,0,w,h);const off=(age*30)%12;g.fillStyle=hexA('#ffd400',al);for(let sx=-12+off;sx<w;sx+=12){g.fillRect(Math.max(0,sx),0,Math.max(0,Math.min(6,w-sx)),2);g.fillRect(Math.max(0,sx),h-2,Math.max(0,Math.min(6,w-sx)),2);}
+   if(age<0.9){const r=age/0.9*30*I;g.strokeStyle=hexA('#ff3b3b',al*(1-age/0.9));g.strokeRect(-r,-r,w+2*r,h+2*r);}}
+  if(st==='LEGENDARY'){const bx=((age*0.7)%1.4-0.2)*w;const sg=g.createLinearGradient(bx-18,0,bx+18,0);sg.addColorStop(0,'rgba(255,241,176,0)');sg.addColorStop(0.5,'rgba(255,241,176,'+0.35*al*I+')');sg.addColorStop(1,'rgba(255,241,176,0)');g.fillStyle=sg;g.fillRect(1,1,w-2,h-2);}
+  if(st==='GLITCH'&&Math.random()<0.35){g.fillStyle=Math.random()<0.5?hexA('#ff2a55',al*0.45*I):hexA('#2af6ff',al*0.45*I);g.fillRect(Math.random()*6,Math.random()*(h-3),w-Math.random()*6,1+Math.random()*3);}
+  if(st==='CRACK'){g.strokeStyle=hexA('#ffffff',al*0.7);g.beginPath();let px=w*0.55;g.moveTo(px,0);const seg=Math.ceil(6*Math.min(1,age/0.45));for(let s=1;s<=seg;s++){px+=((s*7919)%17)-8;g.lineTo(px,h*s/6);}g.stroke();}
+  if(st==='FIRE'){const fg=g.createLinearGradient(0,h/2,0,h);fg.addColorStop(0,'rgba(255,90,0,0)');fg.addColorStop(1,'rgba(255,90,0,'+0.35*al*I+')');g.fillStyle=fg;g.fillRect(1,h/2,w-2,h/2-1);}
+  if(st==='PORTAL'){for(let q=0;q<10;q++){const an=age*3+q*0.628,r=(14+2*Math.sin(age*5+q))*sc;g.fillStyle=q%2?hexA('#ff6bf0',al):hexA('#b04bff',al);g.fillRect(18*sc+Math.cos(an)*r,h/2+Math.sin(an)*r*0.8,2,2);}}
+  if(st==='SONIC'){for(let q=0;q<3;q++){const ph=(age*0.9+q/3)%1,r=8+ph*w*0.55;g.strokeStyle=hexA('#1e6bff',al*(1-ph)*0.8*I);g.strokeRect(18*sc-r,h/2-r/3,2*r,2*r/3);}}
+  if(st==='STORM'&&Math.random()<0.11){g.fillStyle=hexA('#ddebff',al*0.22*I);g.fillRect(0,0,w,h);}
+  if(st==='HOLO'){g.fillStyle=hexA('#9af6ff',al*0.35*I);g.fillRect(1,(age*30*sc)%h,w-2,1);}
+  if(ACFG.particles&&(st==='FIRE'||st==='HEAL'||st==='LEGENDARY'||st==='NUCLEAR')&&Math.random()<0.5*I)L.parts.push({x:x+Math.random()*w,y:yy+h,vy:-(25+Math.random()*25),l:0.9,c:st==='HEAL'?'#55ff7a':st==='LEGENDARY'?'#ffd54a':st==='NUCLEAR'?'#ffb000':'#ff7a00'});
+  // icon box, name, text
+  g.fillStyle=hexA(a.color,al*0.18);g.fillRect(7*sc,h/2-11*sc,22*sc,22*sc);g.fillStyle='rgba(255,255,255,'+al+')';g.font=Math.round(13*sc)+'px Segoe UI';g.textAlign='center';
+  g.fillText({NUCLEAR:'☢',LEGENDARY:'★',GLITCH:'▒',CRACK:'⛏',FIRE:'🔥',PORTAL:'◎',SONIC:'◉',STORM:'⚡',HEAL:'✚',HOLO:'◆'}[st]||'◆',18*sc,h/2+5*sc);g.textAlign='left';
+  const ta=Math.min(1,enter*1.4)*(1-exit);g.font='bold '+Math.round(11*ns*sc)+'px Segoe UI';
+  if(st==='GLITCH'){g.fillStyle='rgba(255,42,85,'+ta*0.7+')';g.fillText(a.u,36*sc-1,(7+9*ns)*sc);g.fillStyle='rgba(42,246,255,'+ta*0.7+')';g.fillText(a.u,36*sc+1,(7+9*ns)*sc);}
+  g.fillStyle=st==='LEGENDARY'?hexA('#ffe08a',ta):hexA(ACFG.nameColor,ta);g.fillText(a.u,36*sc,(7+9*ns)*sc);
+  g.font=Math.round(11*sc)+'px Segoe UI';g.fillStyle=hexA(a.color,ta);g.fillText(a.text,36*sc,(7+9*ns+14)*sc);
+  if(a.sub){g.fillStyle='rgba(168,176,192,'+ta*0.9+')';g.fillText(a.sub,36*sc,(7+9*ns+26)*sc);}
+  g.font='bold 9px Segoe UI';const bw=g.measureText('SAMPLE').width+8;g.fillStyle=hexA('#ffb000',al);g.fillRect(w-bw-3,3,bw,12);g.fillStyle='#000';g.fillText('SAMPLE',w-bw+1,12);
+  g.restore();if(!ACFG.anchor.startsWith('BOTTOM'))y+=h+5;});
+ if(pend>0){g.font='bold 11px Segoe UI';g.textAlign='center';g.fillStyle='#9af6ff';g.fillText('+'+pend+' MORE INCOMING',cv.width/2,ACFG.anchor.startsWith('BOTTOM')?14:Math.min(cv.height-4,y+10));g.textAlign='left';}
+ const dt=1/60;L.parts=L.parts.filter(p=>(p.l-=dt)>0);L.parts.forEach(p=>{p.y+=p.vy*dt;g.globalAlpha=Math.min(1,p.l*1.5);g.fillStyle=p.c;g.fillRect(p.x,p.y,2,2);});g.globalAlpha=1;
+ requestAnimationFrame(alFrame);}
+function drawAlIdle(){const cv=$('alcanvas'),g=cv.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#8a93a8';g.font='13px Segoe UI';g.textAlign='center';
+ g.fillText('Press "Preview here" to see SAMPLE alerts',cv.width/2,cv.height/2);g.textAlign='left';}
+drawAlIdle();
+
+// ---- live connection (Server-Sent Events, auto-reconnect)
+function connect(){const es=new EventSource('/events?t='+encodeURIComponent(T));
+ es.addEventListener('state',e=>{S=JSON.parse(e.data);render();$('conn').textContent='live';$('conn').className='pill ok';});
+ es.addEventListener('feed',e=>renderFeed(JSON.parse(e.data)));
+ es.onerror=()=>{$('conn').textContent='reconnecting';$('conn').className='pill bad';};}
+(async()=>{try{CAT=await get('/catalog');}catch(e){toast('Cannot reach the server')}tabs();hkUI();connect();loadCfg().catch(()=>{});loadRng().catch(()=>{});loadAlerts().catch(()=>{});})();
+</script></body></html>

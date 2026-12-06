@@ -37,7 +37,6 @@ public final class AlertConfig {
     public boolean commandEventsArePaid = true;// "chunkchange run <event> {username}" from TikFinity counts as paid
     public boolean showFailed = true;          // "NOAH'S NUKE COULD NOT RUN"
     public boolean announceRngOutcome = false; // the RNG overlay already credits the spinner
-    public boolean chaosMeterAlerts = true;    // "CHAOS METER FULL" (crowd, no single sender)
     public boolean useDisplayName = false;     // false = @uniqueId (safe ASCII); true = TikTok nickname
     public String viewers = "EVERYONE";        // EVERYONE (clients with the mod) or STREAMERS
 
@@ -143,13 +142,10 @@ public final class AlertConfig {
         t(m, "mob_tornado", "{USER} SUMMONED A MOB TORNADO!", "STORM", "#B0C4DE", "minecraft:zombie_head", 2);
         t(m, "gravity_chaos", "{USER} BROKE GRAVITY!", "PORTAL", purple, "minecraft:feather", 2);
         t(m, "tnt_rain", "{USER} MADE IT RAIN TNT!", "NUCLEAR", red, "minecraft:tnt", 2);
-        t(m, "black_hole", "{USER} OPENED A BLACK HOLE!", "NUCLEAR", purple, "minecraft:obsidian", 3);
-        t(m, "wither_storm", "{USER} SUMMONED THE WITHER STORM!", "NUCLEAR", purple, "minecraft:wither_skeleton_skull", 3);
         t(m, "anvil_rain", "{USER} MADE IT RAIN ANVILS!", "CRACK", "#9A9A9A", "minecraft:anvil", 2);
         t(m, "nuke", "{USER} JUST NUKED YOU!", "NUCLEAR", red, "minecraft:end_crystal", 3);
         // specials
         t(m, "apocalypse", "{USER} STARTED THE APOCALYPSE!", "NUCLEAR", red, "minecraft:wither_skeleton_skull", 3);
-        t(m, "roulette", "{USER} SPUN THE DISASTER ROULETTE!", "PORTAL", gold, "minecraft:nether_star", 2);
         t(m, "rng_spin", "{USER} ACTIVATED LEGENDARY RNG!", "LEGENDARY", gold, "minecraft:nether_star", 2);
         return m;
     }

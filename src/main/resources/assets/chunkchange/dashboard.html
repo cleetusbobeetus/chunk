@@ -21,7 +21,7 @@ button.b{background:#162847;border-color:#24427a}button:disabled{opacity:.45;cur
 .bar{height:10px;background:#0c0f16;border-radius:99px;overflow:hidden;border:1px solid var(--line)}.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--purple),var(--red));transition:width .3s}
 .tally{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-top:6px}.tally div:nth-child(odd){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .feed{max-height:200px;min-height:60px;overflow:auto;font-size:12px}.feed div{padding:2px 0;border-bottom:1px solid #1a1f2c}
-.k-trigger{color:#9ecbff}.k-event{color:#bff5d6}.k-fail,.k-error,.k-drop{color:#ffb3b3}.k-combo,.k-chaos{color:#e0c3ff}.k-stop{color:#fff;background:#5a1a1a}.k-challenge{color:var(--gold)}.k-death{color:#ff9d6e}
+.k-trigger{color:#9ecbff}.k-event{color:#bff5d6}.k-fail,.k-error,.k-drop{color:#ffb3b3}.k-combo{color:#e0c3ff}.k-stop{color:#fff;background:#5a1a1a}.k-challenge{color:var(--gold)}.k-death{color:#ff9d6e}
 .tabs{display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap}.tabs button{padding:4px 8px;font-size:12px}.tabs button.on{background:#2a3350;border-color:#3f4c78}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}.ev{display:flex;align-items:center;gap:4px}.ev button{flex:1;text-align:left;padding:5px 7px;font-size:12px}
 .ev input{accent-color:var(--green)}.danger{border-left:3px solid var(--red)}
@@ -101,8 +101,7 @@ details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:
  <div class="row" style="margin-top:6px"><button class="g" id="alsave">Save alert settings</button><button id="alsavetest">Save + test in game</button><button id="aldefaults">Reset to defaults</button></div>
 </section>
 <section class="card"><h3>Active disaster</h3><div id="dis" class="muted">None</div>
- <h3 style="margin-top:10px">Chaos meter <span class="pill" id="chaosv">0</span><span class="sp"></span><button id="chaosreset" style="padding:2px 6px;font-size:11px">reset</button></h3>
- <div class="bar"><i id="chaosbar"></i></div><div class="small muted" id="chaosinfo"></div></section>
+</section>
 
 <section class="card"><h3>Upcoming threats</h3><div id="threats" class="small muted">Nothing queued</div></section>
 
@@ -150,10 +149,7 @@ function render(){
  const d=$('dis');d.replaceChildren();
  if(!(S.disasters||[]).length)d.append(el('span','muted','None'));
  (S.disasters||[]).forEach(x=>{const w=el('div');w.append(el('b','',x.label+' '),el('span','muted',x.secondsLeft.toFixed(0)+'s left'));const b=el('div','bar');const i=el('i');i.style.width=(x.progress*100)+'%';b.append(i);w.append(b);d.append(w);});
- const c=S.chaos||{};$('chaosv').textContent=c.enabled?(c.value+' / '+c.max):'off';$('chaosbar').style.width=((c.fraction||0)*100)+'%';
- $('chaosinfo').textContent=c.enabled?('When full: '+c.event+((c.fraction||0)>=.8?'  ⚠ ALMOST FULL':'')):'Chaos meter disabled';
  const th=$('threats');th.replaceChildren();const up=S.upcoming||[];
- if((c.fraction||0)>=.8&&c.enabled)th.append(el('div','threat d','⚠ Chaos meter at '+Math.round(c.fraction*100)+'% -> '+c.event));
  up.forEach(u=>th.append(el('div','threat'+(u.danger?' d':''),(u.inSeconds>0?'in '+u.inSeconds.toFixed(0)+'s: ':'next: ')+u.event+' ('+u.by+')')));
  if(!th.childNodes.length)th.append(el('span','','Nothing queued'));
  const tps=S.tps==null?'-':S.tps;$('tps').textContent='TPS '+tps+(S.mspt!=null?' · '+S.mspt+'ms':'');$('tps').className='pill '+(S.tps>=18?'ok':(S.tps==null?'':'bad'));
@@ -171,7 +167,7 @@ function renderEvents(force){
  CAT.filter(e=>e.category===cat).forEach(e=>{const w=el('div','ev'+(e.destructive?' danger':''));const cb=el('input');cb.type='checkbox';cb.dataset.id=e.id;cb.checked=(S.enabled||{})[e.id]!==false;
   cb.onchange=()=>api('toggle',{event:e.id,enabled:cb.checked});const b=el('button','',e.label);b.title=e.id+' '+JSON.stringify(e.defaults);b.onclick=()=>api('run',{event:e.id});w.append(cb,b);box.append(w);});
 }
-function renderFeatures(){const f=$('features');const F=S.features||{};const names={triggersEnabled:'TikTok triggers',chaosEnabled:'Chaos meter',rouletteEnabled:'Disaster roulette',combosEnabled:'Event combos',survivalTracking:'Survival tracking',publicDisasterWarnings:'Public disaster warnings',tikfinityEnabled:'Direct TikFinity socket'};
+function renderFeatures(){const f=$('features');const F=S.features||{};const names={triggersEnabled:'TikTok triggers',combosEnabled:'Event combos',survivalTracking:'Survival tracking',publicDisasterWarnings:'Public disaster warnings',tikfinityEnabled:'Direct TikFinity socket'};
  if(!f.childNodes.length){Object.keys(names).forEach(k=>{const l=el('label','ev');const cb=el('input');cb.type='checkbox';cb.dataset.k=k;cb.onchange=()=>api('feature',{name:k,enabled:cb.checked});l.append(cb,el('span','',names[k]));f.append(l);});}
  f.querySelectorAll('input').forEach(i=>{if(document.activeElement!==i)i.checked=!!F[i.dataset.k]});}
 function renderFeed(lines){const f=$('feed');f.replaceChildren();lines.slice().reverse().forEach(l=>{const t=new Date(l.at).toLocaleTimeString();f.append(el('div','k-'+l.kind,t+'  '+l.text));});}
@@ -207,7 +203,7 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>api(b.dataset.a))
 $('dur').oninput=()=>$('durv').textContent=$('dur').value+'s';$('dur').onchange=()=>api('duration',{seconds:+$('dur').value});
 $('manual').onclick=()=>api('manual',{block:$('block').value});
 $('panic').onclick=()=>S.stopped?api('resumeevents'):api('stopall');
-$('chaosreset').onclick=()=>api('chaosreset');$('qpause').onclick=()=>api('queuepause',{paused:!S.queuePaused});
+$('qpause').onclick=()=>api('queuepause',{paused:!S.queuePaused});
 
 // ---- hotkeys (persisted in this browser)
 const HK_DEF={start:'F6',stop:'F7',pause:'F8',resume:'F9',skip:'F10',cancel:'F11',stopall:'Shift+Escape'};
@@ -313,7 +309,7 @@ let ACFG=null, ALOCAL=null;
 const ASTYLES=['HOLO','NUCLEAR','LEGENDARY','GLITCH','CRACK','FIRE','PORTAL','SONIC','STORM','HEAL'];
 const AWHO=[['paidAlerts','Alerts for paid gifts / subs','bool'],['freeAlerts','Alerts for FREE events (likes, follows, chat)','bool'],
  ['commandEventsArePaid','TikFinity commands count as paid','bool'],['showFailed','Show failed actions ("could not run")','bool'],
- ['announceRngOutcome','Extra alert for the RNG result','bool'],['chaosMeterAlerts','Alert when the chaos meter fires','bool'],
+ ['announceRngOutcome','Extra alert for the RNG result','bool'],
  ['useDisplayName','Show TikTok nickname instead of @username','bool'],['viewers','Who sees alerts','sel',['EVERYONE','STREAMERS']],
  ['highValueDiamonds','High-value gift jumps queue at (diamonds)','num',0,1000000,1]];
 const ALOOK=[['anchor','Position','sel',['TOP_CENTER','TOP_LEFT','TOP_RIGHT','BOTTOM_CENTER','BOTTOM_LEFT','BOTTOM_RIGHT']],

@@ -101,7 +101,7 @@ If `SETUP_SERVER.bat` fails, send the first `error:` lines.
 - [ ] Pause freezes the countdown; Resume continues; Skip applies now; Cancel clears tallies; Override chunk swaps immediately
 - [ ] "Last change" updates after each swap
 
-**Events** (dashboard Events tab, click each): chunk (13), player (17), disasters (7), roulette, apocalypse
+**Events** (dashboard Events tab, click each): chunk (13), player (17), disasters (7), apocalypse
 - [ ] Each one does what its name says and shows in the live feed
 - [ ] Destructive events refused inside a protected zone (`/chunkchange protect add 32`)
 - [ ] `chunk_restore` after `lava_chunk` puts the terrain back

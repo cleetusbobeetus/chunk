@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Who caused an in-game action. Created from a REAL TikTok event (TikFinity socket, TikFinity/RCON command
  * carrying {username}, or an RNG spin requested with a username); never invented.
  * Travels with the event through the queue (params key {@link #PARAM}) so the right sender is credited
- * even when events are delayed, queued, grouped or spawned by sequences/combos/roulette.
+ * even when events are delayed, queued, grouped or spawned by sequences/combos.
  */
 public record Attribution(long id, String user, String displayName, String giftName, int giftCount, long giftValue,
                           String source, boolean paid, String msgId, boolean senderMissing, long createdMs) {
@@ -85,7 +85,7 @@ public record Attribution(long id, String user, String displayName, String giftN
         return clip(useDisplayName ? displayName : user, MAX_NAME);
     }
 
-    /** Copy the attribution reference from a parent event's params to an event it spawns (sequence step, combo, roulette). */
+    /** Copy the attribution reference from a parent event's params to an event it spawns (sequence step, combo). */
     public static void inherit(Map<String, String> parent, Map<String, String> child) {
         if (parent == null || child == null) return;
         String a = parent.get(PARAM);

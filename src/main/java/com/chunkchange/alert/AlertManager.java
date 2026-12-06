@@ -29,7 +29,7 @@ import java.util.Map;
  *
  *  1. {@link #register} records WHO caused an action, once, from the real TikTok event (ledger in memory, bounded,
  *     plus an append-only log file so records are kept even when the screen is overloaded).
- *  2. The attribution id travels with the event (param "_att") through queue, sequences, combos, roulette and RNG.
+ *  2. The attribution id travels with the event (param "_att") through queue, sequences, combos and RNG.
  *  3. {@link #onExecuted} runs when the effect actually happened (or failed) and sends the alert to clients.
  * Thread-safety: register() may be called from any thread; everything else runs on the server thread.
  */
@@ -160,7 +160,6 @@ public final class AlertManager {
     private static boolean wanted(Attribution a, String source) {
         if (!cfg.enabled || a == null) return false;
         if (source != null && source.startsWith("sequence:")) return false;        // one alert per sequence, not per step
-        if ("chaos".equals(a.source())) return cfg.chaosMeterAlerts;
         return a.paid() ? cfg.paidAlerts : cfg.freeAlerts;
     }
 

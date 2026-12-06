@@ -223,9 +223,6 @@ public final class GameManager {
         // a nuke is never dropped (no cap, expiry or cooldown drop); it still waits its turn in canStart
         boolean ok = QUEUE.submit(new EventQueue.Request(eventId, params, source, user, 0, "nuke".equals(eventId)));
         if (!ok) feed("drop", "Queue full - dropped " + eventId + " from " + source);
-        else if (cfg != null && Chaos.HELPFUL.contains(eventId) && !source.startsWith("chaos")) {
-            addChaos(-cfg.calmPerHelpful, user);      // helping the streamer pulls the tug of war toward ALL CLEAR
-        }
         return ok;
     }
 
@@ -359,18 +356,16 @@ public final class GameManager {
     //  chaos meter / roulette
     // =====================================================================
 
-    /** Positive points push the meter toward CHAOS (WITHER STORM when full); negative points pull it toward CALM (ALL CLEAR). */
     public static void addChaos(double points, String by) {
         if (!cfg.chaosEnabled || stopped) return;
-        int side = CHAOS.shift(points, cfg.chaosMax, System.currentTimeMillis(), cfg.chaosCooldownSeconds);
-        if (side == Chaos.Meter.NONE) return;
-        String event = side == Chaos.Meter.CHAOS_FULL ? cfg.chaosEvent : cfg.calmEvent;
-        feed("chaos", (side == Chaos.Meter.CHAOS_FULL ? "CHAOS METER FULL -> " : "ALL CLEAR -> ") + label(event));
-        com.chunkchange.alert.Attribution att = com.chunkchange.alert.AlertManager.register("CHAOS METER", "", "", 0, 0, "chaos", false, "");
-        Map<String, String> cp = new LinkedHashMap<>();
-        cp.put("by", side == Chaos.Meter.CHAOS_FULL ? "chaos meter" : "all clear");
-        cp.put(com.chunkchange.alert.Attribution.PARAM, Long.toString(att.id()));
-        submit(event, cp, "chaos", by);
+        if (CHAOS.add(points, cfg.chaosMax, System.currentTimeMillis(), cfg.chaosCooldownSeconds)) {
+            feed("chaos", "CHAOS METER FULL -> " + label(cfg.chaosEvent));
+            com.chunkchange.alert.Attribution att = com.chunkchange.alert.AlertManager.register("CHAOS METER", "", "", 0, 0, "chaos", false, "");
+            Map<String, String> cp = new LinkedHashMap<>();
+            cp.put("by", "chaos meter");
+            cp.put(com.chunkchange.alert.Attribution.PARAM, Long.toString(att.id()));
+            submit(cfg.chaosEvent, cp, "chaos", by);
+        }
     }
 
     private static void tickChaos() {

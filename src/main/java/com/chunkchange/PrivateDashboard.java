@@ -236,7 +236,6 @@ public final class PrivateDashboard {
             case "queuepause": GameManager.setQueuePaused(b.get("paused").getAsBoolean()); return "OK";
             case "toggle": return GameManager.setEventEnabled(str(b, "event"), b.get("enabled").getAsBoolean()) ? "Saved" : "Unknown event";
             case "feature": return GameManager.setFeature(str(b, "name"), b.get("enabled").getAsBoolean()) ? "Saved" : "Unknown feature";
-            case "chaosreset": GameManager.resetChaos(); return "Chaos meter reset";
             case "test": {
                 // simulate a TikTok event through the real trigger pipeline
                 String type = str(b, "type");

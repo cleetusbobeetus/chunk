@@ -84,7 +84,7 @@ public final class ChunkChangeHud {
         // ---------- jail popup (only the jailed player receives jailMsLeft > 0) ----------
         long jailLeft = s.jailMsLeft() - elapsed;
         if (s.showJailPopup() && s.jailMsLeft() > 0 && jailLeft > 0) {
-            Component text = StoneFont.of("JAILED BY " + s.jailer() + " — " + secs(jailLeft) + "s")
+            Component text = Component.literal("JAILED BY " + s.jailer() + " — " + secs(jailLeft) + "s")
                     .withStyle(ChatFormatting.BOLD);
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
@@ -125,15 +125,15 @@ public final class ChunkChangeHud {
         g.fill(0, 0, 1, h, 0x80000000 | GOLD);
 
         int y = pad;
-        StoneFont.draw(g, font, "CHUNKCHANGE • PRIVATE", pad, y, 0xFF8A93A8, false);
+        g.drawString(font, "CHUNKCHANGE • PRIVATE", pad, y, 0xFF8A93A8, false);
         y += 10;
         if (flash) {
-            StoneFont.draw(g, font, "WINNER: " + s.flashName(), pad, y, 0xFF55FF55);
+            g.drawString(font, "WINNER: " + s.flashName(), pad, y, 0xFF55FF55);
             y += 12;
         }
 
         if (inter) {
-            StoneFont.draw(g, font, "Next round in " + secs(s.msLeft() - elapsed) + "s", pad, y + 6, 0xFFFFFFFF);
+            g.drawString(font, "Next round in " + secs(s.msLeft() - elapsed) + "s", pad, y + 6, 0xFFFFFFFF);
             y += 22;
         } else {
             // leading block: big icon + name
@@ -146,8 +146,8 @@ public final class ChunkChangeHud {
                 pose.popMatrix();
             }
             String leadName = s.leading().isEmpty() ? "no votes yet" : s.leading();
-            g.drawString(font, StoneFont.of(leadName).withStyle(ChatFormatting.BOLD), pad + 24, y + 2, 0xFF000000 | GOLD);
-            StoneFont.draw(g, font, "Round " + s.round() + " • " + s.voters() + " voters", pad + 24, y + 12, 0xFFB8BECC, false);
+            g.drawString(font, Component.literal(leadName).withStyle(ChatFormatting.BOLD), pad + 24, y + 2, 0xFF000000 | GOLD);
+            g.drawString(font, "Round " + s.round() + " • " + s.voters() + " voters", pad + 24, y + 12, 0xFFB8BECC, false);
             y += 22;
         }
         // countdown bar
@@ -156,7 +156,7 @@ public final class ChunkChangeHud {
         g.fill(pad, y, w - pad, y + 4, 0xFF0C0F16);
         int barColor = frac < 0.25 ? 0xFFE5484D : 0xFF000000 | GOLD;
         g.fill(pad, y, pad + (int) Math.round((w - pad * 2) * frac), y + 4, barColor);
-        StoneFont.draw(g, font, secs(left) + "s", w - pad - StoneFont.width(font, secs(left) + "s"), y - 9, 0xFFFFFFFF);
+        g.drawString(font, secs(left) + "s", w - pad - font.width(secs(left) + "s"), y - 9, 0xFFFFFFFF);
         y += 8;
 
         // top entries
@@ -170,13 +170,13 @@ public final class ChunkChangeHud {
             ItemStack it = icon(e.icon());
             if (!it.isEmpty()) g.renderItem(it, pad, ry + 1);
             String name = e.name();
-            while (StoneFont.width(font, name) > w - pad * 2 - 46 && name.length() > 3) name = name.substring(0, name.length() - 2);
-            StoneFont.draw(g, font, name, pad + 23, ry + 5, i == 0 ? 0xFF55FFFF : 0xFFDDDDDD);
+            while (font.width(name) > w - pad * 2 - 46 && name.length() > 3) name = name.substring(0, name.length() - 2);
+            g.drawString(font, name, pad + 23, ry + 5, i == 0 ? 0xFF55FFFF : 0xFFDDDDDD);
             String c = Integer.toString(e.count());
-            StoneFont.draw(g, font, c, w - pad - StoneFont.width(font, c), ry + 5, 0xFFFFFFFF);
+            g.drawString(font, c, w - pad - font.width(c), ry + 5, 0xFFFFFFFF);
         }
         y += rows * rowH;
-        StoneFont.draw(g, font, "jobs " + s.queuedJobs(), pad, y + 2, 0xFF6B7385, false);
+        g.drawString(font, "jobs " + s.queuedJobs(), pad, y + 2, 0xFF6B7385, false);
         pose.popMatrix();
     }
 }

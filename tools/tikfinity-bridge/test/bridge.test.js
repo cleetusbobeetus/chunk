@@ -428,3 +428,17 @@ test('bridge key is generated once into bridge.local.json and then reused', () =
   assert.equal(first.apiKey, second.apiKey);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('GET /v1/server accepts the key in TikFinity\'s "key" header, even with stray spaces or quotes', async () => {
+  const b = await startBridge();
+  try {
+    for (const v of [API_KEY, ` ${API_KEY} `, `"${API_KEY}"`]) {
+      const r = await httpRequest(b.port, 'GET', '/v1/server', { headers: { key: v } });
+      assert.equal(r.status, 200, `value variant ${JSON.stringify(v.replace(API_KEY, '<key>'))}`);
+    }
+    const wrong = await httpRequest(b.port, 'GET', '/v1/server', { headers: { key: 'x' + API_KEY } });
+    assert.equal(wrong.status, 401);
+  } finally {
+    await b.close();
+  }
+});

@@ -1,0 +1,102 @@
+// OFFLINE build of the same mod, for machines that can't download Loom/Minecraft.
+// Your normal build is still `gradlew build` (BUILD_MOD.bat) in the project root - use that on your PC.
+//
+// This does what Loom does, step by step, from jars copied out of an existing Gradle/Loom cache:
+//   1. apply chunkchange.accesswidener to the Mojang-named Minecraft jar (compile only)
+//   2. compile + unit-test the mod against Mojang names
+//   3. remap the jar to intermediary names with Fabric's tiny-remapper (what Fabric Loader runs)
+//   4. ship an intermediary copy of the access widener inside the jar
+//
+// Run:  gradle -p tools/offline-build -PlibsDir=/path/to/toolchain build
+// libsDir layout: lib/ (minecraft-named.jar + Minecraft libraries + fabric-loader), api-named/ (Fabric API
+// modules remapped to Mojang names), tools/ (tiny-remapper, mapping-io, asm*, mappings.tiny), test/ (JUnit jars)
+
+plugins { id 'java' }
+
+def root = file('../..')
+def libs = file(project.property('libsDir'))
+def props = new Properties()
+file("${root}/gradle.properties").withInputStream { props.load(it) }
+version = props.getProperty('mod_version')
+def awNamed = file("${root}/src/main/resources/chunkchange.accesswidener")
+
+sourceSets {
+    loomlite { java { srcDirs = ['.']; include 'LoomLite.java' } }
+    main {
+        java { srcDirs = ["${root}/src/main/java"] }
+        resources { srcDirs = ["${root}/src/main/resources"]; exclude 'chunkchange.accesswidener' }
+    }
+    test { java { srcDirs = ["${root}/src/test/java"] } }
+}
+
+def toolJars = files { fileTree("${libs}/tools") { include '*.jar'; exclude 'minecraft-*.jar' }.files }
+def mcLibs = files { fileTree("${libs}/lib") { include '*.jar'; exclude 'minecraft-named.jar' }.files }
+def apiNamed = files { fileTree("${libs}/api-named") { include '*.jar' }.files }
+def awJar = layout.buildDirectory.file('aw/minecraft-named-aw.jar')
+def awInter = layout.buildDirectory.file('aw/chunkchange.accesswidener')
+
+dependencies {
+    loomliteImplementation toolJars
+    compileOnly files(awJar)
+    compileOnly mcLibs
+    compileOnly apiNamed
+    testImplementation files(awJar)
+    testImplementation mcLibs
+    testImplementation apiNamed
+    testImplementation fileTree("${libs}/test") { include '*.jar' }
+}
+
+def loomliteCp = sourceSets.loomlite.runtimeClasspath
+
+tasks.register('applyAccessWidener', JavaExec) {
+    inputs.file(awNamed); inputs.file("${libs}/lib/minecraft-named.jar"); outputs.file(awJar)
+    classpath = loomliteCp
+    mainClass = 'LoomLite'
+    args 'applyAw', "${libs}/lib/minecraft-named.jar", awJar.get().asFile, awNamed
+    doFirst { awJar.get().asFile.parentFile.mkdirs() }
+}
+
+tasks.register('remapAccessWidener', JavaExec) {
+    inputs.file(awNamed); outputs.file(awInter)
+    classpath = loomliteCp
+    mainClass = 'LoomLite'
+    args 'remapAw', awNamed, awInter.get().asFile, "${libs}/tools/mappings.tiny"
+    doFirst { awInter.get().asFile.parentFile.mkdirs() }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+compileJava.dependsOn applyAccessWidener
+compileTestJava.dependsOn applyAccessWidener
+
+processResources {
+    dependsOn remapAccessWidener
+    from(awInter)   // the jar ships the intermediary access widener, like Loom's remapJar
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand 'version': version }
+}
+
+jar { archiveBaseName = 'chunkchange-named' }
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+}
+
+tasks.register('remapJar', JavaExec) {
+    dependsOn jar
+    def out = layout.buildDirectory.file("libs/chunkchange-${version}.jar")
+    inputs.file(jar.archiveFile); outputs.file(out)
+    classpath = files(toolJars)
+    mainClass = 'net.fabricmc.tinyremapper.Main'
+    doFirst {
+        args jar.archiveFile.get().asFile, out.get().asFile, "${libs}/tools/mappings.tiny", 'named', 'intermediary',
+             "${libs}/lib/minecraft-named.jar"
+        args mcLibs.files
+        args apiNamed.files
+    }
+}
+
+build.dependsOn remapJar

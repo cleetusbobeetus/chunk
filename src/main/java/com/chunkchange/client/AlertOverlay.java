@@ -176,9 +176,9 @@ public final class AlertOverlay {
 
     /** Card size in unscaled GUI units. */
     private static int cardW(Font f, AlertQueue.Alert a, double nameScale) {
-        int name = (int) Math.ceil(StoneFont.width(f, a.sender) * nameScale) + (a.multiplier > 1 ? 26 : 0);
-        int text = StoneFont.width(f, a.text);
-        int sub = StoneFont.width(f, a.sub);
+        int name = (int) Math.ceil(f.width(a.sender) * nameScale) + (a.multiplier > 1 ? 26 : 0);
+        int text = f.width(a.text);
+        int sub = f.width(a.sub);
         return Math.max(170, Math.min(300, 40 + Math.max(name, Math.max(text, sub)) + 10));
     }
 
@@ -303,10 +303,10 @@ public final class AlertOverlay {
         }
         if (pending > 0) {
             String more = "+" + pending + " MORE INCOMING";
-            int tw = StoneFont.width(font, more);
+            int tw = font.width(more);
             int tx = centered ? (stackW - tw) / 2 : 2;
             g.fill(tx - 3, cy - 1, tx + tw + 3, cy + 9, argb(0x05070C, opacity * 0.8));
-            StoneFont.draw(g, font, more, tx, cy, argb(0x9AF6FF, 1.0), true);
+            g.drawString(font, more, tx, cy, argb(0x9AF6FF, 1.0), true);
             cy += 11;
         }
         // compact feed of recent paid actions (names stay visible even when the screen was busy)
@@ -320,10 +320,10 @@ public final class AlertOverlay {
                 double age = (now - f.at()) / 1000.0;
                 double fa = age > 80 ? Math.max(0, 1 - (age - 80) / 10.0) : 1;
                 String line = "▸ " + f.text() + (f.multiplier() > 1 ? " x" + f.multiplier() : "") + (f.sample() ? "  [SAMPLE]" : "");
-                int lw = StoneFont.width(font, line);
+                int lw = font.width(line);
                 int lx = centered ? -lw / 2 : 0;
                 g.fill(lx - 2, ly - 1, lx + lw + 2, ly + 9, argb(0x05070C, opacity * 0.6 * fa));
-                StoneFont.draw(g, font, line, lx, ly, argb(f.failed() ? 0x9A9FAA : f.color(), 0.9 * fa), true);
+                g.drawString(font, line, lx, ly, argb(f.failed() ? 0x9A9FAA : f.color(), 0.9 * fa), true);
                 ly += 10;
             }
             pose.popMatrix();
@@ -398,26 +398,26 @@ public final class AlertOverlay {
         pose.translate(tx, 7);
         pose.scale((float) nameScale, (float) nameScale);
         if (style.equals("GLITCH") || style.equals("NUCLEAR") && age < 0.5) {
-            StoneFont.draw(g, font, a.sender, -1, 0, argb(0xFF2A55, textAlpha * 0.7), false);
-            StoneFont.draw(g, font, a.sender, 1, 0, argb(0x2AF6FF, textAlpha * 0.7), false);
+            g.drawString(font, a.sender, -1, 0, argb(0xFF2A55, textAlpha * 0.7), false);
+            g.drawString(font, a.sender, 1, 0, argb(0x2AF6FF, textAlpha * 0.7), false);
         }
         int nameCol = style.equals("LEGENDARY") ? mixRgb(a.nameColor, 0xFFE08A, 0.5 + 0.5 * Math.sin(age * 4)) : a.nameColor;
-        StoneFont.draw(g, font, a.sender, 0, 0, argb(nameCol, textAlpha), true);
-        int nameW = StoneFont.width(font, a.sender);
+        g.drawString(font, a.sender, 0, 0, argb(nameCol, textAlpha), true);
+        int nameW = font.width(a.sender);
         pose.popMatrix();
         if (a.multiplier > 1) {
             String m = "x" + a.multiplier;
             int mx = tx + (int) Math.ceil(nameW * nameScale) + 4;
             int my = 7 + (int) (9 * nameScale - 10) / 2;
             float bump = (float) Math.max(0, 1 - (now - a.lastMergeMs) / 250.0);
-            g.fill(mx - 2, my - 1, mx + StoneFont.width(font, m) + 2, my + 9, argb(col, alpha * (0.6 + 0.4 * bump)));
-            StoneFont.draw(g, font, m, mx, my, argb(0xFFFFFF, textAlpha), true);
+            g.fill(mx - 2, my - 1, mx + font.width(m) + 2, my + 9, argb(col, alpha * (0.6 + 0.4 * bump)));
+            g.drawString(font, m, mx, my, argb(0xFFFFFF, textAlpha), true);
         }
 
         // ---- action + gift line ----
         int ty = 7 + (int) Math.ceil(9 * nameScale) + 3;
-        StoneFont.draw(g, font, a.text, tx, ty, argb(a.failed ? 0xB8BCC6 : mixRgb(col, 0xFFFFFF, 0.25), textAlpha), true);
-        if (!a.sub.isEmpty()) StoneFont.draw(g, font, a.sub, tx, ty + 10, argb(0xA8B0C0, textAlpha * 0.9), true);
+        g.drawString(font, a.text, tx, ty, argb(a.failed ? 0xB8BCC6 : mixRgb(col, 0xFFFFFF, 0.25), textAlpha), true);
+        if (!a.sub.isEmpty()) g.drawString(font, a.sub, tx, ty + 10, argb(0xA8B0C0, textAlpha * 0.9), true);
 
         // ---- badges ----
         if (a.sample) badge(g, font, "SAMPLE", w, 0xFFB000, alpha, textAlpha);
@@ -427,9 +427,9 @@ public final class AlertOverlay {
     }
 
     private static void badge(GuiGraphics g, Font font, String t, int w, int color, double alpha, double ta) {
-        int bw = StoneFont.width(font, t) + 6;
+        int bw = font.width(t) + 6;
         g.fill(w - bw - 3, 3, w - 3, 13, argb(color, alpha));
-        StoneFont.draw(g, font, t, w - bw, 4, argb(0x000000, ta), false);
+        g.drawString(font, t, w - bw, 4, argb(0x000000, ta), false);
     }
 
     static int mixRgb(int rgb, int other, double t) {

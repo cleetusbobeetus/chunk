@@ -100,12 +100,10 @@ public final class GameManager {
     private static long liveDropped = 0;
 
     private static final TriggerEngine TRIGGERS = new TriggerEngine();
-    private static final Chaos.Meter CHAOS = new Chaos.Meter();
     private static final Chaos.ComboDetector COMBOS = new Chaos.ComboDetector();
     private static SurvivalStats stats = new SurvivalStats();
 
     private static long tick = 0;
-    private static long lastAutoRouletteTick = 0;
     private static boolean stopped = false;      // emergency stop latch (cleared by resumeAll)
     private static MinecraftServer server;
 
@@ -174,7 +172,6 @@ public final class GameManager {
         stopped = false;
         QUEUE.clear();
         QUEUE.setPaused(false);
-        CHAOS.reset();
         TRIGGERS.resetSession();
         TEMPS.clear();
         RestoreJournal.recover(s);
@@ -218,9 +215,6 @@ public final class GameManager {
         if (!EventCatalog.exists(eventId)) return false;
         boolean ok = QUEUE.submit(new EventQueue.Request(eventId, params, source, user, 0, neverDrop(eventId)));
         if (!ok) feed("drop", "Queue full - dropped " + eventId + " from " + source);
-        else if (cfg != null && Chaos.HELPFUL.contains(eventId) && !source.startsWith("chaos")) {
-            addChaos(-cfg.calmPerHelpful, user);      // helping the streamer pulls the tug of war toward ALL CLEAR
-        }
         return ok;
     }
 
@@ -266,7 +260,6 @@ public final class GameManager {
         server = s;
         tick++;
         try { drainLive(); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Trigger processing failed", e); }
-        try { tickChaos(); } catch (Exception e) { ChunkChange.LOG.error("[ChunkChange] Chaos tick failed", e); }
 
         if (!stopped) {
             List<EventQueue.Request> ready;
@@ -306,13 +299,6 @@ public final class GameManager {
             if (!cfg.triggersEnabled || stopped) continue;
             long now = System.currentTimeMillis();
             List<TriggerEngine.Fired> fired = TRIGGERS.handle(ev, cfg.mappings, now);
-            // chaos meter from raw interaction
-            if (cfg.chaosEnabled) {
-                Double per = cfg.chaosPerTrigger.get(ev.type());
-                if (per != null && !(ev.type().equals("gift") && ev.streakable() && !ev.streakEnd())) {
-                    addChaos(per * ev.count(), ev.user());
-                }
-            }
             com.chunkchange.alert.Attribution att = null;
             if (!fired.isEmpty()) {
                 att = com.chunkchange.alert.AlertManager.register(ev.user(), ev.nickname(), ev.type().equals("gift") ? ev.giftName() : "",
@@ -327,7 +313,6 @@ public final class GameManager {
                         com.chunkchange.alert.AlertManager.onExecuted(f.mapping().event, p, false, "event queue full", "tiktok:" + ev.type());
                     }
                 }
-                if (f.mapping().chaos > 0) addChaos(f.mapping().chaos * f.times(), ev.user());
                 feed("trigger", describe(ev) + " -> " + label(f.mapping().event) + (f.times() > 1 ? " x" + f.times() : ""));
             }
         }
@@ -340,33 +325,6 @@ public final class GameManager {
             case "chat" -> ev.user() + ": " + (ev.text().length() > 40 ? ev.text().substring(0, 40) + "..." : ev.text());
             default -> ev.user() + " " + ev.type();
         };
-    }
-
-    // =====================================================================
-    //  chaos meter / roulette
-    // =====================================================================
-
-    /** Positive points push the meter toward CHAOS (WITHER STORM when full); negative points pull it toward CALM (ALL CLEAR). */
-    public static void addChaos(double points, String by) {
-        if (!cfg.chaosEnabled || stopped) return;
-        int side = CHAOS.shift(points, cfg.chaosMax, System.currentTimeMillis(), cfg.chaosCooldownSeconds);
-        if (side == Chaos.Meter.NONE) return;
-        String event = side == Chaos.Meter.CHAOS_FULL ? cfg.chaosEvent : cfg.calmEvent;
-        feed("chaos", (side == Chaos.Meter.CHAOS_FULL ? "CHAOS METER FULL -> " : "ALL CLEAR -> ") + label(event));
-        com.chunkchange.alert.Attribution att = com.chunkchange.alert.AlertManager.register("CHAOS METER", "", "", 0, 0, "chaos", false, "");
-        Map<String, String> cp = new LinkedHashMap<>();
-        cp.put("by", side == Chaos.Meter.CHAOS_FULL ? "chaos meter" : "all clear");
-        cp.put(com.chunkchange.alert.Attribution.PARAM, Long.toString(att.id()));
-        submit(event, cp, "chaos", by);
-    }
-
-    private static void tickChaos() {
-        if (tick % 20 == 0 && cfg.chaosEnabled) CHAOS.decay(cfg.chaosDecayPerSecond, 1.0);
-        if (cfg.rouletteEnabled && cfg.autoRouletteSeconds > 0 && cfg.triggersEnabled && !stopped
-                && tick - lastAutoRouletteTick >= cfg.autoRouletteSeconds * 20L) {
-            lastAutoRouletteTick = tick;
-            submit("roulette", Map.of(), "auto-roulette", "");
-        }
     }
 
     // =====================================================================
@@ -383,7 +341,6 @@ public final class GameManager {
         int removed = removeAllTemps();
         com.chunkchange.rng.RngManager.stop(by);
         Outcome r = ChunkChangeManager.reset(by);
-        CHAOS.reset();
         feed("stop", "EMERGENCY STOP by " + by + ": " + r.message() + ", " + removed + " event mobs removed");
         ChunkChange.LOG.warn("[ChunkChange] EMERGENCY STOP by {}", by);
         return "Emergency stop done. Events are blocked until you press Resume events.";
@@ -529,16 +486,6 @@ public final class GameManager {
     private static String run(EventCatalog.Def def, Map<String, String> p, String by) {
         String id = def.id();
         // ---------- meta ----------
-        if (id.equals("roulette")) {
-            if (!cfg.rouletteEnabled) return fail("roulette is disabled");
-            String pick = Chaos.roulette(cfg.roulette, k -> cfg.isEnabled(k), RND);
-            if (pick == null) return fail("no enabled disasters in the roulette");
-            Map<String, String> rp = new LinkedHashMap<>();
-            rp.put("by", by);
-            com.chunkchange.alert.Attribution.inherit(p, rp);
-            submit(pick, rp, "roulette", by);
-            return ok("landed on " + label(pick));
-        }
         if (id.equals("rng_spin")) {
             com.chunkchange.alert.Attribution a = com.chunkchange.alert.AlertManager.get(p.get(com.chunkchange.alert.Attribution.PARAM));
             String who = a != null ? a.shown(com.chunkchange.alert.AlertManager.config().useDisplayName)
@@ -562,8 +509,6 @@ public final class GameManager {
             return ok("sequence started (" + steps.size() + " steps)");
         }
 
-        if (id.equals("wither_storm")) return witherStorm(p, by);
-
         // ---------- disasters ----------
         if (def.disaster()) {
             ServerPlayer t = target();
@@ -580,7 +525,6 @@ public final class GameManager {
                 case "tnt_rain" -> new TntRain(t, p);
                 case "anvil_rain" -> new AnvilRain(t, p);
                 case "nuke" -> new Nuke(t, p);
-                case "black_hole" -> new BlackHole(t, p);
                 default -> null;
             };
             if (dis == null) return fail("unknown disaster");
@@ -1009,28 +953,6 @@ public final class GameManager {
 
     private static final List<Disaster> DISASTERS = new ArrayList<>();
 
-    /** Summons the WitherStorm mod's storm near the target by running its own command (no compile-time dependency). */
-    private static String witherStorm(Map<String, String> p, String by) {
-        ServerPlayer t = target();
-        if (t == null) return fail("no living target player");
-        String deny = ChunkChangeManager.protectionAt(t);
-        if (deny != null) return fail("protected: " + deny);
-        if (server == null) return fail("server is not running");
-        if (server.getCommands().getDispatcher().getRoot().getChild("witherstorm") == null) {
-            return fail("WitherStorm is not installed on this server (add WitherStorm-Fabric to server/mods)");
-        }
-        String viewer = by.replaceAll("[^A-Za-z0-9_]", "");
-        if (viewer.length() > 16) viewer = viewer.substring(0, 16);
-        String cmd = "witherstorm summon " + t.getScoreboardName() + (viewer.isEmpty() ? "" : " " + viewer);
-        try {
-            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), cmd);
-        } catch (Exception e) {
-            ChunkChange.LOG.error("[ChunkChange] WitherStorm command failed: {}", cmd, e);
-            return fail("WitherStorm command failed: " + e.getMessage());
-        }
-        return ok("WitherStorm summoned near " + t.getScoreboardName());
-    }
-
     private abstract static class Disaster {
         final String id;
         final String label;
@@ -1247,54 +1169,6 @@ public final class GameManager {
             for (UUID id : mobs) {
                 Entity e = level.getEntity(id);
                 if (e instanceof Mob m && !m.isRemoved()) m.setNoAi(false);
-            }
-        }
-    }
-
-    /**
-     * A black hole opens where the target stood and stays there. It grows over the first 30% of its life, pulls loose
-     * things (items, mobs, players) toward its centre, and swallows blocks in a sphere that never reaches protected
-     * zones or unbreakable blocks. Players inside it get slow falling so the pull never drops them to their death.
-     */
-    private static final class BlackHole extends Disaster {
-        final int rate, radius;
-        final BlockPos anchor;
-        BlackHole(ServerPlayer t, Map<String, String> p) {
-            super("black_hole", t, i(p, "seconds", 15, 3, 120));
-            rate = i(p, "rate", 40, 1, 400);
-            radius = i(p, "radius", 10, 2, 32);
-            anchor = t.blockPosition();
-        }
-        @Override void step() {
-            Vec3 c = Vec3.atCenterOf(anchor);
-            double grow = Math.min(1.0, age / (ticksTotal * 0.3));
-            double r = Math.max(1.5, radius * grow);
-            AABB box = new AABB(anchor).inflate(r * 2.5);
-            for (Entity e : level.getEntities((Entity) null, box, en -> en.isAlive())) {
-                Vec3 d = c.subtract(e.position());
-                double dist = d.length();
-                if (e instanceof ServerPlayer pl) {
-                    if (dist <= r && age % 20 == 0) pl.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0));
-                } else if (dist < 1.5 && (e instanceof net.minecraft.world.entity.item.ItemEntity
-                        || e instanceof FallingBlockEntity || e instanceof net.minecraft.world.entity.LivingEntity)) {
-                    e.discard();
-                    continue;
-                }
-                if (dist > r * 2.5 || dist < 0.01) continue;
-                Vec3 pull = d.normalize().scale(Math.min(0.7, 5.0 / (dist + 2.0)));
-                e.setDeltaMovement(e.getDeltaMovement().scale(0.6).add(pull));
-                e.hurtMarked = true;
-            }
-            int placed = 0;
-            for (int tries = 0; tries < rate * 4 && placed < rate; tries++) {
-                int dx = RND.nextInt((int) (2 * r + 1)) - (int) r, dy = RND.nextInt((int) (2 * r + 1)) - (int) r, dz = RND.nextInt((int) (2 * r + 1)) - (int) r;
-                if (dx * dx + dy * dy + dz * dz > r * r) continue;
-                BlockPos pos = anchor.offset(dx, dy, dz);
-                if (!level.hasChunkAt(pos) || !ChunkChangeManager.editableAt(level, pos)) continue;
-                var state = level.getBlockState(pos);
-                if (state.isAir() || state.getDestroySpeed(level, pos) < 0) continue;   // air, bedrock, barriers
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                placed++;
             }
         }
     }
@@ -1533,14 +1407,6 @@ public final class GameManager {
         q.put("liveDropped", liveDropped);
         m.put("queue", q);
 
-        Map<String, Object> chaos = new LinkedHashMap<>();
-        chaos.put("enabled", cfg.chaosEnabled);
-        chaos.put("value", Math.round(CHAOS.value() * 10) / 10.0);
-        chaos.put("max", cfg.chaosMax);
-        chaos.put("fraction", CHAOS.fraction(cfg.chaosMax));
-        chaos.put("event", label(cfg.chaosEvent));
-        m.put("chaos", chaos);
-
         m.put("lastGift", lastGift);
         m.put("likes", TRIGGERS.likeTotal());
         m.put("tikfinity", TikFinityClient.status());
@@ -1573,8 +1439,6 @@ public final class GameManager {
 
         Map<String, Boolean> features = new LinkedHashMap<>();
         features.put("triggersEnabled", cfg.triggersEnabled);
-        features.put("chaosEnabled", cfg.chaosEnabled);
-        features.put("rouletteEnabled", cfg.rouletteEnabled);
         features.put("combosEnabled", cfg.combosEnabled);
         features.put("survivalTracking", cfg.survivalTracking);
         features.put("publicDisasterWarnings", cfg.publicDisasterWarnings);
@@ -1607,8 +1471,6 @@ public final class GameManager {
     public static synchronized boolean setFeature(String name, boolean v) {
         switch (name) {
             case "triggersEnabled" -> cfg.triggersEnabled = v;
-            case "chaosEnabled" -> cfg.chaosEnabled = v;
-            case "rouletteEnabled" -> cfg.rouletteEnabled = v;
             case "combosEnabled" -> cfg.combosEnabled = v;
             case "survivalTracking" -> cfg.survivalTracking = v;
             case "publicDisasterWarnings" -> cfg.publicDisasterWarnings = v;
@@ -1631,5 +1493,4 @@ public final class GameManager {
         return true;
     }
 
-    public static void resetChaos() { CHAOS.reset(); feed("chaos", "Chaos meter reset"); }
 }

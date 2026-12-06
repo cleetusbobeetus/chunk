@@ -11,6 +11,7 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.IOException;
@@ -86,6 +87,8 @@ public final class TerrainEditor implements AutoCloseable {
         BlockPos pos = cursor.set(x, y, z);
         BlockState old = level.getBlockState(pos);
         if (old == state) return Result.SAME;
+        // End portal frames and portal blocks are never cleared, by any effect (same rule as the chunk swaps)
+        if (old.is(Blocks.END_PORTAL_FRAME) || old.is(Blocks.END_PORTAL)) { skippedProtected++; return Result.PROTECTED; }
         if (preserveBlockEntities && old.hasBlockEntity()) { skippedBlockEntities++; return Result.BLOCK_ENTITY; }
         if (!budget.take()) return Result.NO_BUDGET;
         if (g.backupBeforeDestroy && recorded.add(pos.asLong())) {

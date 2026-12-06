@@ -2,11 +2,11 @@
   "players": {
     "cantsleepzane": {
       "name": "CantSleepZane",
-      "deaths": 228,
-      "aliveSinceMs": 1795125109678,
-      "bestStreakSeconds": 145002,
-      "disastersSurvived": 31,
-      "challengesCompleted": 1
+      "deaths": 633,
+      "aliveSinceMs": 1796523779867,
+      "bestStreakSeconds": 160745,
+      "disastersSurvived": 233,
+      "challengesCompleted": 29
     }
   },
   "challengeDisasters": 3

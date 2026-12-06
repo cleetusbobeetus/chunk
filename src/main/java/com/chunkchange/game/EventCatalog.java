@@ -80,10 +80,7 @@ public final class EventCatalog {
         add("tnt_rain", Category.DISASTER, "TNT Rain", true, true, "seconds", "10", "count", "20", "radius", "16", "fuse", "60");
         add("anvil_rain", Category.DISASTER, "Anvil Rain", true, true, "seconds", "10", "count", "30", "radius", "10");
         add("nuke", Category.DISASTER, "Nuke", true, true, "countdown", "5", "power", "6", "rings", "4", "spacing", "8");
-        add("black_hole", Category.DISASTER, "Black Hole", true, true, "seconds", "15", "radius", "10", "rate", "40");
         add("apocalypse", Category.META, "Apocalypse Sequence", true, false, "sequence", "apocalypse");
-        add("roulette", Category.META, "Disaster Roulette", false, false);
-        add("wither_storm", Category.META, "Wither Storm", true, false);
         add("rng_spin", Category.META, "LEGENDARY RNG Spin", false, false);
     }
 

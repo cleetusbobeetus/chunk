@@ -13,8 +13,6 @@ public final class EventsConfig {
 
     // ---- master switches ----
     public boolean triggersEnabled = true;
-    public boolean chaosEnabled = true;
-    public boolean rouletteEnabled = true;
     public boolean combosEnabled = true;
     public boolean survivalTracking = true;
     /** Title/action-bar warnings before disasters (not vote data). */
@@ -41,19 +39,7 @@ public final class EventsConfig {
     public int maxWardens = 3;
     public int restoreSnapshotChunks = 18;    // chunk_restore memory (each chunk up to ~0.8 MB)
 
-    // ---- chaos meter ----
-    public double chaosMax = 100;
-    public double chaosDecayPerSecond = 0.5;
-    public int chaosCooldownSeconds = 30;
-    public String chaosEvent = "wither_storm";   // full on the chaos side (tug of war: see Chaos.Meter)
-    public String calmEvent = "clear_mobs";      // full on the calm side: ALL CLEAR
-    public double calmPerHelpful = 4.0;          // each helpful event run pulls the meter this far toward calm (x times)
-    public Map<String, Double> chaosPerTrigger = defaultChaosPerTrigger();
-
-    // ---- roulette / combos / sequences ----
-    public Map<String, Integer> roulette = Chaos.defaultRoulette();
-    /** 0 = off; otherwise spin the roulette automatically every N seconds while triggers are on */
-    public int autoRouletteSeconds = 0;
+    // ---- combos / sequences ----
     public List<Chaos.ComboRule> combos = Chaos.defaultCombos();
     public Map<String, List<Chaos.Step>> sequences = Chaos.defaultSequences();
 
@@ -61,22 +47,10 @@ public final class EventsConfig {
     public boolean tikfinityEnabled = false;
     public String tikfinityUrl = "ws://127.0.0.1:21213/";
 
-    public static Map<String, Double> defaultChaosPerTrigger() {
-        Map<String, Double> m = new LinkedHashMap<>();
-        m.put("gift", 4.0);      // per gift (x streak count)
-        m.put("like", 0.02);     // per like
-        m.put("follow", 2.0);
-        m.put("share", 3.0);
-        m.put("chat", 0.1);
-        m.put("subscribe", 10.0);
-        return m;
-    }
-
     public static List<TriggerEngine.Mapping> defaultMappings() {
         List<TriggerEngine.Mapping> l = new ArrayList<>();
         l.add(new TriggerEngine.Mapping("gift", "Rose", "spawn_hostiles"));
         l.add(new TriggerEngine.Mapping("gift", "Finger Heart", "lightning"));
-        l.add(new TriggerEngine.Mapping("gift", "Galaxy", "roulette"));
         TriggerEngine.Mapping likes = new TriggerEngine.Mapping("like", "", "launch");
         likes.everyN = 500;
         likes.repeat = false;
@@ -141,7 +115,6 @@ public final class EventsConfig {
             m.everyN = clamp(m.everyN, 1, 10_000_000);
             m.maxRepeat = clamp(m.maxRepeat, 1, 100);
             m.cooldownSeconds = clamp(m.cooldownSeconds, 0, 3600);
-            m.chaos = clampD(m.chaos, 0, 1000);
         }
 
         inboxCapacity = clamp(inboxCapacity, 10, 100_000);
@@ -155,20 +128,6 @@ public final class EventsConfig {
         maxWithers = clamp(maxWithers, 0, 10);
         maxWardens = clamp(maxWardens, 0, 20);
         restoreSnapshotChunks = clamp(restoreSnapshotChunks, 0, 200);
-
-        chaosMax = clampD(chaosMax, 1, 1_000_000);
-        chaosDecayPerSecond = clampD(chaosDecayPerSecond, 0, 1_000_000);
-        chaosCooldownSeconds = clamp(chaosCooldownSeconds, 0, 3600);
-        if (chaosEvent == null || !EventCatalog.exists(chaosEvent)) { fixes.add("chaosEvent -> roulette"); chaosEvent = "roulette"; }
-        if (calmEvent == null || !EventCatalog.exists(calmEvent)) { fixes.add("calmEvent -> clear_mobs"); calmEvent = "clear_mobs"; }
-        calmPerHelpful = clampD(calmPerHelpful, 0, 10_000);
-        if (chaosPerTrigger == null) chaosPerTrigger = defaultChaosPerTrigger();
-        chaosPerTrigger.replaceAll((k, v) -> clampD(v == null ? 0 : v, 0, 10_000));
-
-        if (roulette == null) roulette = Chaos.defaultRoulette();
-        roulette.keySet().removeIf(k -> !EventCatalog.exists(k) || "roulette".equals(k));
-        roulette.replaceAll((k, v) -> clamp(v == null ? 0 : v, 0, 10_000));
-        autoRouletteSeconds = autoRouletteSeconds <= 0 ? 0 : clamp(autoRouletteSeconds, 10, 86_400);
 
         if (combos == null) combos = new ArrayList<>();
         combos.removeIf(c -> c == null || c.events == null || c.events.isEmpty() || c.then == null

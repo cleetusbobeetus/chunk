@@ -20,7 +20,6 @@ Commands go in TikFinity **without** the `/`. `{username}` and `{comment}` are T
 | Feed a gift into the mappings (method B) | `chunkchange trigger gift {username} 1 Rose` (count, then gift name) |
 | Feed a like / follow / share | `chunkchange trigger like {username} 15` · `chunkchange trigger follow {username} 1` · `chunkchange trigger share {username} 1` |
 | Feed a chat message / !command | `chunkchange trigger chat {username} 1 {comment}` |
-| Add chaos points | `chunkchange chaos add 10` |
 | **LEGENDARY RNG spin** | `rng spin {username}` (each gift in a combo = one queued spin, up to the queue size) |
 | RNG preview / stop | `rng preview` · `rng preview nuke` · `rng stop` |
 | Emergency stop / resume | `chunkchange stopall` · `chunkchange resumeevents` |
@@ -60,7 +59,7 @@ Test without TikTok: `chunkchange alert test` shows 4 **SAMPLE** alerts (SAMPLE_
 
 **Helpful**: `heal`, `give_item` (item=minecraft:totem_of_undying count=1), `effect` (effect=minecraft:speed seconds=20 level=1), `invincibility` (seconds=20), `regeneration`, `protection`, `diamond_gear`, `clear_mobs` (radius=48)
 
-**Specials**: `rng_spin` (map any gift to an RNG spin), `roulette` (weighted random disaster), `apocalypse` (runs the timed "apocalypse" sequence: blindness → lightning → meteors → mobs → creepers → TNT rain → nuke)
+**Specials**: `rng_spin` (map any gift to an RNG spin), `apocalypse` (runs the timed "apocalypse" sequence: blindness → lightning → meteors → mobs → creepers → TNT rain → nuke)
 
 What some events do:
 - `chunk_restore` puts back what the chunk looked like before ChunkChange first edited it. It's an undo held in memory (`restoreSnapshotChunks`), not real world regeneration.
@@ -76,7 +75,7 @@ What some events do:
 | `repeat`, `maxRepeat` | Gift combo of 5 Roses fires 5 times (capped) |
 | `minCount` | `gift_streak`: streak must be at least this big |
 | `everyN` | `like`: fire every N likes (crossing several milestones at once fires several times, max 20) |
-| `cooldownSeconds`, `chaos` | Per-mapping cooldown; extra chaos points |
+| `cooldownSeconds` | Per-mapping cooldown |
 
 Gift streaks are counted once, when the streak **ends** (TikFinity's `repeatEnd`). Duplicate messages are ignored. These rules match your v0.5 connector.
 

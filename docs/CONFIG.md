@@ -84,11 +84,11 @@ Edited from the dashboard (Settings → mappings / Advanced JSON), or edit the f
 
 | Key | Default | Meaning |
 |---|---|---|
-| `triggersEnabled`, `chaosEnabled`, `rouletteEnabled`, `combosEnabled`, `survivalTracking`, `publicDisasterWarnings` | true | Feature switches |
+| `triggersEnabled`, `combosEnabled`, `survivalTracking`, `publicDisasterWarnings` | true | Feature switches |
 | `enabled` | all true | Per-event on/off |
 | `params` | `{}` | Per-event parameter overrides, e.g. `"lava_chunk": {"below": "10"}` |
 | `cooldownSeconds` | `{}` | Per-event minimum gap; extra requests during the cooldown are dropped |
-| `mappings` | Rose→hostiles, Finger Heart→lightning, Galaxy→roulette, 500 likes→launch, follow→blindness, share→levitation | TikTok triggers (see TIKFINITY_COMMANDS.md) |
+| `mappings` | Rose→hostiles, Finger Heart→lightning, 500 likes→launch, follow→blindness, share→levitation | TikTok triggers (see TIKFINITY_COMMANDS.md) |
 | `inboxCapacity` / `pendingCapacity` | 2000 / 200 | Queue bounds |
 | `maxEventsPerTick` / `maxEventsPerSecond` | 4 / 8 | Rate limits |
 | `maxWaitSeconds` | 120 | Waiting events older than this are dropped |
@@ -96,9 +96,6 @@ Edited from the dashboard (Settings → mappings / Advanced JSON), or edit the f
 | `maxTempEntities` / `tempEntityLifetimeSeconds` | 150 / 120 | Event mobs and projectiles are removed when old or over the cap |
 | `maxWithers` / `maxWardens` | 2 / 3 | Boss caps |
 | `restoreSnapshotChunks` | 18 | Chunks remembered for `chunk_restore` (up to about 0.8 MB each) |
-| `chaosMax`, `chaosDecayPerSecond`, `chaosCooldownSeconds`, `chaosEvent`, `chaosPerTrigger` | 100, 0.5, 30, roulette, gift 4 / like 0.02 / follow 2 / share 3 / chat 0.1 / sub 10 | Chaos meter |
-| `roulette` | weights per disaster | Disaster roulette |
-| `autoRouletteSeconds` | 0 (off) | Spin automatically every N seconds |
 | `combos` | Storm Front, Creeper Party, Doomsday | "A then B within N s ⇒ C" |
 | `sequences` | `apocalypse` | Timed steps `{event, delaySeconds, params}` |
 | `tikfinityEnabled`, `tikfinityUrl` | false, `ws://127.0.0.1:21213/` | Direct socket (local addresses only) |
@@ -133,7 +130,6 @@ Everything here is also on the dashboard under **USERNAME ALERTS**. Invalid valu
 | `commandEventsArePaid` | true | `chunkchange run … {username}` / `rng spin {username}` count as paid |
 | `showFailed` | true | Show "NOAH'S NUKE COULD NOT RUN" instead of hiding failures |
 | `announceRngOutcome` | false | Extra alert for the RNG result (the reel already shows the spinner) |
-| `chaosMeterAlerts` | true | Alert "CHAOS METER …" when the crowd fills the meter |
 | `useDisplayName` | false | false = @uniqueId, true = TikTok nickname |
 | `viewers` | EVERYONE | EVERYONE (every client with the mod) or STREAMERS |
 | `displaySeconds` / `minDisplaySeconds` | 4 / 1.5 | Time on screen; shortened toward the minimum when many alerts are waiting |

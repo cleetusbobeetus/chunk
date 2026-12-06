@@ -50,7 +50,7 @@ Test without TikTok: `chunkchange alert test` shows 4 **SAMPLE** alerts (SAMPLE_
 ## Event ids (`chunkchange run <id>`)
 
 **Chunk** (the target's chunk; respects protected zones):
-`clear_chunk`, `clear9`, `lava_chunk` (below=6), `water_chunk` (below=6), `tnt_chunk` (below=2, ignite=false), `cobweb_chunk` (above=3, density=0.35), `bedrock_chunk` (below=4), `random_chunk`, `swap_chunk` (block=minecraft:...), `chunk_shuffle` (below=8, above=8), `chunk_restore`, `chunk_prison` (seconds=20, height=6), `jail`
+`clear_chunk`, `clear9`, `lava_chunk` (whole chunk by default: below=-1, above=-1 → every solid block in the column), `water_chunk` (below=6), `tnt_chunk` (below=2, ignite=false), `cobweb_chunk` (whole chunk by default: below=-1, above=-1, density=1 → every air block in the column becomes cobweb), `bedrock_chunk` (below=4), `random_chunk`, `swap_chunk` (block=minecraft:...), `chunk_shuffle` (below=8, above=8), `chunk_restore`, `chunk_prison` (seconds=20, height=6), `jail`
 
 **Player** (`who=target|all|random|<name>`):
 `clear_inventory`, `god_kit`, `randomize_inventory`, `drop_held`, `drop_inventory`, `launch` (power=2.5), `lightning` (count=1), `blindness`, `slowness`, `levitation` (seconds, level), `tp_nether`, `tp_end`, `tp_random` (radius=48), `kill_player`, `spawn_hostiles` (count=5), `spawn_wardens` (count=1), `spawn_withers` (count=1)
