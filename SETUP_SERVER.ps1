@@ -18,6 +18,7 @@ $server  = Join-Path $base 'server'
 $mods    = Join-Path $server 'mods'
 $tools   = Join-Path $base 'tools'
 $client  = Join-Path $base 'CLIENT_MODS'
+$clientPacks = Join-Path $base 'CLIENT_RESOURCEPACKS'
 $log     = Join-Path $base 'setup-error.txt'
 
 function Step($n, $text) { Write-Host ''; Write-Host "[$n/7] $text" -ForegroundColor Yellow }
@@ -42,7 +43,7 @@ function Get-FabricModVersion([string]$jarPath) {
     } finally { $zip.Dispose() }
 }
 
-# Returns a JDK home (folder containing bin\javac.exe) with Java >= 21, or $null.
+# Returns a JDK home (folder containing bin\javac.exe) with exactly Java 21, or $null.
 function Find-Jdk {
     $candidates = New-Object System.Collections.Generic.List[string]
     if ($env:JAVA_HOME) { $candidates.Add($env:JAVA_HOME) }
@@ -62,9 +63,9 @@ function Find-Jdk {
         $java  = Join-Path $jdkHome 'bin\java.exe'
         if ((Test-Path $javac) -and (Test-Path $java)) {
             $v = Get-JavaMajor $java
-            # prefer exactly 21, otherwise the newest >= 21
+            # The mods pin a Java 21 toolchain, so only a 21 JDK counts (Java 22+ fails Gradle).
+            # When none is found, step 1 downloads a portable Temurin 21 into tools\jdk21.
             if ($v -eq 21) { return $jdkHome }
-            if ($v -ge 21 -and $v -gt $bestVer) { $best = $jdkHome; $bestVer = $v }
         }
     }
     return $best
@@ -144,7 +145,7 @@ try {
     Write-Host 'Fabric API ready.' -ForegroundColor Green
 
     # ---------------------------------------------------------------- 5. MOD
-    Step 5 'Installing ChunkChange, GokuSummon and WitherStorm Fabric mods...'
+    Step 5 'Installing ChunkChange, GokuSummon and WitherStorm Fabric mods and the Goku resource pack...'
     $chunkJarToInstall = $jar.FullName
     $builtChunkVersion = Get-FabricModVersion $chunkJarToInstall
     $installedChunkJars = @(
@@ -163,8 +164,10 @@ try {
     Get-ChildItem $mods -Filter 'GokuSummon-Fabric-*.jar' -ErrorAction SilentlyContinue | Remove-Item -Force
     Get-ChildItem $mods -Filter 'WitherStorm-Fabric-*.jar' -ErrorAction SilentlyContinue | Remove-Item -Force
     Copy-Item $chunkInstallStage $mods -Force
+    # build\libs keeps every older Goku build, so take the highest mod version (fabric.mod.json), newest file on a tie.
     $gokuJar = Get-ChildItem (Join-Path $base 'mods\gokusummon\build\libs') -Filter 'GokuSummon-Fabric-*.jar' |
-               Where-Object { $_.Name -notmatch '(sources|dev|javadoc)' } | Select-Object -First 1
+               Where-Object { $_.Name -notmatch '(sources|dev|javadoc)' } |
+               Sort-Object @{ Expression = { Get-FabricModVersion $_.FullName } }, LastWriteTime -Descending | Select-Object -First 1
     $witherJar = Get-ChildItem (Join-Path $base 'mods\witherstorm\build\libs') -Filter 'WitherStorm-Fabric-*.jar' |
                  Where-Object { $_.Name -notmatch '(sources|dev|javadoc)' } | Select-Object -First 1
     if (-not $gokuJar) { throw 'Built GokuSummon Fabric jar not found.' }
@@ -178,6 +181,16 @@ try {
     Copy-Item $gokuJar.FullName $client -Force
     Copy-Item $witherJar.FullName $client -Force
     Get-ChildItem $mods -Filter 'fabric-api-*.jar' | Copy-Item -Destination $client -Force
+
+    # Goku resource pack (models, auras, sounds). Players put it in their resourcepacks folder and turn it on.
+    # The server's resources folder keeps a copy too. Both copies are replaced on every run.
+    $packZip = Join-Path $base 'mods\gokusummon\GokuSummon-ResourcePack-1.21.10.zip'
+    if (-not (Test-Path $packZip)) { throw 'GokuSummon resource pack not found in mods\gokusummon.' }
+    $serverResources = Join-Path $server 'resources'
+    New-Item -ItemType Directory -Force -Path $serverResources, $clientPacks | Out-Null
+    Get-ChildItem $serverResources, $clientPacks -Filter 'GokuSummon-ResourcePack-*.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
+    Copy-Item $packZip $serverResources -Force
+    Copy-Item $packZip $clientPacks -Force
 
     # ---------------------------------------------------------------- 6. SERVER CONFIG
     Step 6 'Configuring server.properties (port, RCON for TikFinity)...'
@@ -227,9 +240,11 @@ pause
     Write-Host "ChunkChange  : $(Split-Path $chunkJarToInstall -Leaf)"
     Write-Host "GokuSummon   : $($gokuJar.Name)"
     Write-Host "WitherStorm  : $($witherJar.Name)"
+    Write-Host "Goku pack    : $(Split-Path $packZip -Leaf)  (server\resources and CLIENT_RESOURCEPACKS)"
     Write-Host "Game port    : $ServerPort   (connect to localhost:$ServerPort)"
     Write-Host "RCON         : 127.0.0.1:$RconPort  password in server\server.properties (for TikFinity)"
     Write-Host 'Client mods  : copy everything in CLIENT_MODS into each 1.21.10 Fabric client mods folder'
+    Write-Host 'Client pack  : put CLIENT_RESOURCEPACKS\GokuSummon-ResourcePack-1.21.10.zip in each player''s .minecraft\resourcepacks folder, then turn it on'
     Write-Host 'Next         : accept the EULA in server\eula.txt, then run server\START_SERVER.bat'
 }
 catch {
