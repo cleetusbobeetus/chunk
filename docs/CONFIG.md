@@ -10,7 +10,7 @@ A 26.2 config file loads fine. Old keys keep working. Note that `hudX`/`hudY` ar
 
 | Key | Default | Range | Command | Meaning |
 |---|---|---|---|---|
-| `voteDuration` | 10 | 4–30 | `config voteduration <s>` | Seconds per voting round. Applies from the next round. |
+| `voteDuration` | 4 | 4–30 | `config voteduration <s>` | Seconds per voting round. Applies from the next round. |
 | `intermissionSeconds` | 0 | 0–30 | `config intermission <s>` | Break between rounds. 0 = next round starts immediately (original behaviour). |
 | `maxVoteWeight` | 10 | 1–1000 | `config maxvoteweight <n>` | Cap for weighted (gift) votes from `votew`. |
 | `target` | `""` | name | `config target <name>` / `none` | Whose chunk changes. Empty = first online player. |

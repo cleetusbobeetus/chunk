@@ -20,7 +20,7 @@ class ConfigDataTest {
         assertEquals(ConfigData.PanelMode.STREAMER_ONLY, d.panelModeEnum());
         assertEquals(PanelAnchor.LEFT_CENTER, d.panelAnchorEnum());
         assertFalse(d.announceWinner, "no public result overlay by default");
-        assertEquals(15, d.voteDuration);
+        assertEquals(4, d.voteDuration);
         assertFalse(d.hudEnabled, "in-game vote HUD is off unless the streamer enables it");
     }
 

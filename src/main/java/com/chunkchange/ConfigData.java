@@ -15,7 +15,7 @@ public final class ConfigData {
     // ---- limits ----
     public static final int MIN_VOTE_SECONDS = 4;
     public static final int MAX_VOTE_SECONDS = 30;
-    public static final int DEFAULT_VOTE_SECONDS = 15;
+    public static final int DEFAULT_VOTE_SECONDS = 4;
     public static final int MAX_INTERMISSION_SECONDS = 30;
     public static final int MIN_JAIL_SECONDS = 1;
     public static final int MAX_JAIL_SECONDS_LIMIT = 600;
