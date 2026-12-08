@@ -16,6 +16,12 @@
   "jailHudY": 0,
   "hudScale": 1.0,
   "streamers": [],
+  "phoneChatEnabled": true,
+  "phoneChatBroadcast": false,
+  "phoneCallsEnabled": true,
+  "phoneCallMinCoins": 1000,
+  "strongholdHudEnabled": true,
+  "alwaysDayClear": true,
   "ttsEnabled": true,
   "announceWinner": false,
   "events": {
