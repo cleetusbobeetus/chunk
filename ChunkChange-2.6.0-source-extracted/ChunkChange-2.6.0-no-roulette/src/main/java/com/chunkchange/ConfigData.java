@@ -71,6 +71,15 @@ public final class ConfigData {
     public float hudScale = 1.0f;
     /** Players allowed to see the private panel. Empty = every operator (permission level 2+). */
     public List<String> streamers = new ArrayList<>();
+    // LIVE chat phone: chat lines go only to streamers unless phoneChatBroadcast (display text only, never executed)
+    public boolean phoneChatEnabled = true;
+    public boolean phoneChatBroadcast = false;
+    // premium gift card on the raised phone: gifts worth phoneCallMinCoins coins or more
+    public boolean phoneCallsEnabled = true;
+    public long phoneCallMinCoins = 1000;
+    // top-centre stronghold pointer HUD (nearest stronghold, same lookup as an Eye of Ender)
+    public boolean strongholdHudEnabled = true;
+    public boolean alwaysDayClear = true;     // overworld locked to day + clear weather (also after WorldRegen)
 
     // announcements
     public boolean ttsEnabled = true;                     // speak the winning block on clients

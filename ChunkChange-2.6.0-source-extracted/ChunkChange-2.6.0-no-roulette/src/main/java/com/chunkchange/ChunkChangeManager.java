@@ -101,7 +101,9 @@ public final class ChunkChangeManager {
         Set<BlockPos> playersInChunk() {
             Set<BlockPos> players = new HashSet<>();
             for (ServerPlayer sp : level.players()) {
-                BlockPos bp = sp.blockPosition();
+                // Body cells start half a block above the feet: standing ON a partial block (honey, soul sand, slab,
+                // mud, farmland, path) puts y at N+0.5..N+0.94, and blockPosition() would wrongly protect that ground block.
+                BlockPos bp = BlockPos.containing(sp.getX(), sp.getY() + 0.5, sp.getZ());
                 if ((bp.getX() >> 4) == cx && (bp.getZ() >> 4) == cz) {
                     players.add(bp);
                     players.add(bp.above());
@@ -515,7 +517,7 @@ public final class ChunkChangeManager {
             return Outcome.fail("Chunk job queue is full (" + jobs.size() + "/" + cfg().maxQueuedJobs + ")");
         }
         ReplaceJob job = new ReplaceJob(level, cx, cz, state, false, reason);
-        job.keep = Set.of(bp, bp.above());
+        job.keep = bodyCells(p);
         enqueue(job);
         if (voteResult) requeueGuardedClear(level, cx, cz, reason);
         enderSound(p);
@@ -739,6 +741,12 @@ public final class ChunkChangeManager {
      * @param below blocks below the player's feet (-1 = down to the bottom of the world)
      * @param above blocks above the feet (-1 = up to the top)
      */
+    /** Feet + head cells of a player, measured from half a block above the feet so a partial block they stand on (honey, soul sand, slab) is ground, not 'feet'. */
+    static Set<BlockPos> bodyCells(ServerPlayer p) {
+        BlockPos b = BlockPos.containing(p.getX(), p.getY() + 0.5, p.getZ());
+        return Set.of(b, b.above());
+    }
+
     public static Outcome chunkEdit(ServerPlayer p, BlockState state, int below, int above, boolean fillAir,
                                     double density, boolean protectLavaAndWebs, String label, String reason) {
         ServerLevel level = (ServerLevel) p.level();
@@ -751,7 +759,7 @@ public final class ChunkChangeManager {
         ReplaceJob job = new ReplaceJob(level, cx, cz, withChestFix(state), true, reason, minY, maxY, fillAir,
                 Math.max(0, Math.min(1, density)));
         job.protectLavaAndWebs = protectLavaAndWebs;
-        job.keep = Set.of(bp, bp.above());
+        job.keep = bodyCells(p);
         enqueue(job);
         enderSound(p);
         noteChange(label + " at chunk " + cx + "," + cz + " (" + reason + ")");

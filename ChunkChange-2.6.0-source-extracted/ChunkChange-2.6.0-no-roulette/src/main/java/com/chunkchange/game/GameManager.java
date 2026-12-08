@@ -309,6 +309,9 @@ public final class GameManager {
             LIVE_SIZE.decrementAndGet();
             liveEventsSeen++;
             if (ev.type().equals("gift")) lastGift = ev.user() + " sent " + ev.giftName() + " x" + ev.count();
+            if (ev.type().equals("chat")) {
+                try { com.chunkchange.phone.PhoneChat.forward(server, ev); } catch (Exception e) { ChunkChange.LOG.warn("[ChunkChange] Phone chat forward failed", e); }
+            }
             if (!cfg.triggersEnabled || stopped) continue;
             long now = System.currentTimeMillis();
             List<TriggerEngine.Fired> fired = TRIGGERS.handle(ev, cfg.mappings, now);
@@ -327,6 +330,10 @@ public final class GameManager {
                     }
                 }
                 feed("trigger", describe(ev) + " -> " + label(f.mapping().event) + (f.times() > 1 ? " x" + f.times() : ""));
+            }
+            if (ev.type().equals("gift")) {   // premium phone card reuses this gift + its fired actions (display only)
+                String action = fired.isEmpty() ? "" : label(fired.get(0).mapping().event) + (fired.size() > 1 ? " +" + (fired.size() - 1) : "");
+                try { com.chunkchange.phone.PhoneCalls.maybeRing(server, ev, action); } catch (Exception e) { ChunkChange.LOG.warn("[ChunkChange] Phone gift card failed", e); }
             }
         }
     }

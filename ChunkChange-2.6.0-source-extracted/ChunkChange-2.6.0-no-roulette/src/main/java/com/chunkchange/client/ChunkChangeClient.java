@@ -28,6 +28,17 @@ public class ChunkChangeClient implements ClientModInitializer {
                 (payload, context) -> RngOverlay.accept(payload.json()));
         ClientPlayNetworking.registerGlobalReceiver(com.chunkchange.alert.AlertPayload.TYPE,
                 (payload, context) -> AlertOverlay.accept(payload.json()));
+        ClientPlayNetworking.registerGlobalReceiver(com.chunkchange.phone.PhoneChatPayload.TYPE,
+                (payload, context) -> PhoneOverlay.accept(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.chunkchange.phone.PhoneCallPayload.TYPE,
+                (payload, context) -> PhoneOverlay.ring(payload));
+        PhoneOverlay.init();
+        ClientPlayNetworking.registerGlobalReceiver(com.chunkchange.stronghold.StrongholdPayload.TYPE,
+                (payload, context) -> StrongholdHud.accept(payload));
+        HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(ChunkChange.MOD_ID, "stronghold"), StrongholdHud::render);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(PhoneOverlay::tick);
+        // LIVE chat phone on top of everything else
+        HudElementRegistry.addLast(ResourceLocation.fromNamespaceAndPath(ChunkChange.MOD_ID, "phone"), PhoneOverlay::render);
         HudElementRegistry.addLast(
                 ResourceLocation.fromNamespaceAndPath(ChunkChange.MOD_ID, "hud"),
                 ChunkChangeHud::render);
@@ -46,10 +57,29 @@ public class ChunkChangeClient implements ClientModInitializer {
             ChunkChangeHud.clear();
             RngOverlay.clear();
             AlertOverlay.clear();
+            PhoneOverlay.clear();
+            StrongholdHud.clear();
         });
 
         // Local-only commands: they never reach the server and never appear in chat history.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            // TEMPORARY DEBUG: local sample comments for checking the phone layout without going live
+            dispatcher.register(literal("ccphone_debug_call").executes(c -> {   // TEMPORARY DEBUG: local fake big-gift call
+                PhoneOverlay.debugGift();
+                c.getSource().sendFeedback(Component.literal("[ChunkChange] DEBUG: fake incoming call (local only)"));
+                return 1;
+            }));
+            dispatcher.register(literal("ccphone_debug").executes(c -> {
+                        PhoneOverlay.debugSamples(8);
+                        c.getSource().sendFeedback(Component.literal("[ChunkChange] DEBUG: 8 sample comments added to the phone (local only)"));
+                        return 1;
+                    })
+                    .then(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.argument("count",
+                            com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 50)).executes(c -> {
+                        int n = PhoneOverlay.debugSamples(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "count"));
+                        c.getSource().sendFeedback(Component.literal("[ChunkChange] DEBUG: " + n + " sample comments added to the phone (local only)"));
+                        return 1;
+                    })));
             dispatcher.register(literal("ccpanel")
                     .then(literal("show").executes(c -> {
                         ClientSettings.setPanelShown(true);
