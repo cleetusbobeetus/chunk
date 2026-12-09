@@ -364,6 +364,8 @@ public final class ChunkChangeManager {
     //  voting
     // =====================================================================
 
+    public static boolean isVotingRunning() { return round.isRunning(); }
+
     public static Outcome start(String by) {
         if (!cfg().isEventEnabled(ConfigData.EVENT_VOTE)) return Outcome.fail("Voting is disabled (event vote=false)");
         if (round.isRunning()) {

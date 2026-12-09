@@ -105,6 +105,9 @@ public class ChunkChange implements ModInitializer {
             com.chunkchange.alert.AlertManager.onJoin(handler.getPlayer());
             RngManager.onJoin(handler.getPlayer());
             com.chunkchange.effects.EffectEngine.cameras().onJoin(handler.getPlayer());   // finish an interrupted cinematic
+            // Joining starts chunk voting right away (the streamer never has to type /chunkchange start).
+            if (ChunkChangeConfig.get().autoStartOnJoin && !ChunkChangeManager.isVotingRunning())
+                LOG.info("[ChunkChange] {}", ChunkChangeManager.start(handler.getPlayer().getScoreboardName()).message());
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
                 com.chunkchange.effects.EffectEngine.cameras().onDisconnect(handler.getPlayer()));

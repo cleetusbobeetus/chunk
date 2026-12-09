@@ -277,6 +277,7 @@ public final class ChunkChangeCommand {
         cfg.then(intSetting("jailhudx", -4000, 4000, v -> ChunkChangeConfig.get().jailHudX = v, ""));
         cfg.then(intSetting("jailhudy", -4000, 4000, v -> ChunkChangeConfig.get().jailHudY = v, ""));
         cfg.then(boolSetting("hudenabled", v -> ChunkChangeConfig.get().hudEnabled = v));
+        cfg.then(boolSetting("autostartonjoin", v -> ChunkChangeConfig.get().autoStartOnJoin = v));
         cfg.then(boolSetting("ttsenabled", v -> ChunkChangeConfig.get().ttsEnabled = v));
         cfg.then(boolSetting("announcewinner", v -> ChunkChangeConfig.get().announceWinner = v));
         cfg.then(boolSetting("jailpopup", v -> ChunkChangeConfig.get().jailPopupEnabled = v));

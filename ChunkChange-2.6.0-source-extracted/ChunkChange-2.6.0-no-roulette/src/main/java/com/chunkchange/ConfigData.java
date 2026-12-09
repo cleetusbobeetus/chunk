@@ -62,6 +62,7 @@ public final class ConfigData {
 
     // streamer panel (HUD)
     public boolean hudEnabled = false;                    // in-game vote panel OFF by default (use the private dashboard)
+    public boolean autoStartOnJoin = true;                // chunk voting starts by itself when a player joins (like /chunkchange start)
     public String panelMode = PanelMode.STREAMER_ONLY.name();
     public String panelAnchor = PanelAnchor.LEFT_CENTER.name();
     public int hudX = 6;                                  // offset from the anchor
