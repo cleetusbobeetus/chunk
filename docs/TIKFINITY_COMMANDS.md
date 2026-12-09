@@ -24,6 +24,51 @@ Commands go in TikFinity **without** the `/`. `{username}` and `{comment}` are T
 | RNG preview / stop | `rng preview` · `rng preview nuke` · `rng stop` |
 | Emergency stop / resume | `chunkchange stopall` · `chunkchange resumeevents` |
 
+## Free chat votes (viewer instructions)
+
+Viewers do **not** type a Minecraft slash command, `!vote`, or the TikFinity bridge command. During an open voting round, they send a block name as a normal TikTok chat message—for example `stone`, `oak planks`, `diamond block`, `cobblestone`, or `water`. The matcher recognizes these explicit aliases:
+
+| Chat text | Votes for |
+|---|---|
+| `grass` | Grass Block |
+| `dirt block` | Dirt |
+| `stone block` | Stone |
+| `cobble` | Cobblestone |
+| `wood`, `planks`, `plank` | Oak Planks |
+| `glass block` | Glass |
+| `sand block` | Sand |
+| `obsidian block` | Obsidian |
+| `log`, `logs` | Oak Log |
+| `brick` | Bricks |
+| `netherite` | Netherite Block |
+| `diamond block` | Diamond Block |
+| `gold block` | Gold Block |
+| `iron block` | Iron Block |
+| `emerald block` | Emerald Block |
+| `redstone block` | Redstone Block |
+| `coal block` | Coal Block |
+| `quartz block` | Quartz Block |
+| `lapis`, `lapis block` | Lapis Block |
+
+Simple typos and extra words such as “vote for stone” are also matched when the text is short enough to be unambiguous.
+
+Each username can cast one vote per round. Only safe, eligible blocks in the current Minecraft registry pool count; air, lava, bedrock, portals, and other excluded or blacklisted blocks are ignored. There is no complete hand-written command list because eligible choices are generated from the installed Minecraft version and can also be changed by the server blacklist. The vote result changes the target chunk to the winning block.
+
+`chunkchange vote {username} {comment}` in the table above is the **TikFinity/RCON bridge format** that forwards a viewer's username and comment to ChunkChange. It is not something viewers type in TikTok chat. The separate `!lava` style trigger is an optional streamer-configured chat-event mapping; the sample server mapping is disabled by default and is not a free vote command.
+
+### Free chat triggers in the launcher's TikFinity Profile 2 preset
+
+These are separate from block voting and work only when **TikFinity Profile 2 (AnyChunk)** is loaded in the launcher. They cost no gift:
+
+| Viewer types | Effect |
+|---|---|
+| `dolphin`, `/dolphin`, or `!dolphin` | Summons a dolphin by the configured Minecraft player. The launcher added slash and exclamation aliases for this command in 0.28.1. |
+| `/blocks` | Gives the configured Minecraft player 4 dirt. |
+| `/block` | Gives the configured Minecraft player 4 dirt. |
+| `/eye` | Gives the configured Minecraft player one Ender Eye. |
+
+The `dolphin` trigger accepts the three forms above; the other preset commands are saved with their slash prefix. Streamers can add or change chat-trigger mappings in their own profile.
+
 ## Username alerts (v2.3): who paid shows up on screen
 
 Every paid action shows the viewer's **real TikTok username** on screen: name, action, icon, animation and optionally the gift. The name comes **only** from the TikTok event, through TikFinity's `{username}` or the gift data on the direct socket. ChunkChange never invents one. If a real event arrives with no sender, it shows **VIEWER** and logs a warning.
