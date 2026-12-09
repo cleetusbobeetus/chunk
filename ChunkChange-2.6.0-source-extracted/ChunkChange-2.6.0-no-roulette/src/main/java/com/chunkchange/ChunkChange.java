@@ -35,6 +35,16 @@ public class ChunkChange implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(AnnouncePayload.TYPE, AnnouncePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(RngPayload.TYPE, RngPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(com.chunkchange.alert.AlertPayload.TYPE, com.chunkchange.alert.AlertPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.chunkchange.phone.PhoneChatPayload.TYPE, com.chunkchange.phone.PhoneChatPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.chunkchange.phone.PhoneCallPayload.TYPE, com.chunkchange.phone.PhoneCallPayload.CODEC);
+        com.chunkchange.phone.PhoneItem.register();
+        PayloadTypeRegistry.playS2C().register(com.chunkchange.stronghold.StrongholdPayload.TYPE, com.chunkchange.stronghold.StrongholdPayload.CODEC);
+        ServerTickEvents.END_SERVER_TICK.register(com.chunkchange.stronghold.StrongholdTracker::tick);
+        ServerTickEvents.END_SERVER_TICK.register(DayLock::tick);
+        ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> com.chunkchange.stronghold.StrongholdTracker.forget(h.getPlayer().getUUID()));
+        PayloadTypeRegistry.playC2S().register(com.chunkchange.phone.PhoneEquipPayload.TYPE, com.chunkchange.phone.PhoneEquipPayload.CODEC);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.chunkchange.phone.PhoneEquipPayload.TYPE,
+                (payload, context) -> com.chunkchange.phone.PhoneEquipPayload.handle(context.player(), payload.out()));
 
         CommandRegistrationCallback.EVENT.register(ChunkChangeCommand::register);
         CommandRegistrationCallback.EVENT.register(RngCommand::register);

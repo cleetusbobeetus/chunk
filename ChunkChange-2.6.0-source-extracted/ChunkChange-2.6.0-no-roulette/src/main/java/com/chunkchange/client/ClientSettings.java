@@ -15,6 +15,23 @@ public final class ClientSettings {
     private static final class Data {
         boolean panelShown = true;   // local hide switch for the private panel (/ccpanel hide)
         boolean ttsEnabled = true;   // local TTS switch (/cctts off)
+        // LIVE chat phone: offsets are fractions of screen height (auto-clamped inside the 9:16 crop), scale 0.5-1, rotation degrees
+        float phoneOffsetX = 0.03f;
+        float phoneOffsetY = 0f;
+        float phoneScale = 1.0f;
+        float phoneRotation = -1.5f;
+        float phoneAnimIntensity = 1.0f;     // 0 = no sway/bob, 1 = default
+        boolean phoneVibration = true;
+        float chatScale = 1.1f;             // comment text size on the phone
+        int chatHistory = 50;               // messages kept (10-200)
+        // top-centre objective tracker
+        float trackerScale = 1.3f;
+        int trackerOffsetY = 4;
+        boolean trackerProgressBar = true;
+        boolean missionsEnabled = true;     // stages after the stronghold (portal, End, dragon, victory)
+        boolean milestoneAnimations = true;
+        boolean milestoneSounds = true;
+        boolean performanceMode = false;    // turns off sway, pulses, vibration and milestone animations
     }
 
     private static Data data = new Data();
@@ -47,6 +64,21 @@ public final class ClientSettings {
 
     public static boolean panelShown() { return data.panelShown; }
     public static void setPanelShown(boolean v) { data.panelShown = v; save(); }
+    public static float phoneX() { return data.phoneOffsetX; }
+    public static float phoneY() { return data.phoneOffsetY; }
+    public static float phoneScale() { return data.phoneScale <= 0 ? 1f : Math.min(data.phoneScale, 2f); }
+    public static float phoneRotation() { return Math.max(-45f, Math.min(45f, data.phoneRotation)); }
+    public static float phoneAnim() { return performanceMode() ? 0f : Math.max(0f, Math.min(2f, data.phoneAnimIntensity)); }
+    public static boolean phoneVibration() { return data.phoneVibration && !performanceMode(); }
+    public static float chatScale() { return Math.max(0.8f, Math.min(1.6f, data.chatScale)); }
+    public static int chatHistory() { return Math.max(10, Math.min(200, data.chatHistory)); }
+    public static float trackerScale() { return Math.max(0.6f, Math.min(2.5f, data.trackerScale)); }
+    public static int trackerOffsetY() { return Math.max(0, Math.min(200, data.trackerOffsetY)); }
+    public static boolean trackerProgressBar() { return data.trackerProgressBar; }
+    public static boolean missionsEnabled() { return data.missionsEnabled; }
+    public static boolean milestoneAnimations() { return data.milestoneAnimations && !performanceMode(); }
+    public static boolean milestoneSounds() { return data.milestoneSounds; }
+    public static boolean performanceMode() { return data.performanceMode; }
     public static boolean ttsEnabled() { return data.ttsEnabled; }
     public static void setTtsEnabled(boolean v) { data.ttsEnabled = v; save(); }
 }
