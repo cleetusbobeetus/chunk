@@ -82,6 +82,7 @@ public final class NukeEffect implements CinematicEffect {
     private int ticks;
 
     private TerrainEditor editor;
+    private int changedBlocks; // kept after the editor closes, so /nuke status still reports it while the cloud rises
     private CraterCarver carver;
     private MushroomCloud cloud;
     private DebrisField debris;
@@ -106,7 +107,7 @@ public final class NukeEffect implements CinematicEffect {
     public String describe() {
         return switch (phase) {
             case FLIGHT -> "falling, " + (int) (100 * flight.progress()) + "% (r=" + s.radius() + (s.test() ? ", TEST" : "") + ")";
-            case BLAST -> (carver == null ? "no terrain change" : carver.progress() + ", " + editor.changed + " blocks")
+            case BLAST -> (carver == null ? "no terrain change" : carver.progress() + ", " + (editor != null ? editor.changed : changedBlocks) + " blocks")
                     + (cloud.done() ? "" : ", cloud rising");
             case DONE -> "done";
         };
@@ -208,6 +209,7 @@ public final class NukeEffect implements CinematicEffect {
         boolean terrainDone = carver == null || carver.done();
         if (terrainDone && editor != null) {
             editor.close();
+            changedBlocks = editor.changed;
             if (editor.skippedProtected + editor.skippedUnloaded + carver.skippedColumns > 0) {
                 com.chunkchange.ChunkChange.LOG.info("[ChunkChange] Nuke #{}: {} blocks changed, skipped {} protected / {} unloaded positions, {} containers kept",
                         id, editor.changed, editor.skippedProtected, editor.skippedUnloaded + carver.skippedColumns, editor.skippedBlockEntities);
