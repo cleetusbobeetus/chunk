@@ -22,7 +22,7 @@ public final class ClientSettings {
         float phoneRotation = -1.5f;
         float phoneAnimIntensity = 1.0f;     // 0 = no sway/bob, 1 = default
         boolean phoneVibration = true;
-        boolean phoneUpOnJoin = true;        // the LIVE chat phone is out as soon as you join (L puts it away)
+        boolean phoneUpOnJoin = true;        // the LIVE chat phone is out as soon as you join (the right arrow key puts it away)
         float chatScale = 1.1f;             // comment text size on the phone
         int chatHistory = 50;               // messages kept (10-200)
         // top-centre objective tracker

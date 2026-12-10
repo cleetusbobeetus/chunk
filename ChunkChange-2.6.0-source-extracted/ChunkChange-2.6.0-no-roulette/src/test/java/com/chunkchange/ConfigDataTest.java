@@ -20,8 +20,24 @@ class ConfigDataTest {
         assertEquals(ConfigData.PanelMode.STREAMER_ONLY, d.panelModeEnum());
         assertEquals(PanelAnchor.LEFT_CENTER, d.panelAnchorEnum());
         assertFalse(d.announceWinner, "no public result overlay by default");
-        assertEquals(15, d.voteDuration);
+        assertEquals(4, d.voteDuration, "chunk votes every 4 seconds");
         assertFalse(d.hudEnabled, "in-game vote HUD is off unless the streamer enables it");
+    }
+
+    @Test
+    void oldFifteenSecondDefaultMovesToFourOnce() {
+        ConfigData old = new ConfigData();
+        old.configVersion = 2; old.voteDuration = 15;
+        assertFalse(old.validate().isEmpty());
+        assertEquals(4, old.voteDuration);
+        assertEquals(3, old.configVersion);
+        old.voteDuration = 15;   // chosen again after the move: kept
+        old.validate();
+        assertEquals(15, old.voteDuration);
+        ConfigData chosen = new ConfigData();
+        chosen.configVersion = 2; chosen.voteDuration = 10;
+        chosen.validate();
+        assertEquals(10, chosen.voteDuration, "a length the streamer picked is kept");
     }
 
     @Test

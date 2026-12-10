@@ -85,7 +85,7 @@ public final class PhoneOverlay {
 
     public static void init() {
         KeyMapping.Category cat = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath(ChunkChange.MOD_ID, "main"));
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_L, cat));
+        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT, cat));
         pauseKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone_pause", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, cat));
         clickKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone_click", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, cat));
         com.chunkchange.phone.PhoneItem.clientToggle = () -> setRaised(!raisedFlag);

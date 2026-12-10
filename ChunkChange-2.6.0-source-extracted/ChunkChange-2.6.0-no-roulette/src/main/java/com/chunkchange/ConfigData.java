@@ -15,7 +15,7 @@ public final class ConfigData {
     // ---- limits ----
     public static final int MIN_VOTE_SECONDS = 4;
     public static final int MAX_VOTE_SECONDS = 30;
-    public static final int DEFAULT_VOTE_SECONDS = 15;
+    public static final int DEFAULT_VOTE_SECONDS = 4;
     public static final int MAX_INTERMISSION_SECONDS = 30;
     public static final int MIN_JAIL_SECONDS = 1;
     public static final int MAX_JAIL_SECONDS_LIMIT = 600;
@@ -45,7 +45,7 @@ public final class ConfigData {
     public enum PanelMode { STREAMER_ONLY, EVERYONE, OFF }
 
     // ================= fields (names = JSON keys) =================
-    public int configVersion = 2;
+    public int configVersion = 3;
 
     /** Player whose chunk is changed. Empty = first online player. */
     public String target = "";
@@ -200,6 +200,8 @@ public final class ConfigData {
         List<String> fixes = new ArrayList<>();
         if (target == null) target = "";
 
+        // v3: rounds are 4 s (was 15). A server still on the old 15 s default moves to 4 once; any other choice is kept.
+        if (configVersion < 3 && voteDuration == 15) { voteDuration = DEFAULT_VOTE_SECONDS; fixes.add("voteDuration 15 -> " + DEFAULT_VOTE_SECONDS + " (new default)"); }
         int v = clampVoteSeconds(voteDuration);
         if (v != voteDuration) fixes.add("voteDuration " + voteDuration + " -> " + v + " (allowed 4-30)");
         voteDuration = v;
@@ -262,7 +264,7 @@ public final class ConfigData {
             if (!normalized.contains(id)) normalized.add(id);
         }
         blacklist = normalized;
-        configVersion = 2;
+        configVersion = 3;
         return fixes;
     }
 
