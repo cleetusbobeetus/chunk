@@ -41,6 +41,9 @@ import java.util.UUID;
 public final class StrongholdTracker {
     private static final int EVERY_TICKS = 40;
     private static final double RELOCATE_DIST = 400;
+    /** Close to the stronghold the tracker updates every 4 ticks, so the next step shows up right away. */
+    private static final int CLOSE_TICKS = 4;
+    private static final double CLOSE_DIST = 48;
     private static final int TOTAL_CRYSTALS = 10;
     private static final long VICTORY_MS = 30_000;
 
@@ -48,6 +51,7 @@ public final class StrongholdTracker {
     private static final class P {
         BlockPos target; boolean located; double fromX, fromZ; boolean looked;
         int stage; long victoryUntil; StrongholdPayload sent;
+        boolean close, reached;   // close: within CLOSE_DIST of the stronghold; reached: was within MissionMath.REACHED_M
     }
 
     private static final Map<UUID, P> PLAYERS = new HashMap<>();
@@ -57,7 +61,8 @@ public final class StrongholdTracker {
     private StrongholdTracker() {}
 
     public static void tick(MinecraftServer server) {
-        if (++tick % EVERY_TICKS != 0) return;
+        boolean full = ++tick % EVERY_TICKS == 0;
+        if (!full && tick % CLOSE_TICKS != 0) return;
         ConfigData cfg = ChunkChangeConfig.get();
         boolean on = cfg == null || cfg.strongholdHudEnabled;
         int tik = !GameManager.config().tikfinityEnabled ? 0 : ("connected".equals(TikFinityClient.status()) ? 1 : 2);
@@ -66,6 +71,7 @@ public final class StrongholdTracker {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (!ServerPlayNetworking.canSend(p, StrongholdPayload.TYPE)) continue;
             P st = PLAYERS.computeIfAbsent(p.getUUID(), id -> new P());
+            if (!full && !st.close) continue;   // in between full updates: only players right by the stronghold
             StrongholdPayload out;
             try {
                 if (!on) out = hidden(tik);
@@ -98,6 +104,7 @@ public final class StrongholdTracker {
         st.looked = true; st.fromX = p.getX(); st.fromZ = p.getZ();
         BlockPos found = ((ServerLevel) p.level()).findNearestMapStructure(StructureTags.EYE_OF_ENDER_LOCATED, p.blockPosition(), 100, false);
         st.located = found != null;
+        if (found == null || !found.equals(st.target)) st.reached = false;   // a different stronghold starts over
         st.target = found;
     }
 
@@ -106,7 +113,12 @@ public final class StrongholdTracker {
         ServerLevel lvl = (ServerLevel) p.level();
         Info info = INFO.computeIfAbsent(st.target.asLong(), k -> loadInfo(lvl, st.target));
         BlockPos pos = p.blockPosition();
-        boolean inStronghold = info.stronghold() != null && info.stronghold().inflatedBy(4).isInside(pos);
+        // Standing within 5 m of the stronghold (even on the surface above it) is "found it": the tracker goes straight
+        // to FIND THE PORTAL ROOM with the metres down. It stays there until the player walks well away again.
+        double flat = StrongholdMath.distance(p.getX(), p.getZ(), st.target.getX() + 0.5, st.target.getZ() + 0.5);
+        st.close = flat < CLOSE_DIST;
+        st.reached = MissionMath.reached(flat, st.reached);
+        boolean inStronghold = st.reached || (info.stronghold() != null && info.stronghold().inflatedBy(4).isInside(pos));
         boolean inPortal = info.portal() != null && info.portal().inflatedBy(3).isInside(pos);
         int eyes = info.portal() != null ? countEyes(lvl, info.portal()) : -1;
         int stage = MissionMath.overworldStage(inStronghold, inPortal, eyes);

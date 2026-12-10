@@ -23,6 +23,16 @@ public final class MissionMath {
         return previousStage == CRYSTALS || previousStage == DRAGON || previousStage == VICTORY ? VICTORY : HIDE;
     }
 
+    /** Within this many metres (flat) of the stronghold it counts as found. */
+    public static final double REACHED_M = 5;
+    /** Once found, it stays found until the player is this far away again (no flicker at the edge). */
+    public static final double LEAVE_M = 40;
+
+    /** Has the player reached the stronghold: within 5 m, and kept until they go back beyond 40 m. */
+    public static boolean reached(double flatMeters, boolean before) {
+        return flatMeters <= REACHED_M || (before && flatMeters < LEAVE_M);
+    }
+
     /** "1,038m" */
     public static String meters(long m) { return String.format(Locale.ROOT, "%,dm", Math.max(0, m)); }
 

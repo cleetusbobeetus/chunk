@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Stronghold step switches at 5 m (2.6.17).** Within 5 metres of the stronghold (flat distance) "STRONGHOLD NEARBY" turns straight into "FIND THE PORTAL ROOM" with the metres up/down, instead of waiting until you stand inside its bounds. It stays on that step until you are 40 m away; players within 48 m are updated every 4 ticks instead of every 40.
 - **Nothing stacks over the stronghold tracker any more (2.6.16).** The tracker reports its box each frame; username alerts and a top-centre RNG reel keep clear of it (an RNG reel moved under it shrinks to stay above the crosshair), and boss bars (nuke, Wither Storm, Black Hole, withers) push the tracker down one row per bar instead of being covered.
 - **LIVE chat phone = the FREEFALL dropper phone (2.6.15).** Full history (the server keeps 200 lines and sends them on join, the phone keeps 300), chat, gift ("✦ user sent Gift xN (coins)") and follow lines, the mouse wheel scrolls the chat while the phone is out, middle mouse frees the cursor to drag the text or its scrollbar, a scrollbar, "N new ↓" while scrolled up, and the dropper's LIVE CHAT header and hint line. Replaces the pause button (M) and the click screen (I). Older clients still get chat lines (chunkchange:phone_chat).
 - **Up / down arrows move both hands with the phone**: the left arm and phone, and the right (main) hand with whatever it holds, (hold; saved in chunkchange-client.json as phoneOffsetY, -0.45 to 0.45 of the screen height).

@@ -19,6 +19,9 @@ import net.minecraft.server.MinecraftServer;
 
 public class WorldRegen implements ModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("worldregen");
+    /** What every player sees when /worldregen restart kicks them. */
+    static final Component KICK = Component.literal("You lost ya freakin chudd.. rejoin in 15 seconds");
+    private static final long STOP_DELAY_MS = 1000;
 
     /** Restarts the server. reset=true schedules a fresh world (new seed, old world deleted); keep=false keeps the world. */
     private static int restart(CommandContext<CommandSourceStack> ctx, Path gameDir, boolean reset) {
@@ -38,9 +41,20 @@ public class WorldRegen implements ModInitializer {
         server.execute(() -> {
             // Kick everyone first so they see a clear message instead of a dropped connection.
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-                p.connection.disconnect(Component.literal("You lost ya freakin chudd.. rejoin in 15 seconds"));
+                p.connection.disconnect(KICK);
             }
-            server.halt(false);
+            // Stop a moment later: stopping in the same tick can close a connection before its kick message is
+            // written (a busy server), and the player sees "Connection Lost" without the message. Anyone who joins in
+            // that second gets the same message.
+            Thread stopper = new Thread(() -> {
+                try { Thread.sleep(STOP_DELAY_MS); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                server.execute(() -> {
+                    for (ServerPlayer p : server.getPlayerList().getPlayers()) p.connection.disconnect(KICK);
+                    server.halt(false);
+                });
+            }, "worldregen-restart");
+            stopper.setDaemon(true);
+            stopper.start();
         });
         return 1;
     }

@@ -42,4 +42,14 @@ class MissionMathTest {
         assertEquals(VICTORY, endStage(true, 0, DRAGON));
         assertEquals(HIDE, endStage(true, 0, HIDE));                 // already-dead dragon: no fake victory
     }
+
+    @Test
+    void within5MetresOfTheStrongholdGoesToThePortalRoomStep() {
+        assertFalse(MissionMath.reached(6, false));     // STRONGHOLD NEARBY
+        assertTrue(MissionMath.reached(5, false));      // 5 m: FIND THE PORTAL ROOM
+        assertTrue(MissionMath.reached(0.5, false));
+        assertTrue(MissionMath.reached(30, true));      // walking around above it keeps the step
+        assertFalse(MissionMath.reached(41, true));     // walked away: back to the arrow
+        assertEquals(MissionMath.PORTAL_ROOM, MissionMath.overworldStage(MissionMath.reached(4, false), false, -1));
+    }
 }
