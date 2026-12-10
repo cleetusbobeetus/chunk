@@ -50,7 +50,7 @@ details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:
 .k-sample{color:#ffcf66}
 </style></head><body>
 <header><b>CHUNKCHANGE</b><span class="pill">PRIVATE</span><span class="sp"></span>
-<span class="pill" id="tps">TPS -</span><span class="pill" id="pl">0 players</span><span class="pill" id="tf">TikFinity off</span><span class="pill" id="conn">connecting</span></header>
+<span class="pill" id="tps">TPS -</span><span class="pill" id="pl">0 players</span><span class="pill" id="conn">connecting</span></header>
 <main>
 <button id="panic" title="Shift+Esc">EMERGENCY STOP</button>
 <button id="regen" title="/worldregen restart: kicks everyone, deletes this world and starts a new one">RESTART WITH A FRESH WORLD</button>
@@ -157,7 +157,7 @@ function render(){
  up.forEach(u=>th.append(el('div','threat'+(u.danger?' d':''),(u.inSeconds>0?'in '+u.inSeconds.toFixed(0)+'s: ':'next: ')+u.event+' ('+u.by+')')));
  if(!th.childNodes.length)th.append(el('span','','Nothing queued'));
  const tps=S.tps==null?'-':S.tps;$('tps').textContent='TPS '+tps+(S.mspt!=null?' · '+S.mspt+'ms':'');$('tps').className='pill '+(S.tps>=18?'ok':(S.tps==null?'':'bad'));
- $('pl').textContent=(S.players||0)+' players';$('tf').textContent='TikFinity '+(S.tikfinity||'off');$('tf').className='pill '+(String(S.tikfinity).startsWith('connected')?'ok':'');
+ $('pl').textContent=(S.players||0)+' players';
  $('gift').textContent=S.lastGift||'no gifts yet';
  const q=S.queue||{};$('qinfo').textContent='Queue '+q.pending+' waiting · '+q.executed+' run · '+q.dropped+' dropped · '+(S.likes||0)+' likes · chunk jobs '+S.chunkJobs+'/'+S.maxChunkJobs+' · event mobs '+S.tempEntities;
  $('panic').textContent=S.stopped?'EVENTS STOPPED - CLICK TO RESUME':'EMERGENCY STOP';$('panic').className=S.stopped?'stopped':'';
@@ -171,7 +171,7 @@ function renderEvents(force){
  CAT.filter(e=>e.category===cat).forEach(e=>{const w=el('div','ev'+(e.destructive?' danger':''));const cb=el('input');cb.type='checkbox';cb.dataset.id=e.id;cb.checked=(S.enabled||{})[e.id]!==false;
   cb.onchange=()=>api('toggle',{event:e.id,enabled:cb.checked});const b=el('button','',e.label);b.title=e.id+' '+JSON.stringify(e.defaults);b.onclick=()=>api('run',{event:e.id});w.append(cb,b);box.append(w);});
 }
-function renderFeatures(){const f=$('features');const F=S.features||{};const names={triggersEnabled:'TikTok triggers',combosEnabled:'Event combos',survivalTracking:'Survival tracking',publicDisasterWarnings:'Public disaster warnings',tikfinityEnabled:'Direct TikFinity socket'};
+function renderFeatures(){const f=$('features');const F=S.features||{};const names={triggersEnabled:'TikTok triggers',combosEnabled:'Event combos',survivalTracking:'Survival tracking',publicDisasterWarnings:'Public disaster warnings'};
  if(!f.childNodes.length){Object.keys(names).forEach(k=>{const l=el('label','ev');const cb=el('input');cb.type='checkbox';cb.dataset.k=k;cb.onchange=()=>api('feature',{name:k,enabled:cb.checked});l.append(cb,el('span','',names[k]));f.append(l);});}
  f.querySelectorAll('input').forEach(i=>{if(document.activeElement!==i)i.checked=!!F[i.dataset.k]});}
 function renderFeed(lines){const f=$('feed');f.replaceChildren();lines.slice().reverse().forEach(l=>{const t=new Date(l.at).toLocaleTimeString();f.append(el('div','k-'+l.kind,t+'  '+l.text));});}
@@ -315,7 +315,7 @@ function frame(now){const L=RNGLOCAL;if(!L)return;const st=RCFG.style,cv=$('rngc
 let ACFG=null, ALOCAL=null;
 const ASTYLES=['HOLO','NUCLEAR','LEGENDARY','GLITCH','CRACK','FIRE','PORTAL','SONIC','STORM','HEAL'];
 const AWHO=[['paidAlerts','Alerts for paid gifts / subs','bool'],['freeAlerts','Alerts for FREE events (likes, follows, chat)','bool'],
- ['commandEventsArePaid','TikFinity commands count as paid','bool'],['showFailed','Show failed actions ("could not run")','bool'],
+ ['commandEventsArePaid','Launcher gift commands count as paid','bool'],['showFailed','Show failed actions ("could not run")','bool'],
  ['announceRngOutcome','Extra alert for the RNG result','bool'],
  ['useDisplayName','Show TikTok nickname instead of @username','bool'],['viewers','Who sees alerts','sel',['EVERYONE','STREAMERS']],
  ['highValueDiamonds','High-value gift jumps queue at (diamonds)','num',0,1000000,1]];

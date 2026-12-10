@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Duplicate delivery (TikFinity retry) is ignored; legitimate repeat gifts (new ids) always pass. */
+/** Duplicate delivery (retry) is ignored; legitimate repeat gifts (new ids) always pass. */
 class RecentIdsTest {
     @Test
     void sameIdTwiceIsDuplicate() {

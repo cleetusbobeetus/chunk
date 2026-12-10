@@ -40,10 +40,10 @@ class PhoneTextTest {
     }
 
     @Test
-    void sampleTikFinityChatBecomesDisplayLine() {
+    void sampleChatJsonBecomesDisplayLine() {
         String json = "{\"event\":\"chat\",\"data\":{\"uniqueId\":\"viewer1\",\"nickname\":\"\u00A7aCool Viewer\","
                 + "\"comment\":\"hello \u00A7lstreamer\u00A7r! /kill @a\"}}";
-        TriggerEngine.LiveEvent ev = TriggerEngine.fromTikFinityJson(json);
+        TriggerEngine.LiveEvent ev = TriggerEngine.fromJson(json);
         assertNotNull(ev);
         assertEquals("chat", ev.type());
         assertEquals("Cool Viewer", PhoneText.clean(ev.nickname(), PhoneText.MAX_NAME));

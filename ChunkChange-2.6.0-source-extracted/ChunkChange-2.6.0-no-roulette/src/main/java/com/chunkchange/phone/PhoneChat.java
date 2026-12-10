@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 public final class PhoneChat {
     /** Same TikTok message id = same comment (socket retries). */
     private static final RecentIds IDS = new RecentIds(2000, 10 * 60_000L);
-    /** Same user + same text within 3 s = one comment arriving through two routes (socket + TikFinity command). */
+    /** Same user + same text within 3 s = one comment arriving through two routes (e.g. chat + command). */
     private static final RecentIds LINES = new RecentIds(500, 3_000L);
 
     private PhoneChat() {}

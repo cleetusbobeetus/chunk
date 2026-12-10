@@ -44,5 +44,5 @@ COMMANDS (op level 2, or the server console without the slash)
   /goku stop                            remove every Goku
   /goku reload                          reload config\GokuSummon\config.yml
 
-TikFinity: action "Exec Minecraft Command" (no slash):  goku summon <player> {nickname}
+TikTok gifts (sent by the launcher):  goku summon <player> {nickname}
 Every setting is explained in config\GokuSummon\config.yml.

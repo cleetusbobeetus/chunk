@@ -37,7 +37,6 @@ public final class StrongholdHud {
 
     private StrongholdHud() {}
 
-    public static int tikStatus() { return state.tik(); }
 
     public static void accept(StrongholdPayload p) {
         StrongholdPayload old = state;

@@ -44,10 +44,6 @@ public final class EventsConfig {
     public List<Chaos.ComboRule> combos = Chaos.defaultCombos();
     public Map<String, List<Chaos.Step>> sequences = Chaos.defaultSequences();
 
-    // ---- native TikFinity connection (optional, off by default) ----
-    public boolean tikfinityEnabled = false;
-    public String tikfinityUrl = "ws://127.0.0.1:21213/";
-
     public static List<TriggerEngine.Mapping> defaultMappings() {
         // Rose (spawn_hostiles), like (launch), follow (blindness) and share (levitation) are NOT mapped
         // by default. They caused unwanted effects on stream (2026-11-18 livestream). Re-add a mapping
@@ -141,10 +137,6 @@ public final class EventsConfig {
             }
             if (steps.size() > 50) steps = new ArrayList<>(steps.subList(0, 50));
             e.setValue(steps);
-        }
-        if (tikfinityUrl == null || !(tikfinityUrl.startsWith("ws://127.0.0.1") || tikfinityUrl.startsWith("ws://localhost"))) {
-            fixes.add("tikfinityUrl must be a local ws://127.0.0.1 or ws://localhost address");
-            tikfinityUrl = "ws://127.0.0.1:21213/";
         }
         return fixes;
     }

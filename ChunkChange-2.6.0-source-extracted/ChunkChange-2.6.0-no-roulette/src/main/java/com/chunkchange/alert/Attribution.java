@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Who caused an in-game action. Created from a REAL TikTok event (TikFinity socket, TikFinity/RCON command
+ * Who caused an in-game action. Created from a REAL TikTok event (launcher RCON command
  * carrying {username}, or an RNG spin requested with a username); never invented.
  * Travels with the event through the queue (params key {@link #PARAM}) so the right sender is credited
  * even when events are delayed, queued, grouped or spawned by sequences/combos.

@@ -32,7 +32,7 @@ import static net.minecraft.commands.Commands.literal;
 
 /**
  * /chunkchange command tree.
- *  - Gameplay (start/stop/vote/manual/jail/clear9/...): permission level 2 (TikFinity via RCON/console is level 4).
+ *  - Gameplay (start/stop/vote/manual/jail/clear9/...): permission level 2 (the launcher via RCON/console is level 4).
  *  - Admin (config, blacklist clear, reset, streamer, protect, event, cooldown, reload): permission level 3.
  * Outputs are never broadcast to other ops, so vote messages don't appear in anyone's chat.
  */
@@ -105,7 +105,7 @@ public final class ChunkChangeCommand {
                                 GameManager.setEventEnabled(StringArgumentType.getString(c, "event"), BoolArgumentType.getBool(c, "value"))
                                         ? ok(c, "Saved") : fail(c, "Unknown event"))))))
 
-                // ---------------- votes (TikFinity chat) ----------------
+                // ---------------- votes (TikTok chat) ----------------
                 .then(literal("vote")
                         .then(argument("username", StringArgumentType.word())
                                 .then(argument("comment", StringArgumentType.greedyString())
@@ -337,7 +337,7 @@ public final class ChunkChangeCommand {
 
     /**
      * /chunkchange run <event> [username] [gift=Galaxy count=5 value=5000] [key=value ...]
-     * The free text is the viewer who paid (TikFinity: {username}); it is credited on screen.
+     * The free text is the viewer who paid (the launcher sends {username}); it is credited on screen.
      */
     /** /chunkchange endtp <player> [viewer] */
     private static int endTp(CommandContext<CommandSourceStack> c, String viewer) {
@@ -378,7 +378,7 @@ public final class ChunkChangeCommand {
 
     /**
      * Who paid for a command-triggered event. A username in the command -> that viewer. No username but the command
-     * came over RCON (TikFinity) -> a real event with missing sender data: fallback name, logged. A streamer typing
+     * came over RCON (the launcher) -> a real event with missing sender data: fallback name, logged. A streamer typing
      * the command in game/console with no username -> no attribution (no viewer alert).
      */
     static com.chunkchange.alert.Attribution attribution(CommandContext<CommandSourceStack> c,
@@ -417,7 +417,7 @@ public final class ChunkChangeCommand {
         TriggerEngine.LiveEvent ev = new TriggerEngine.LiveEvent(evType, user, extra.trim(), "",
                 evType.equals("chat") ? chat : "", count, false, true, msgId, nick, value);
         if (!GameManager.onLiveEvent(ev)) return fail(c, "Trigger inbox full - try again");
-        return 1; // silent on success (TikFinity spam must not flood the console)
+        return 1; // silent on success (gift spam must not flood the console)
     }
 
     /** Who ran the command (for logs). */

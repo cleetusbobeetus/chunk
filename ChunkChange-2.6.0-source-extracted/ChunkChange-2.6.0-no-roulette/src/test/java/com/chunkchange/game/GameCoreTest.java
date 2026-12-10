@@ -147,34 +147,34 @@ class GameCoreTest {
     static final String ROSE_STREAK_END = "{\"event\":\"gift\",\"data\":{\"uniqueId\":\"alice\",\"giftName\":\"Rose\",\"giftId\":5655,\"repeatCount\":5,\"repeatEnd\":true,\"giftType\":1,\"msgId\":\"m1\"}}";
 
     @Test
-    void parsesTikFinityPayloads() {
-        TriggerEngine.LiveEvent g = TriggerEngine.fromTikFinityJson(ROSE_STREAK_END);
+    void parsesJsonPayloads() {
+        TriggerEngine.LiveEvent g = TriggerEngine.fromJson(ROSE_STREAK_END);
         assertNotNull(g);
         assertEquals("gift", g.type());
         assertEquals("Rose", g.giftName());
         assertEquals("5655", g.giftId());
         assertEquals(5, g.count());
         assertTrue(g.streakable() && g.streakEnd());
-        TriggerEngine.LiveEvent c = TriggerEngine.fromTikFinityJson("{\"event\":\"chat\",\"data\":{\"uniqueId\":\"bob\",\"comment\":\"!lava now\"}}");
+        TriggerEngine.LiveEvent c = TriggerEngine.fromJson("{\"event\":\"chat\",\"data\":{\"uniqueId\":\"bob\",\"comment\":\"!lava now\"}}");
         assertEquals("chat", c.type());
         assertEquals("!lava now", c.text());
-        TriggerEngine.LiveEvent l = TriggerEngine.fromTikFinityJson("{\"event\":\"like\",\"data\":{\"likeCount\":15}}");
+        TriggerEngine.LiveEvent l = TriggerEngine.fromJson("{\"event\":\"like\",\"data\":{\"likeCount\":15}}");
         assertEquals(15, l.count());
-        assertEquals("subscribe", TriggerEngine.fromTikFinityJson("{\"event\":\"subscribe\",\"data\":{}}").type());
-        assertNull(TriggerEngine.fromTikFinityJson("{\"event\":\"roomUser\",\"data\":{}}"));
-        assertNull(TriggerEngine.fromTikFinityJson("not json"));
-        assertNull(TriggerEngine.fromTikFinityJson("[1,2]"));
+        assertEquals("subscribe", TriggerEngine.fromJson("{\"event\":\"subscribe\",\"data\":{}}").type());
+        assertNull(TriggerEngine.fromJson("{\"event\":\"roomUser\",\"data\":{}}"));
+        assertNull(TriggerEngine.fromJson("not json"));
+        assertNull(TriggerEngine.fromJson("[1,2]"));
     }
 
     @Test
     void giftStreaksFireOnlyAtEndWithRepeatCount() {
         TriggerEngine te = new TriggerEngine();
         List<TriggerEngine.Mapping> maps = List.of(new TriggerEngine.Mapping("gift", "rose", "spawn_hostiles"));
-        assertTrue(te.handle(TriggerEngine.fromTikFinityJson(ROSE_STREAK_MID), maps, 0).isEmpty());
-        List<TriggerEngine.Fired> f = te.handle(TriggerEngine.fromTikFinityJson(ROSE_STREAK_END), maps, 1);
+        assertTrue(te.handle(TriggerEngine.fromJson(ROSE_STREAK_MID), maps, 0).isEmpty());
+        List<TriggerEngine.Fired> f = te.handle(TriggerEngine.fromJson(ROSE_STREAK_END), maps, 1);
         assertEquals(1, f.size());
         assertEquals(5, f.get(0).times());
-        assertTrue(te.handle(TriggerEngine.fromTikFinityJson(ROSE_STREAK_END), maps, 2).isEmpty(), "duplicate msg ignored");
+        assertTrue(te.handle(TriggerEngine.fromJson(ROSE_STREAK_END), maps, 2).isEmpty(), "duplicate msg ignored");
     }
 
     @Test
@@ -267,13 +267,11 @@ class GameCoreTest {
         c.mappings.add(new TriggerEngine.Mapping("gift", "x", "not_an_event"));
         c.mappings.add(new TriggerEngine.Mapping("dance", "x", "nuke"));
         c.maxEventsPerTick = 0;
-        c.tikfinityUrl = "ws://evil.example.com/";
         c.sequences.put("bad", new ArrayList<>(List.of(new Chaos.Step("nope", 1), new Chaos.Step("nuke", -5))));
         List<String> fixes = c.validate();
         assertFalse(fixes.isEmpty());
         assertEquals(EventsConfig.defaultMappings().size(), c.mappings.size());
         assertEquals(1, c.maxEventsPerTick);
-        assertEquals("ws://127.0.0.1:21213/", c.tikfinityUrl);
         assertEquals(1, c.sequences.get("bad").size());
         assertEquals(0, c.sequences.get("bad").get(0).delaySeconds, 1e-9);
     }

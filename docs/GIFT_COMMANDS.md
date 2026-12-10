@@ -1,14 +1,11 @@
-# TikFinity / TikTok LIVE setup
+# TikTok LIVE gifts and commands
 
-There are three ways to drive ChunkChange. Use **one** per TikTok event, so gifts don't fire twice.
+The LeveL Up Legends launcher reads your TikTok LIVE directly (no other app needed). When a viewer sends a gift,
+follows, likes or chats, the launcher looks up the AnyChunk gift list and sends the matching command to the server
+over RCON `127.0.0.1` (port and password in `server/server.properties`). The commands below are what it sends; you
+can also type them in game or in the console to test everything without going live.
 
-| Method | How | When to use |
-|---|---|---|
-| **A. TikFinity actions → RCON** (recommended, tested path) | In TikFinity, make an action that sends a Minecraft command over RCON `127.0.0.1:25577` (password in `server/server.properties`) | You already map gifts in TikFinity |
-| **B. Trigger mappings in ChunkChange** | TikFinity sends `chunkchange trigger ...`, and ChunkChange decides which event runs (dashboard → Settings → TikTok trigger mappings) | You want to change mappings live from the dashboard |
-| **C. Direct TikFinity socket** (optional) | Dashboard → Settings → "Direct TikFinity socket". The mod connects to TikFinity Desktop's local WebSocket `ws://127.0.0.1:21213/`, the same one your Legendary Ups v0.5 app uses | No RCON. **Not yet verified against a live TikFinity session.** |
-
-Commands go in TikFinity **without** the `/`. `{username}` and `{comment}` are TikFinity placeholders.
+`{username}` is the viewer's TikTok name, `{comment}` their chat message.
 
 ## Most useful commands
 
@@ -17,7 +14,7 @@ Commands go in TikFinity **without** the `/`. `{username}` and `{comment}` are T
 | Chat vote for the chunk | `chunkchange vote {username} {comment}` |
 | Run any event | `chunkchange run <event> {username}`, e.g. `chunkchange run meteor_shower {username}` |
 | Run with parameters | `chunkchange run lava_chunk {username} below=10` · `chunkchange run spawn_hostiles {username} count=8` · `chunkchange run blindness {username} who=all seconds=5` |
-| Feed a gift into the mappings (method B) | `chunkchange trigger gift {username} 1 Rose` (count, then gift name) |
+| Feed a gift into the trigger mappings | `chunkchange trigger gift {username} 1 Rose` (count, then gift name) |
 | Feed a like / follow / share | `chunkchange trigger like {username} 15` · `chunkchange trigger follow {username} 1` · `chunkchange trigger share {username} 1` |
 | Feed a chat message / !command | `chunkchange trigger chat {username} 1 {comment}` |
 | **LEGENDARY RNG spin** | `rng spin {username}` (each gift in a combo = one queued spin, up to the queue size) |
@@ -26,7 +23,7 @@ Commands go in TikFinity **without** the `/`. `{username}` and `{comment}` are T
 
 ## Free chat votes (viewer instructions)
 
-Viewers do **not** type a Minecraft slash command, `!vote`, or the TikFinity bridge command. During an open voting round, they send a block name as a normal TikTok chat message—for example `stone`, `oak planks`, `diamond block`, `cobblestone`, or `water`. The matcher recognizes these explicit aliases:
+Viewers do **not** type a Minecraft slash command or `!vote`. During an open voting round, they send a block name as a normal TikTok chat message—for example `stone`, `oak planks`, `diamond block`, `cobblestone`, or `water`. The matcher recognizes these explicit aliases:
 
 | Chat text | Votes for |
 |---|---|
@@ -54,11 +51,11 @@ Simple typos and extra words such as “vote for stone” are also matched when 
 
 Each username can cast one vote per round. Only safe, eligible blocks in the current Minecraft registry pool count; air, lava, bedrock, portals, and other excluded or blacklisted blocks are ignored. There is no complete hand-written command list because eligible choices are generated from the installed Minecraft version and can also be changed by the server blacklist. The vote result changes the target chunk to the winning block.
 
-`chunkchange vote {username} {comment}` in the table above is the **TikFinity/RCON bridge format** that forwards a viewer's username and comment to ChunkChange. It is not something viewers type in TikTok chat. The separate `!lava` style trigger is an optional streamer-configured chat-event mapping; the sample server mapping is disabled by default and is not a free vote command.
+`chunkchange vote {username} {comment}` in the table above is the **launcher's RCON format** that forwards a viewer's username and comment to ChunkChange. It is not something viewers type in TikTok chat. The separate `!lava` style trigger is an optional streamer-configured chat-event mapping; the sample server mapping is disabled by default and is not a free vote command.
 
-### Free chat triggers in the launcher's TikFinity Profile 2 preset
+### Free chat triggers in the launcher's AnyChunk gift list
 
-These are separate from block voting and work only when **TikFinity Profile 2 (AnyChunk)** is loaded in the launcher. They cost no gift:
+These are separate from block voting and come with the AnyChunk gift list in the launcher. They cost no gift:
 
 | Viewer types | Effect |
 |---|---|
@@ -71,11 +68,11 @@ The `dolphin` trigger accepts the three forms above; the other preset commands a
 
 ## Username alerts (v2.3): who paid shows up on screen
 
-Every paid action shows the viewer's **real TikTok username** on screen: name, action, icon, animation and optionally the gift. The name comes **only** from the TikTok event, through TikFinity's `{username}` or the gift data on the direct socket. ChunkChange never invents one. If a real event arrives with no sender, it shows **VIEWER** and logs a warning.
+Every paid action shows the viewer's **real TikTok username** on screen: name, action, icon, animation and optionally the gift. The name comes **only** from the TikTok event, through the launcher's `{username}`. ChunkChange never invents one. If a real event arrives with no sender, it shows **VIEWER** and logs a warning.
 
 **Always put `{username}` right after the event id**, so the right person is credited:
 
-| What | TikFinity command |
+| What | Command |
 |---|---|
 | Any event, credited | `chunkchange run nuke {username}` |
 | With gift info (shown as "sent Galaxy x5") | `chunkchange run nuke {username} gift=Galaxy count=5 value=1000` |
@@ -86,7 +83,6 @@ Every paid action shows the viewer's **real TikTok username** on screen: name, a
 - Use `_` for spaces in gift names: `gift=Rose_Bud` shows "Rose Bud".
 - `value=` is the gift's diamond value. Gifts at or above **High-value gift** (default 100 ◆) jump the alert queue.
 - `count` is both the effect amount and the gift count. To set them separately, use `giftcount=`.
-- The direct TikFinity socket (method C) fills in the username, nickname, gift, count, diamonds and message id automatically.
 - A command typed by you in game or in the console **without** a username runs the event without an alert. A command that arrives over RCON without a username is treated as a real event with missing sender data, so it shows **VIEWER**.
 
 Test without TikTok: `chunkchange alert test` shows 4 **SAMPLE** alerts (SAMPLE_NOAH, …) that run no effects. `chunkchange alert clear` empties the screen; `chunkchange alert on|off|reload` control the feature.
@@ -122,7 +118,7 @@ What some events do:
 | `everyN` | `like`: fire every N likes (crossing several milestones at once fires several times, max 20) |
 | `cooldownSeconds` | Per-mapping cooldown |
 
-Gift streaks are counted once, when the streak **ends** (TikFinity's `repeatEnd`). Duplicate messages are ignored. These rules match your v0.5 connector.
+Gift streaks are counted once, when the streak **ends** (TikTok's `repeatEnd`). Duplicate messages are ignored.
 
 ## Admin commands (level 3)
 `reset`, `events reload`, `events enable <event> <true|false>`, `config ...`, `streamer ...`, `protect ...`, `cooldown ...`, `blacklist clear`, `reload`, `dashboard`, `selftest`. Voting: `start`, `stop`, `pause`, `resume`, `skip`, `cancel`, `status`. Queue: `queue pause|resume`.

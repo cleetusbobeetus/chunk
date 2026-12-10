@@ -3,8 +3,6 @@ package com.chunkchange.stronghold;
 import com.chunkchange.ChunkChange;
 import com.chunkchange.ChunkChangeConfig;
 import com.chunkchange.ConfigData;
-import com.chunkchange.game.GameManager;
-import com.chunkchange.game.TikFinityClient;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -65,7 +63,7 @@ public final class StrongholdTracker {
         if (!full && tick % CLOSE_TICKS != 0) return;
         ConfigData cfg = ChunkChangeConfig.get();
         boolean on = cfg == null || cfg.strongholdHudEnabled;
-        int tik = !GameManager.config().tikfinityEnabled ? 0 : ("connected".equals(TikFinityClient.status()) ? 1 : 2);
+        int tik = 0;   // old live-connection indicator byte; kept in the packet so older clients still read it
         int lookups = 0;
         long now = System.currentTimeMillis();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {

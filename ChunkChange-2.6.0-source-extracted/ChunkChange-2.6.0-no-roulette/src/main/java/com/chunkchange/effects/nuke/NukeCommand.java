@@ -30,7 +30,7 @@ import java.util.Map;
 /**
  * /nuke                               nuke the block you look at (your camera follows it)
  * /nuke test [player]                 full cinematic, sounds and blast visuals; NO block changes, NO damage
- * /nuke &lt;player&gt; [radius] [label]      nuke a player (TikFinity / console: the target's camera follows)
+ * /nuke &lt;player&gt; [radius] [label]      nuke a player (launcher / console: the target's camera follows)
  * /nuke status | cancel | reload | undo [strike]
  * Use: op level global.permissionLevel (default 2). Admin subcommands: global.adminPermissionLevel (default 3).
  */

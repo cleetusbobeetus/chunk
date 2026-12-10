@@ -16,7 +16,7 @@ Minecraft 1.21.10 (or the normal ChunkChange client for the HUD/RNG overlay).
 |---|---|---|
 | `/nuke` | op 2 | Nuke the block you're looking at; your camera follows it down |
 | `/nuke test [player]` | op 2 | Full cinematic, sounds and blast visuals, **no block changes, no damage, no cooldown** |
-| `/nuke <player> [radius] [label]` | op 2 / console | Nuke a player. From console/TikFinity, the target's camera follows (`consoleFollowsTarget`) |
+| `/nuke <player> [radius] [label]` | op 2 / console | Nuke a player. From the console or the launcher, the target's camera follows (`consoleFollowsTarget`) |
 | `/nuke status` | op 2 | Running effects, cooldowns, backups on disk |
 | `/nuke cancel` | op 3 | Stop everything now, restore all cameras |
 | `/nuke reload` | op 3 | Reload `chunkchange-effects.json` |
@@ -24,7 +24,7 @@ Minecraft 1.21.10 (or the normal ChunkChange client for the HUD/RNG overlay).
 
 The levels come from `global.permissionLevel` / `global.adminPermissionLevel`. Console and command blocks always pass.
 
-**TikFinity:** run the command `nuke <YourMinecraftName> 40 {nickname}` (target = you, label = the viewer).
+**From TikTok gifts:** the launcher runs `nuke <YourMinecraftName> 40 {nickname}` (target = you, label = the viewer).
 **LEGENDARY RNG:** the existing NUKE outcome (LEGENDARY, weight 20) now fires the cinematic nuke. Nothing to change.
 **Dashboard event "nuke":** `radius` 0 = use `nuke.radius` from the config.
 

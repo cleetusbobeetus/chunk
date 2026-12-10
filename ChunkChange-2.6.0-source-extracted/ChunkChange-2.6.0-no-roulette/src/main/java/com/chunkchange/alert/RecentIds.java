@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Bounded "seen recently" set for event message ids (TikFinity msgId). A re-delivered event with the same id
+ * Bounded "seen recently" set for event message ids (TikTok msgId). A re-delivered event with the same id
  * inside the window is ignored; different ids (legitimate repeat gifts) always pass. Thread-safe, pure.
  */
 public final class RecentIds {

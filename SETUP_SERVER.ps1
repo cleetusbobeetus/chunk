@@ -98,16 +98,18 @@ try {
     Write-Host "Using JDK: $jdk (Java $(Get-JavaMajor $javaExe))" -ForegroundColor Green
 
     # ---------------------------------------------------------------- 2. BUILD
-    Step 2 'Building ChunkChange, WorldRegen, GokuSummon Fabric and WitherStorm Fabric...'
-    Push-Location $base
+    Step 2 'Building ChunkChange and WorldRegen...'
+    # The ChunkChange source lives in its own folder with its own Gradle build.
+    $chunkSrc = Join-Path $base 'ChunkChange-2.6.0-source-extracted\ChunkChange-2.6.0-no-roulette'
+    Push-Location $chunkSrc
     try {
-        & (Join-Path $base 'gradlew.bat') clean build --no-daemon
+        & (Join-Path $chunkSrc 'gradlew.bat') clean build --no-daemon
         if ($LASTEXITCODE -ne 0) { throw "Gradle build failed with exit code $LASTEXITCODE. Scroll up for the first error." }
     } finally { Pop-Location }
 
-    $jar = Get-ChildItem (Join-Path $base 'build\libs') -Filter 'chunkchange-*.jar' |
+    $jar = Get-ChildItem (Join-Path $chunkSrc 'build\libs') -Filter 'chunkchange-*.jar' |
            Where-Object { $_.Name -notmatch '(sources|dev|javadoc)' } | Select-Object -First 1
-    if (-not $jar) { throw 'Built ChunkChange jar not found in build\libs.' }
+    if (-not $jar) { throw 'Built ChunkChange jar not found in the ChunkChange build\libs.' }
     Write-Host "Built: $($jar.Name)" -ForegroundColor Green
 
     # WorldRegen (/worldregen) is a server-only mod with its own Gradle build.
@@ -272,7 +274,7 @@ try {
     }
 
     # ---------------------------------------------------------------- 6. SERVER CONFIG
-    Step 6 'Configuring server.properties (port, RCON for TikFinity)...'
+    Step 6 'Configuring server.properties (port, RCON for the launcher)...'
     $props = Join-Path $server 'server.properties'
     $lines = @()
     if (Test-Path $props) { $lines = @(Get-Content $props) }
@@ -315,7 +317,7 @@ try {
     Write-Host "WitherStorm  : $($witherJar.Name)"
     Write-Host "Goku pack    : $(Split-Path $packZip -Leaf)  (server\resources and CLIENT_RESOURCEPACKS)"
     Write-Host "Game port    : $ServerPort   (connect to localhost:$ServerPort)"
-    Write-Host "RCON         : 127.0.0.1:$RconPort  password in server\server.properties (for TikFinity)"
+    Write-Host "RCON         : 127.0.0.1:$RconPort  password in server\server.properties (the launcher sends TikTok gifts here)"
     Write-Host 'Client mods  : copy everything in CLIENT_MODS into each 1.21.10 Fabric client mods folder'
     Write-Host 'Client pack  : copied to .minecraft\resourcepacks and switched on for this PC (other players: copy CLIENT_RESOURCEPACKS zip in and turn it on)'
     Write-Host 'Next         : accept the EULA in server\eula.txt, then run server\START_SERVER.bat'

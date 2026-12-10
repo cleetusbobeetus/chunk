@@ -20,7 +20,7 @@ Scenarios covered by unit tests (AlertCoreTest, CommandArgsTest):
 - missing sender → VIEWER (flagged);
 - malicious names (§ codes, control and format characters, very long names, @);
 - duplicate msgId ignored;
-- TikFinity nickname/diamonds parsed;
+- TikTok nickname/diamonds parsed;
 - command formats with gift data;
 - internal keys can't be injected;
 - combo loop regression.
@@ -65,13 +65,13 @@ Scenarios covered by unit tests (AlertCoreTest, CommandArgsTest):
 
 | Check | Result | Details |
 |---|---|---|
-| Unit tests (`src/test`) | ✅ **48/48 passed**, 3 repeat runs | Vote rounds at 4/10/20/30 s; 150 back-to-back **4 s rounds**; pause/resume; overlap/duplicate/tie/cancel; config validation; trigger engine with real TikFinity JSON shapes (gift streaks, like milestones, dedupe, cooldowns, `!commands`); chaos meter; roulette weights (40k spins); combos; survival stats; event catalog consistency |
+| Unit tests (`src/test`) | ✅ **48/48 passed**, 3 repeat runs | Vote rounds at 4/10/20/30 s; 150 back-to-back **4 s rounds**; pause/resume; overlap/duplicate/tie/cancel; config validation; trigger engine with real TikTok event JSON shapes (gift streaks, like milestones, dedupe, cooldowns, `!commands`); chaos meter; roulette weights (40k spins); combos; survival stats; event catalog consistency |
 | Load test | ✅ | 8 threads × 25,000 submissions (200,000 events) against the bounded queue while polling: pending never above its cap of 200, every event executed, pending or counted as dropped, about 100–160 ms total |
 | Dashboard HTTP server (runtime) | ✅ **27/27 checks** | The real `PrivateDashboard` code running: token required, wrong token 403, token-in-URL POST rejected (CSRF), foreign Origin rejected, foreign Host rejected (DNS rebinding), malformed JSON rejected, start/second-start refused/pause/resume/duration clamp 4–30/run/toggle/feature/config save/emergency stop/resume, SSE live stream |
 | Dashboard UI | ✅ | Rendered in headless Chrome at 460 px wide with sample data. No script errors; JavaScript syntax checked with Node |
 | Whole mod compiles (server + client, 72 classes) | ⚠️ **partly real** | Compiled with javac 21 against the **real** Brigadier, DataFixerUpper, JOML and SLF4J jars from your Paper 1.21.10 server. Minecraft and Fabric API classes were **hand-written stand-ins**, so this proves the mod's own code is consistent, **not** that every 1.21.10 method name is right |
 | Real `gradlew build` against Minecraft 1.21.10 + Fabric | ❌ **not run** | This build machine has no access to Fabric/Mojang servers, and your PC was offline. The 29 MB `paper-1.21.10.jar` (real Mojang-named classes) timed out over the file bridge |
-| Server start, in-game events, real TikFinity | ❌ **not run** | Needs the real build first. Use the checklist below |
+| Server start, in-game events, real TikTok LIVE | ❌ **not run** | Needs the real build first. Use the checklist below |
 
 ### API calls most likely to need a one-line fix if the real build complains
 These were chosen from 1.21.2–1.21.10 changes, and each has an equivalent if wrong:
@@ -101,9 +101,8 @@ If `SETUP_SERVER.bat` fails, send the first `error:` lines.
 - [ ] RCON spam: `chunkchange run lightning x` 500 times quickly; the queue caps out, drops are counted, no lag spike
 - [ ] Emergency stop: disasters end, event mobs disappear, queue empties, voting stops; Resume works
 
-**TikFinity**
-- [ ] TikFinity action `chunkchange trigger gift {username} 1 Rose` → mapping fires (feed shows it)
-- [ ] Optional: enable "Direct TikFinity socket" with TikFinity Desktop running → header shows `connected`
+**TikTok LIVE (through the launcher)**
+- [ ] Launcher sends `chunkchange trigger gift {username} 1 Rose` → mapping fires (feed shows it)
 
 **Restart and recovery**
 - [ ] Stop the server during a chunk prison → restart → prison blocks restored
@@ -115,4 +114,3 @@ If `SETUP_SERVER.bat` fails, send the first `error:` lines.
 - Teleports to the Nether/End load the destination chunk, as a portal would. Everything else never force-loads chunks.
 - The Fabric `nuke` is separate from your Paper NukeStrike plugin, which wasn't available to read. Paper plugins can't run on Fabric.
 - Dashboard hotkeys only work while the dashboard window is focused (browser limitation); there are no system-wide hotkeys.
-- The direct TikFinity socket uses the same endpoint and payload fields as your v0.5 connector, but hasn't been tested against a live TikFinity session.

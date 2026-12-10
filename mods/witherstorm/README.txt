@@ -50,7 +50,7 @@ By default the mod hosts the pack itself on port 8173. Server hosts usually don'
    (Or keep the pack in the mod: set mode: url and url: "<the link>" instead of steps 2-3.)
 If the pack is missing, the storm shows as plain blocks and there's no music.
 
-COMMANDS (ops / console, e.g. TikFinity):  /ws  /witherstorm  /wstorm
+COMMANDS (ops / console, e.g. the launcher):  /ws  /witherstorm  /wstorm
   ws summon [player]   ws grow   ws final   ws abduct [player]   ws beam [count]
   ws size <n>   ws kill   ws status   ws music   ws pack   ws reload
 

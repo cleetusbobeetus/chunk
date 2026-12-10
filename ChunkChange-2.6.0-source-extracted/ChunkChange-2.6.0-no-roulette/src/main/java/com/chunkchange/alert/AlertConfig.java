@@ -34,7 +34,7 @@ public final class AlertConfig {
     public boolean enabled = true;
     public boolean paidAlerts = true;          // gifts / subscriptions -> always on by default
     public boolean freeAlerts = false;         // likes, follows, shares, chat, joins
-    public boolean commandEventsArePaid = true;// "chunkchange run <event> {username}" from TikFinity counts as paid
+    public boolean commandEventsArePaid = true;// "chunkchange run <event> {username}" from the launcher counts as paid
     public boolean showFailed = true;          // "NOAH'S NUKE COULD NOT RUN"
     public boolean announceRngOutcome = false; // the RNG overlay already credits the spinner
     public boolean useDisplayName = false;     // false = @uniqueId (safe ASCII); true = TikTok nickname

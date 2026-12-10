@@ -16,7 +16,7 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 /**
- * /rng spin [viewer]      real spin (TikFinity: "rng spin {username}")
+ * /rng spin [viewer]      real spin (launcher: "rng spin {username}")
  * /rng preview [outcome]  animation only, never runs an effect
  * /rng stop               cancel the spin on screen (effect never fires) and clear the queue
  * /rng list | enable | disable | reload
@@ -75,7 +75,7 @@ public final class RngCommand {
             return fail(c, why);
         }
         com.chunkchange.alert.AlertManager.onRngQueued(att, ahead);
-        return 1; // quiet on success: TikFinity may send many
+        return 1; // quiet on success: the launcher may send many
     }
 
     private static int preview(CommandContext<CommandSourceStack> c, String outcome) {

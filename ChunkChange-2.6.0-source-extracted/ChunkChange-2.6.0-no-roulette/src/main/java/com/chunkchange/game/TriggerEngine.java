@@ -13,7 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Maps TikTok LIVE events (from TikFinity's local WebSocket or from TikFinity/RCON commands) to game events.
+ * Maps TikTok LIVE events (from the launcher's RCON commands or the dashboard) to game events.
  * Rules mirror the Legendary Ups v0.5 connector: dedupe by message id, wait for gift streaks to finish,
  * like milestones every N likes, per-mapping cooldowns. Pure Java (unit-tested).
  */
@@ -63,8 +63,8 @@ public final class TriggerEngine {
 
     private static String norm(String s) { return s == null ? "" : s.trim().toLowerCase(Locale.ROOT); }
 
-    /** Parse one TikFinity WebSocket message ({@code {"event":"gift","data":{...}}}). @return null if unsupported. */
-    public static LiveEvent fromTikFinityJson(String json) {
+    /** Parse one TikTok event as JSON ({@code {"event":"gift","data":{...}}}). @return null if unsupported. */
+    public static LiveEvent fromJson(String json) {
         try {
             JsonElement root = JsonParser.parseString(json);
             if (!root.isJsonObject()) return null;
@@ -125,7 +125,7 @@ public final class TriggerEngine {
     public List<Fired> handle(LiveEvent ev, List<Mapping> mappings, long nowMs) {
         List<Fired> out = new ArrayList<>();
         if (ev == null) return out;
-        // dedupe (TikFinity can resend); ids remembered for 2 minutes
+        // dedupe (an event can arrive twice); ids remembered for 2 minutes
         for (Iterator<Map.Entry<String, Long>> it = recentIds.entrySet().iterator(); it.hasNext(); ) {
             if (it.next().getValue() <= nowMs) it.remove();
         }

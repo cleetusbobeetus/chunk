@@ -33,7 +33,7 @@ RNG WHEEL (ChunkChange mod)
   Test it:  /chunkchange run black_hole
   Without ChunkChange the mod works on its own with the commands below.
 
-COMMANDS (ops / console, e.g. TikFinity)
+COMMANDS (ops / console, e.g. the launcher)
   /blackhole spawn [player] [viewer name]   spawn one at a player (each use adds another)
   /blackhole kill                           remove all black holes
   /blackhole pause | resume                 freeze / unfreeze them

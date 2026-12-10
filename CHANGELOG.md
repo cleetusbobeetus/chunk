@@ -10,7 +10,7 @@
 - **Never invented**: the username only comes from the event. A real event with no sender shows **VIEWER** and logs a warning. Input is sanitised: Unicode normalised; § colour codes, control, format and private-use characters removed; length limited; leading @ stripped. Internal keys can't be injected through commands.
 - **Event animations**: Nuke (red nuclear), God Kit (gold legendary), Clear Inventory (glitch), Remove/Clear Chunk (crack and collapse), Lava Chunk (fire), Teleport to End (purple portal), Wardens (dark-blue sonic). Every other event has its own template, and anything new uses the default.
 - **Queue**: alerts play one after another (2 on screen by default). Same sender + same action within 4 s → one card with "x3". Priority ordering, with high-value gifts first. "+N MORE INCOMING" counter. Display time shortens automatically when busy. Bounded waiting list: overflow goes to the compact feed and the log, never silently dropped. Failed actions show as failed. Alerts from the last 8 s are replayed to a client that reconnects; alerts are cleared on disconnect.
-- **TikFinity**: `chunkchange run <event> {username} [gift= count= value=]`, `rng spin {username} [gift= value=]`, `chunkchange trigger gift {username} {count} {giftname} [value=]`. The direct socket captures uniqueId, nickname, gift, count, streak, diamonds and msgId (msgId duplicates ignored). A missing sender is no longer silently renamed to "viewer".
+- **Gift commands**: `chunkchange run <event> {username} [gift= count= value=]`, `rng spin {username} [gift= value=]`, `chunkchange trigger gift {username} {count} {giftname} [value=]`. A missing sender is no longer silently renamed to "viewer".
 - **Dashboard → USERNAME ALERTS**:
   - who gets alerts (paid on by default; free events off by default) and every look, timing and queue setting;
   - one sound per animation style, and a per-event message/style/colour/icon/priority editor;
@@ -35,7 +35,7 @@
 
 ## 2.1.0+1.21.10 — Interactive game expansion
 - **39 events**: 13 chunk events (clear, 3×3 clear, lava, water, TNT, cobweb, bedrock, random block, swap, shuffle, restore/undo, temporary prison, jail), 17 player events (inventory clear/kit/shuffle/drops, launch, lightning, blindness/slowness/levitation, Nether/End/random safe teleport, kill, hostile mobs, wardens, withers), 7 multi-tick disasters (meteor shower, creeper avalanche, mob tornado, gravity chaos, TNT rain, anvil rain, Fabric-side nuke), plus roulette and the apocalypse sequence.
-- **TikTok triggers**: configurable gift / gift streak / like milestone / follow / share / chat / !command / join / subscribe mappings (no hard-coded gifts or prices); `chunkchange trigger` for TikFinity/RCON; optional direct TikFinity WebSocket.
+- **TikTok triggers**: configurable gift / gift streak / like milestone / follow / share / chat / !command / join / subscribe mappings (no hard-coded gifts or prices); `chunkchange trigger` for RCON; optional direct event socket (removed in 2.6.18).
 - **Chaos meter, weighted disaster roulette (manual or automatic), event combos, timed sequences, survival tracking** (deaths, streaks, survived disasters, challenges). Each has its own on/off switch.
 - **Performance**: thread-safe bounded inbox → bounded pending queue; global events-per-second and per-tick limits; per-event cooldowns; at most one disaster at a time (configurable); disasters spread their spawns over ticks; all world edits on the server thread inside the existing per-tick budget; tracked event entities with lifetime and cap; crash-recovery journal for jails and prisons; no unexpected chunk generation.
 - **Private dashboard v2**: dark UI, live push updates (Server-Sent Events), countdown, leading block, tallies, Start/Stop/Pause/Resume/Skip/Cancel, 4–30 s slider, manual block override, last chunk change, active disaster with progress, chaos meter, upcoming threats, live feed, gift and queue status, TPS/MSPT, per-event toggles, feature switches, trigger-mapping editor with a test simulator, JSON settings editor, configurable hotkeys, one-click emergency stop. Token-protected POST API with Host/Origin checks.
@@ -88,7 +88,7 @@
 - Config is validated and auto-repaired on load. Saves are atomic, and an invalid file is backed up as `.broken`.
 
 ### Permissions and logging
-- Gameplay commands need level 2. Config, reset, streamer, protect, event, cooldown, reload and blacklist clear need level 3. RCON/TikFinity is level 4.
+- Gameplay commands need level 2. Config, reset, streamer, protect, event, cooldown, reload and blacklist clear need level 3. RCON (the launcher) is level 4.
 - Command feedback is never broadcast to other ops' chat.
 - Start/stop/skip/cancel/reset, round results, manual swaps, clear9, jails, config changes and errors are written to the server log with who triggered them.
 - TikTok names used in jail messages are sanitised (control and formatting characters stripped, 32 characters max).

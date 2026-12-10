@@ -75,7 +75,7 @@ public final class EffectsConfig {
 
     public static final class Camera {
         public boolean enabled = true;
-        /** Console / TikFinity / RNG triggers lock the TARGET player's camera. */
+        /** Console / launcher / RNG triggers lock the TARGET player's camera. */
         public boolean consoleFollowsTarget = true;
         public double distance = 22;
         public double height = 6;

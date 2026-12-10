@@ -14,7 +14,7 @@ This is a port of the 26.2 project to **Minecraft 1.21.10**. The original 26.2 k
 | Java | 21 to compile and run (newer JDKs also work) |
 | Gradle / Loom | Gradle 9.8.2 wrapper, `net.fabricmc.fabric-loom-remap` 1.15-SNAPSHOT, official Mojang mappings |
 
-**New in 2.3:** every paying viewer's real TikTok username appears on screen with an animated alert for what they did (`chunkchange run nuke {username}`, `rng spin {username}`). See [docs/TIKFINITY_COMMANDS.md](docs/TIKFINITY_COMMANDS.md#username-alerts-v23-who-paid-shows-up-on-screen).
+**New in 2.3:** every paying viewer's real TikTok username appears on screen with an animated alert for what they did (`chunkchange run nuke {username}`, `rng spin {username}`). See [docs/GIFT_COMMANDS.md](docs/GIFT_COMMANDS.md#username-alerts-v23-who-paid-shows-up-on-screen).
 
 ## Quick start (Windows)
 
@@ -75,6 +75,6 @@ The same URL is saved in `server\config\chunkchange-dashboard-url.txt`. Open it 
 ## Documentation
 
 - `docs/CONFIG.md`: every config key, its range and default
-- `docs/TIKFINITY_COMMANDS.md`: exact TikFinity actions and all commands
+- `docs/GIFT_COMMANDS.md`: how TikTok LIVE gifts reach the game and all commands
 - `docs/TEST_PLAN_AND_RESULTS.md`: what was tested, how, and what still needs in-game testing
 - `CHANGELOG.md`: what changed from 26.2

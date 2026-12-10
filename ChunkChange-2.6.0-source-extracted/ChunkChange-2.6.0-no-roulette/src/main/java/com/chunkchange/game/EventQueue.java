@@ -15,7 +15,7 @@ import java.util.function.Predicate;
 /**
  * Bounded, rate-limited event queue.
  *
- *  - {@link #submit} is thread-safe (TikFinity socket thread, dashboard thread, commands) and never blocks.
+ *  - {@link #submit} is thread-safe (dashboard thread, commands) and never blocks.
  *    The lock-free inbox is capped; overflow is dropped and counted.
  *  - Everything else runs on the server thread: {@link #poll} moves inbox items into a bounded pending list
  *    and returns the requests allowed to execute this tick (global per-second budget, per-event min interval,

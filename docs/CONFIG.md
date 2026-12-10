@@ -88,7 +88,7 @@ Edited from the dashboard (Settings → mappings / Advanced JSON), or edit the f
 | `enabled` | all true | Per-event on/off |
 | `params` | `{}` | Per-event parameter overrides, e.g. `"lava_chunk": {"below": "10"}` |
 | `cooldownSeconds` | `{}` | Per-event minimum gap; extra requests during the cooldown are dropped |
-| `mappings` | Rose→hostiles, Finger Heart→lightning, 500 likes→launch, follow→blindness, share→levitation | TikTok triggers (see TIKFINITY_COMMANDS.md) |
+| `mappings` | Rose→hostiles, Finger Heart→lightning, 500 likes→launch, follow→blindness, share→levitation | TikTok triggers (see GIFT_COMMANDS.md) |
 | `inboxCapacity` / `pendingCapacity` | 2000 / 200 | Queue bounds |
 | `maxEventsPerTick` / `maxEventsPerSecond` | 4 / 8 | Rate limits |
 | `maxWaitSeconds` | 120 | Waiting events older than this are dropped |
@@ -98,7 +98,6 @@ Edited from the dashboard (Settings → mappings / Advanced JSON), or edit the f
 | `restoreSnapshotChunks` | 18 | Chunks remembered for `chunk_restore` (up to about 0.8 MB each) |
 | `combos` | Storm Front, Creeper Party, Doomsday | "A then B within N s ⇒ C" |
 | `sequences` | `apocalypse` | Timed steps `{event, delaySeconds, params}` |
-| `tikfinityEnabled`, `tikfinityUrl` | false, `ws://127.0.0.1:21213/` | Direct socket (local addresses only) |
 
 ## LEGENDARY RNG: `server/config/chunkchange-rng.json`
 

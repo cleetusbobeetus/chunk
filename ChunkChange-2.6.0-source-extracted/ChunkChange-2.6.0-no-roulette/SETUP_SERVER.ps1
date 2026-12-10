@@ -140,7 +140,7 @@ try {
     Get-ChildItem $mods -Filter 'fabric-api-*.jar' | Copy-Item -Destination $client -Force
 
     # ---------------------------------------------------------------- 6. SERVER CONFIG
-    Step 6 'Configuring server.properties (port, RCON for TikFinity)...'
+    Step 6 'Configuring server.properties (port, RCON for the launcher)...'
     $props = Join-Path $server 'server.properties'
     $lines = @()
     if (Test-Path $props) { $lines = @(Get-Content $props) }
@@ -186,7 +186,7 @@ pause
     Write-Host '==============================================' -ForegroundColor Green
     Write-Host "Mod jar      : $($jar.Name)"
     Write-Host "Game port    : $ServerPort   (connect to localhost:$ServerPort)"
-    Write-Host "RCON         : 127.0.0.1:$RconPort  password in server\server.properties (for TikFinity)"
+    Write-Host "RCON         : 127.0.0.1:$RconPort  password in server\server.properties (the launcher sends TikTok gifts here)"
     Write-Host 'Client mods  : copy everything in CLIENT_MODS into your 1.21.10 Fabric client mods folder'
     Write-Host 'Next         : accept the EULA in server\eula.txt, then run server\START_SERVER.bat'
 }

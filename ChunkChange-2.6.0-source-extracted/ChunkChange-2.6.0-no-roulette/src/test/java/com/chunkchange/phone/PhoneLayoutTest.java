@@ -41,7 +41,7 @@ class PhoneLayoutTest {
         long t = 1_000_000L;
         assertTrue(PhoneChat.firstTime("m1", "alice", "hello", t));
         assertFalse(PhoneChat.firstTime("m1", "alice", "hello", t + 10));        // socket repeat
-        assertFalse(PhoneChat.firstTime("", "Alice", "hello", t + 500));         // same comment via TikFinity command
+        assertFalse(PhoneChat.firstTime("", "Alice", "hello", t + 500));         // same comment via a command
         assertTrue(PhoneChat.firstTime("", "alice", "hello", t + 10_000));       // genuinely repeated later
         assertTrue(PhoneChat.firstTime("m2", "bob", "hello", t + 20));
     }

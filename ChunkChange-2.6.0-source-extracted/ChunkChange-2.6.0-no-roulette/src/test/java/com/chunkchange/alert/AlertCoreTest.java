@@ -240,17 +240,17 @@ class AlertCoreTest {
         assertTrue(q.visible().stream().anyMatch(a -> a.failed));
     }
 
-    // ------------------------------------------------------------- TikFinity
+    // ------------------------------------------------------------- TikTok JSON
     @Test
-    void tikfinityUsernameNicknameAndValue() {
-        TriggerEngine.LiveEvent e = TriggerEngine.fromTikFinityJson("{\"event\":\"gift\",\"data\":{\"uniqueId\":\"noah.mc\",\"nickname\":\"Noah ☢\",\"giftName\":\"Galaxy\",\"repeatCount\":2,\"diamondCount\":1000,\"repeatEnd\":true,\"giftType\":1,\"msgId\":\"77\"}}");
+    void jsonUsernameNicknameAndValue() {
+        TriggerEngine.LiveEvent e = TriggerEngine.fromJson("{\"event\":\"gift\",\"data\":{\"uniqueId\":\"noah.mc\",\"nickname\":\"Noah ☢\",\"giftName\":\"Galaxy\",\"repeatCount\":2,\"diamondCount\":1000,\"repeatEnd\":true,\"giftType\":1,\"msgId\":\"77\"}}");
         assertEquals("noah.mc", e.user());
         assertEquals("Noah ☢", e.nickname());
         assertEquals(2000, e.diamonds());
         assertTrue(e.paid());
-        TriggerEngine.LiveEvent noSender = TriggerEngine.fromTikFinityJson("{\"event\":\"gift\",\"data\":{\"giftName\":\"Rose\"}}");
+        TriggerEngine.LiveEvent noSender = TriggerEngine.fromJson("{\"event\":\"gift\",\"data\":{\"giftName\":\"Rose\"}}");
         assertEquals("", noSender.user(), "missing sender is NOT invented");
-        assertFalse(TriggerEngine.fromTikFinityJson("{\"event\":\"like\",\"data\":{\"uniqueId\":\"x\"}}").paid());
+        assertFalse(TriggerEngine.fromJson("{\"event\":\"like\",\"data\":{\"uniqueId\":\"x\"}}").paid());
     }
 
     @Test
@@ -258,9 +258,9 @@ class AlertCoreTest {
         TriggerEngine te = new TriggerEngine();
         String json = "{\"event\":\"gift\",\"data\":{\"uniqueId\":\"emma\",\"giftName\":\"Rose\",\"repeatCount\":1,\"repeatEnd\":true,\"msgId\":\"dup-1\"}}";
         List<TriggerEngine.Mapping> maps = List.of(new TriggerEngine.Mapping("gift", "rose", "god_kit"));
-        assertEquals(1, te.handle(TriggerEngine.fromTikFinityJson(json), maps, 0).size());
-        assertEquals(0, te.handle(TriggerEngine.fromTikFinityJson(json), maps, 50).size());
-        assertEquals(0, te.handle(TriggerEngine.fromTikFinityJson(json), maps, 900).size());
+        assertEquals(1, te.handle(TriggerEngine.fromJson(json), maps, 0).size());
+        assertEquals(0, te.handle(TriggerEngine.fromJson(json), maps, 50).size());
+        assertEquals(0, te.handle(TriggerEngine.fromJson(json), maps, 900).size());
     }
 
     // ------------------------------------------------------------- combo loop regression

@@ -372,11 +372,6 @@ public final class PhoneOverlay {
         g.drawString(font, "LIVE", dot + 6, HEADER_Y0 + 3, liveColor, false);
 
         int top = HEADER_Y1 + 3;
-        if (StrongholdHud.tikStatus() == 2) {   // TikFinity socket enabled but not connected
-            g.fill(SX0 + 2, top - 1, SX1 - 2, top + 10, 0xFF3A1018);
-            g.drawString(font, "TikFinity offline", TX, top + 1, 0xFFFF8A9A, false);
-            top += 13;
-        }
         chatTop = top;
         // hint under the chat
         boolean cursor = PhoneMouse.cursor();

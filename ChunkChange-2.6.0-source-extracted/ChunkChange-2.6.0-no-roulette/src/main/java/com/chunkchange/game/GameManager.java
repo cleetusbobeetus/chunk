@@ -100,7 +100,7 @@ public final class GameManager {
         public int maxWaitTicks() { return cfg.maxWaitSeconds * 20; }
     });
 
-    // live TikTok events from other threads (TikFinity socket) -> drained on the server thread
+    // live TikTok events from other threads (dashboard, commands) -> drained on the server thread
     private static final ConcurrentLinkedQueue<TriggerEngine.LiveEvent> LIVE = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger LIVE_SIZE = new AtomicInteger();
     private static final int LIVE_CAP = 5000;
@@ -190,12 +190,10 @@ public final class GameManager {
         } catch (Exception e) {
             ChunkChange.LOG.warn("[ChunkChange] Could not read survival stats: {}", e.toString());
         }
-        if (cfg.tikfinityEnabled) TikFinityClient.start(cfg.tikfinityUrl);
         feed("system", "Server ready - " + EventCatalog.all().size() + " events available");
     }
 
     public static void onServerStopping(MinecraftServer s) {
-        TikFinityClient.stop();
         endAllDisasters();
         removeAllTemps();
         QUEUE.clear(); PARKED.clear();
@@ -227,7 +225,7 @@ public final class GameManager {
         QUEUE.submit(new EventQueue.Request(eventId, params, source, user, atTick, neverDropped(eventId)));
     }
 
-    /** A TikTok LIVE event from TikFinity (socket) or a /chunkchange trigger command. Thread-safe. */
+    /** A TikTok LIVE event from the launcher (/chunkchange trigger over RCON) or the dashboard. Thread-safe. */
     public static boolean onLiveEvent(TriggerEngine.LiveEvent ev) {
         if (ev == null) return false;
         if (LIVE_SIZE.incrementAndGet() > LIVE_CAP) {
@@ -1777,7 +1775,7 @@ public final class GameManager {
     }
 
     /**
-     * The "nuke" event (LEGENDARY RNG, TikFinity, combos, sequences, dashboard) runs the cinematic nuke from the
+     * The "nuke" event (LEGENDARY RNG, TikTok gifts, combos, sequences, dashboard) runs the cinematic nuke from the
      * effects engine. The target streamer's camera follows the missile when nuke.camera.consoleFollowsTarget is on.
      */
     private static String nukeViaEngine(ServerPlayer t, Map<String, String> p, String by) {
@@ -1868,7 +1866,6 @@ public final class GameManager {
 
         m.put("lastGift", lastGift);
         m.put("likes", TRIGGERS.likeTotal());
-        m.put("tikfinity", TikFinityClient.status());
         m.put("tempEntities", TEMPS.size());
 
         if (server != null) {
@@ -1901,7 +1898,6 @@ public final class GameManager {
         features.put("combosEnabled", cfg.combosEnabled);
         features.put("survivalTracking", cfg.survivalTracking);
         features.put("publicDisasterWarnings", cfg.publicDisasterWarnings);
-        features.put("tikfinityEnabled", cfg.tikfinityEnabled);
         m.put("features", features);
         m.put("enabled", cfg.enabled);
         m.put("rng", com.chunkchange.rng.RngManager.state());
@@ -1933,10 +1929,6 @@ public final class GameManager {
             case "combosEnabled" -> cfg.combosEnabled = v;
             case "survivalTracking" -> cfg.survivalTracking = v;
             case "publicDisasterWarnings" -> cfg.publicDisasterWarnings = v;
-            case "tikfinityEnabled" -> {
-                cfg.tikfinityEnabled = v;
-                if (v) TikFinityClient.start(cfg.tikfinityUrl); else TikFinityClient.stop();
-            }
             default -> { return false; }
         }
         saveConfig();

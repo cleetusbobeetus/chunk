@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** TikFinity command formats: the username and gift data must survive the command line intact. */
+/** Launcher command formats: the username and gift data must survive the command line intact. */
 class CommandArgsTest {
 
     @Test

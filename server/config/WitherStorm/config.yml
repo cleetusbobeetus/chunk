@@ -1,11 +1,11 @@
 # ============================================================
 #  Wither Storm - config
-#  TikFinity: add a Minecraft command action such as
+#  TikTok gifts: the launcher sends a Minecraft command such as
 #      witherstorm summon {nickname}
 #  (the console runs it; the storm spawns near the streamer)
 # ============================================================
 
-# Player the storm spawns near when the command comes from the console/TikFinity.
+# Player the storm spawns near when the command comes from the console or the launcher.
 # Leave empty to use the first online player.
 default-target: ""
 
@@ -166,7 +166,7 @@ skulls:
 glowing-eyes: false
 
 # Boss health bar at the top of the screen. Players can hit the smaller forms; on stream use
-# "/ws damage <amount>" (e.g. from a TikFinity gift) and "/ws heal <amount>". It dies at 0.
+# "/ws damage <amount>" (e.g. from a TikTok gift) and "/ws heal <amount>". It dies at 0.
 boss-bar:
   enabled: true
   title: "§f§lWither Storm"
