@@ -33,11 +33,6 @@ public final class PhoneChat {
         String text = PhoneText.clean(ev.text(), PhoneText.MAX_TEXT);
         if (text.isEmpty()) return;
         if (!firstTime(ev.msgId(), ev.user(), text, System.currentTimeMillis())) return;
-        PhoneChatPayload payload = new PhoneChatPayload(user.isEmpty() ? "viewer" : user, text);
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (!ServerPlayNetworking.canSend(p, PhoneChatPayload.TYPE)) continue;
-            if (!cfg.phoneChatBroadcast && !ChunkChangeManager.isStreamer(p)) continue;
-            ServerPlayNetworking.send(p, payload);
-        }
+        PhoneFeed.chat(server, user.isEmpty() ? "viewer" : user, text);   // history + both payload kinds
     }
 }

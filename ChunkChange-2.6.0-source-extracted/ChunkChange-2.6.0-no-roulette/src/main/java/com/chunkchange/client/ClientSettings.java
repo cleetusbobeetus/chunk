@@ -66,7 +66,12 @@ public final class ClientSettings {
     public static boolean panelShown() { return data.panelShown; }
     public static void setPanelShown(boolean v) { data.panelShown = v; save(); }
     public static float phoneX() { return data.phoneOffsetX; }
-    public static float phoneY() { return data.phoneOffsetY; }
+    /** Up/down arrows move the arm and phone; -0.45 (high) to 0.45 (low), a share of the screen height. */
+    public static float phoneY() { return Math.max(-0.45f, Math.min(0.45f, data.phoneOffsetY)); }
+    public static void setPhoneY(float y, boolean persist) {
+        data.phoneOffsetY = Math.max(-0.45f, Math.min(0.45f, y));
+        if (persist) save();
+    }
     public static float phoneScale() { return data.phoneScale <= 0 ? 1f : Math.min(data.phoneScale, 2f); }
     public static float phoneRotation() { return Math.max(-45f, Math.min(45f, data.phoneRotation)); }
     public static float phoneAnim() { return performanceMode() ? 0f : Math.max(0f, Math.min(2f, data.phoneAnimIntensity)); }

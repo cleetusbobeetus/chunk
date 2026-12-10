@@ -35,8 +35,9 @@ public final class PhoneLayout {
         float fit = Math.min(availH / lhr, cropW * 0.84f / lwr);
         float sc = fit * Math.max(0.5f, Math.min(1f, scaleMul)) * (0.78f + 0.22f * raised);
         float halfW = sc * lwr / 2f, halfH = sc * lhr / 2f;
-        float cy = bottom - halfH - Math.max(0f, (availH - fit * lhr) / 2f) + offY * gh;
+        float cy = bottom - halfH - Math.max(0f, (availH - fit * lhr) / 2f);
         cy = Math.max(top + halfH, Math.min(bottom - halfH, cy));
+        cy += offY * gh;                                           // up/down arrows: the arm and phone move freely
         cy += (1f - shown) * gh * 0.75f;                           // pull-out / put-away slide
         float minX = gw / 2f - cropW / 2f + halfW + 2f, maxX = gw / 2f + cropW / 2f - halfW - 2f;
         float cx = gw / 2f + side * (offX * gh + (1f - raised) * 0.10f * gh);

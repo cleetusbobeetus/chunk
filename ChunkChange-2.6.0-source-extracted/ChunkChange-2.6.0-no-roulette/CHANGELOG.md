@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **LIVE chat phone = the FREEFALL dropper phone (2.6.15).** Full history (the server keeps 200 lines and sends them on join, the phone keeps 300), chat, gift ("✦ user sent Gift xN (coins)") and follow lines, the mouse wheel scrolls the chat while the phone is out, middle mouse frees the cursor to drag the text or its scrollbar, a scrollbar, "N new ↓" while scrolled up, and the dropper's LIVE CHAT header and hint line. Replaces the pause button (M) and the click screen (I). Older clients still get chat lines (chunkchange:phone_chat).
+- **Up / down arrows move the arm and phone** (hold; saved in chunkchange-client.json as phoneOffsetY, -0.45 to 0.45 of the screen height).
 - **Fixed: clear chunk lost to a vote result.** A new chunk job drops any older job for the same chunk, so a vote round that ended right after a Clear Chunk replaced the clear and it never happened. Now, while a clear is queued and for 2 seconds after it finishes, a vote result that lands on that chunk re-queues the clear right behind it, so the chunk always ends up cleared. Other events and other chunks are unchanged.
 
 ## 2.6.0+1.21.10 — Native Fabric effects engine + cinematic NUKE (NukeStrike port)

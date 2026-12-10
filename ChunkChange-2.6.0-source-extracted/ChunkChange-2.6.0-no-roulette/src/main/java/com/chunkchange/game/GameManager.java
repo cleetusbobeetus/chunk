@@ -312,6 +312,10 @@ public final class GameManager {
             if (ev.type().equals("chat")) {
                 try { com.chunkchange.phone.PhoneChat.forward(server, ev); } catch (Exception e) { ChunkChange.LOG.warn("[ChunkChange] Phone chat forward failed", e); }
             }
+            try {   // gifts and follows are lines on the phone too, like the FREEFALL dropper phone
+                if (ev.type().equals("gift")) com.chunkchange.phone.PhoneFeed.gift(server, ev);
+                else if (ev.type().equals("follow")) com.chunkchange.phone.PhoneFeed.follow(server, ev);
+            } catch (Exception e) { ChunkChange.LOG.warn("[ChunkChange] Phone feed line failed", e); }
             if (!cfg.triggersEnabled || stopped) continue;
             long now = System.currentTimeMillis();
             List<TriggerEngine.Fired> fired = TRIGGERS.handle(ev, cfg.mappings, now);

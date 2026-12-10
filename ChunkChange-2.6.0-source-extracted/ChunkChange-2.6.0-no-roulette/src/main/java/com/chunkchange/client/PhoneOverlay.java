@@ -4,6 +4,7 @@ import com.chunkchange.ChunkChange;
 import com.chunkchange.phone.PhoneCallPayload;
 import com.chunkchange.phone.PhoneChatPayload;
 import com.chunkchange.phone.PhoneLayout;
+import com.chunkchange.phone.PhoneLinesPayload;
 import com.chunkchange.phone.PhoneText;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -14,6 +15,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.HumanoidArm;
@@ -23,12 +26,15 @@ import org.joml.Vector2f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * The LIVE chat phone: a HUD-layer phone held in the player's left (offhand-side) hand. There is no phone item:
- * L pulls it out (the server empties the real offhand into the inventory) and puts it away again.
- * Full-bright screen, chat on the glass, premium gift cards while raised. All state on the client main thread.
+ * the right arrow pulls it out (the server empties the real offhand into the inventory) and puts it away again; up and
+ * down arrows move the arm and phone up or down. The chat on the glass is the FREEFALL dropper phone's: full history,
+ * the wheel scrolls it, middle mouse frees the cursor to drag the text or its bar ({@link PhoneMouse}). Premium gift
+ * cards while raised. All state on the client main thread.
  */
 public final class PhoneOverlay {
     private static final long EQUIP_MS = 240, FADE_MS = 220, LIVE_WINDOW_MS = 30_000;
@@ -36,17 +42,19 @@ public final class PhoneOverlay {
     private static final int LW = PhoneLayout.LW, LH = PhoneLayout.LH;
     private static final int SX0 = 5, SY0 = 6, SX1 = LW - 5, SY1 = LH - 6;   // glass (thin bezel)
     private static final int TX = 10;                                     // text left
-    private static final int BX0 = LW - 24, BY0 = 18, BX1 = LW - 9, BY1 = 31;   // pause/play button
+    private static final int HEADER_Y0 = 17, HEADER_Y1 = 31;              // "LIVE CHAT ● LIVE" band
+    private static final int CHAT_BOTTOM = SY1 - 17, BAR_X = SX1 - 5;      // hint line under the chat
+    private static final double MOVE_PER_TICK = 0.006;                     // up/down arrows: share of screen height
     private static final int MAX_CARDS = 6;
 
     // black long sleeve matching the right arm, skin-coloured hand (flat pixel art, never a missing texture)
     private static final int SLEEVE = 0xFF141417, SLEEVE_DARK = 0xFF0B0B0D, SLEEVE_HI = 0xFF2A2A30;
     private static final int SKIN = 0xFFC8946A, SKIN_DARK = 0xFFA4724C, SKIN_HI = 0xFFDBA97F;
 
-    private static final class Line {
-        final String user, text; final int color; List<FormattedCharSequence> rows; float rowsScale;
-        Line(String user, String text, int color) { this.user = user; this.text = text; this.color = color; }
-    }
+    private record Row(FormattedCharSequence text, boolean first) { }
+    private static List<Row> rows = List.of();
+    private static int rowsVersion = -1, rowsWidth = -1, contentHeight, chatTop = 35;
+    private static float rowsScale = -1;
     private static final class Card {
         final PhoneCallPayload p; final String amount, sent; long start;
         Card(PhoneCallPayload p) {
@@ -56,10 +64,10 @@ public final class PhoneOverlay {
         }
     }
 
-    private static final PhoneText.Feed<Line> FEED = new PhoneText.Feed<>(ClientSettings.chatHistory());
     private static final ArrayDeque<Card> CARDS = new ArrayDeque<>();
     private static final float[] POSE = new float[4];
-    private static KeyMapping toggleKey, pauseKey, clickKey;
+    private static KeyMapping toggleKey, upKey, downKey;
+    private static boolean moved;
     private static KeyMapping[] vanillaClash;
     private static boolean raisedFlag, leftHand = true;
     private static volatile boolean raiseOnJoin;
@@ -86,16 +94,24 @@ public final class PhoneOverlay {
     public static void init() {
         KeyMapping.Category cat = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath(ChunkChange.MOD_ID, "main"));
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT, cat));
-        pauseKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone_pause", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, cat));
-        clickKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone_click", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, cat));
+        upKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone_up", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UP, cat));
+        downKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.chunkchange.phone_down", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_DOWN, cat));
         com.chunkchange.phone.PhoneItem.clientToggle = () -> setRaised(!raisedFlag);
     }
 
+    /** A chat line from a server before 2.6.15 (no history, chat only). */
     public static void accept(PhoneChatPayload p) {
-        FEED.add(new Line(p.user(), p.text(), PhoneText.colorFor(p.user())));
+        PhoneChatView.accept(PhoneLinesPayload.APPEND, List.of(new PhoneLinesPayload.Line(PhoneLinesPayload.CHAT, p.user(), p.text(), 0)));
         lastMsgMs = System.currentTimeMillis();
-        if (!FEED.paused()) fadeStart = lastMsgMs;
     }
+
+    /** The dropper-phone feed: history on join, then each chat, gift and follow line. */
+    public static void accept(PhoneLinesPayload p) {
+        PhoneChatView.accept(p.op(), p.lines());
+        if (!p.lines().isEmpty()) lastMsgMs = System.currentTimeMillis();
+    }
+
+    public static boolean raised() { return raisedFlag; }
 
     /** Premium gift: a card on the raised phone only (when lowered, the existing alert overlay already shows it). */
     public static void ring(PhoneCallPayload p) {
@@ -117,11 +133,6 @@ public final class PhoneOverlay {
             ClientPlayNetworking.send(new com.chunkchange.phone.PhoneEquipPayload(out));
     }
 
-    public static void togglePause() {
-        FEED.setPaused(!FEED.paused());
-        fadeStart = System.currentTimeMillis();   // resume: one soft fade to the newest, no replay of the queue
-    }
-
     public static boolean visible() { return SHOWN.get() > 0.001f; }
 
     /** On join: the phone comes out as soon as the player exists and the server takes the equip packet. */
@@ -137,17 +148,24 @@ public final class PhoneOverlay {
             if (!raisedFlag) setRaised(true);
         }
         while (toggleKey.consumeClick()) { setRaised(!raisedFlag); pressed = true; }
-        while (pauseKey.consumeClick()) { togglePause(); pressed = true; }
         if (pressed) {
             if (vanillaClash == null) vanillaClash = new KeyMapping[]{mc.options.keyAdvancements, mc.options.keySocialInteractions};
             for (KeyMapping k : vanillaClash) {
-                if (k.same(toggleKey) || k.same(pauseKey)) while (k.consumeClick()) { }
+                if (k.same(toggleKey)) while (k.consumeClick()) { }
             }
         }
         leftHand = mc.options.mainHand().get() == HumanoidArm.RIGHT;
-        while (clickKey.consumeClick()) {
-            if (raisedFlag && mc.screen == null) mc.setScreen(new PhoneScreen());
+        // Up / down arrows (held) move the arm and phone; the spot is saved when the key is let go.
+        while (upKey.consumeClick()) { }
+        while (downKey.consumeClick()) { }
+        if (raisedFlag && mc.screen == null && mc.player != null && (upKey.isDown() != downKey.isDown())) {
+            ClientSettings.setPhoneY((float) (ClientSettings.phoneY() + (upKey.isDown() ? -MOVE_PER_TICK : MOVE_PER_TICK)), false);
+            moved = true;
+        } else if (moved) {
+            moved = false;
+            ClientSettings.setPhoneY(ClientSettings.phoneY(), true);
         }
+        PhoneMouse.tick(mc);
         if (raisedFlag && mc.player != null && !mc.player.getOffhandItem().isEmpty() && now - equipAt > 1000) {
             equipAt = now;
             sendEquip(true);   // something landed in the left hand while the phone is out: back to the inventory
@@ -156,7 +174,8 @@ public final class PhoneOverlay {
     }
 
     public static void clear() {
-        FEED.clear();
+        PhoneChatView.reset();
+        PhoneMouse.leaveCursor();
         CARDS.clear();
         raisedFlag = false;
         raiseOnJoin = false;
@@ -177,6 +196,8 @@ public final class PhoneOverlay {
         for (int i = 0; i < n; i++) {
             String[] m = s[i % s.length];
             accept(new PhoneChatPayload(m[0], PhoneText.clean(m[1] + (i >= s.length ? " #" + (i + 1) : ""), PhoneText.MAX_TEXT)));
+            if (i % 5 == 2) PhoneChatView.accept(PhoneLinesPayload.APPEND, List.of(new PhoneLinesPayload.Line(PhoneLinesPayload.GIFT, m[0], "Rose x5", 5)));
+            if (i % 7 == 4) PhoneChatView.accept(PhoneLinesPayload.APPEND, List.of(new PhoneLinesPayload.Line(PhoneLinesPayload.FOLLOW, m[0], "", 0)));
         }
         if (!raisedFlag) setRaised(true);
         return n;
@@ -224,11 +245,13 @@ public final class PhoneOverlay {
         return new Vector2f((dx * c - dy * sn) / p[2] + LW / 2f, (dx * sn + dy * c) / p[2] + LH / 2f);
     }
 
-    static boolean clickAt(double mx, double my, int gw, int gh) {
-        if (!visible()) return false;
-        Vector2f l = toLocal(mx, my, gw, gh);
-        if (l.x >= BX0 - 3 && l.x <= BX1 + 3 && l.y >= BY0 - 3 && l.y <= BY1 + 3) { togglePause(); return true; }
-        return false;
+    // chat geometry in phone units (the dropper phone's layout on this phone's glass)
+    static boolean onChat(double x, double y) { return x >= SX0 && x < SX1 && y >= chatTop && y < CHAT_BOTTOM; }
+    static boolean onBar(double x, double y) { return x >= BAR_X - 3 && x < BAR_X + 5 && y >= chatTop && y < CHAT_BOTTOM; }
+    static double maxScroll() { return Math.max(0, contentHeight - (CHAT_BOTTOM - chatTop)); }
+    static void jumpBar(double y) {
+        double f = 1 - Math.max(0, Math.min(1, (y - chatTop) / Math.max(1, CHAT_BOTTOM - chatTop)));
+        PhoneChatView.setScroll(f * maxScroll(), maxScroll());
     }
 
     // ------------------------------------------------------------------ render
@@ -237,6 +260,7 @@ public final class PhoneOverlay {
         if (SHOWN.get() <= 0.001f) return;   // hidden: no work
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
+        PhoneMouse.frame();
         float[] p = pose(g.guiWidth(), g.guiHeight());
         boolean slim = mc.player.getSkin().model() == PlayerModelType.SLIM;
         drawArm(g, p, slim);   // sleeve + wrist, behind the phone
@@ -328,77 +352,118 @@ public final class PhoneOverlay {
         g.fill(LW / 2 + 8, 10, LW / 2 + 9, 11, 0xFF7A9BF0);
         g.fill(LW / 2 - 18, LH - 10, LW / 2 + 18, LH - 8, 0xFFD7DBE6); // home indicator
 
-        // status row: red LIVE pill + pause/play button
+        // header: LIVE CHAT ● LIVE (the dropper phone's), red while no chat came in for a while
         boolean live = lastMsgMs > 0 && now - lastMsgMs < LIVE_WINDOW_MS;
-        boolean blink = (now / 600) % 2 == 0;
-        g.fill(TX, 18, TX + 33, 31, live ? 0xFFFE2C55 : 0xFF8A2238);
-        g.fill(TX + 3, 23, TX + 7, 27, live && blink ? 0xFFFFFFFF : 0xFFFFB3C2);
-        g.drawString(font, "LIVE", TX + 10, 21, 0xFFFFFFFF, false);
-        boolean paused = FEED.paused();
-        int btn = paused ? 0xFFFFD34A : 0xFF2E3448;
-        g.fill(BX0 + 1, BY0, BX1 - 1, BY1, btn);
-        g.fill(BX0, BY0 + 1, BX1, BY1 - 1, btn);
-        if (paused) {   // play triangle
-            for (int i = 0; i < 5; i++) g.fill(BX0 + 5 + i, BY0 + 2 + i, BX0 + 6 + i, BY1 - 2 - i, 0xFF141414);
-        } else {        // pause bars
-            g.fill(BX0 + 4, BY0 + 3, BX0 + 6, BY1 - 3, 0xFFFFFFFF);
-            g.fill(BX0 + 9, BY0 + 3, BX0 + 11, BY1 - 3, 0xFFFFFFFF);
-        }
+        g.fill(SX0, HEADER_Y0, SX1, HEADER_Y1, 0xFF161A24);
+        Component title = Component.literal("LIVE CHAT").withStyle(Style.EMPTY.withBold(true));
+        g.drawString(font, title, TX, HEADER_Y0 + 3, 0xFFFFB627, false);
+        int dot = TX + font.width(title) + 5;
+        int liveColor = live ? 0xFF3BE36B : 0xFF8A93A6;
+        g.fill(dot, HEADER_Y0 + 5, dot + 4, HEADER_Y0 + 9, liveColor);
+        g.drawString(font, "LIVE", dot + 6, HEADER_Y0 + 3, liveColor, false);
 
-        int top = 35;
+        int top = HEADER_Y1 + 3;
         if (StrongholdHud.tikStatus() == 2) {   // TikFinity socket enabled but not connected
             g.fill(SX0 + 2, top - 1, SX1 - 2, top + 10, 0xFF3A1018);
             g.drawString(font, "TikFinity offline", TX, top + 1, 0xFFFF8A9A, false);
             top += 13;
         }
-        if (paused) {
-            g.fill(SX0 + 2, top - 1, SX1 - 2, top + 12, 0xFFFFD34A);
-            int n = FEED.unread();
-            g.drawString(font, n > 0 ? "PAUSED  +" + n + " new" : "PAUSED", TX, top + 2, 0xFF1A1400, false);
-            top += 16;
-        }
-        int bottom = SY1 - 8;
-        if (!CARDS.isEmpty() && drawCard(g, font, top, bottom, now)) return;
-        if (FEED.isEmpty()) {
-            g.drawString(font, "Waiting for chat...", TX, top + 6, 0xFF9AA0B4, false);
+        chatTop = top;
+        // hint under the chat
+        boolean cursor = PhoneMouse.cursor();
+        String hint = cursor ? "drag to scroll · MMB done" : "wheel scroll · MMB cursor";
+        float hs = Math.min(1f, (SX1 - SX0 - 6) / (float) Math.max(1, font.width(hint)));
+        g.pose().pushMatrix();
+        g.pose().translate(LW / 2f - font.width(hint) * hs / 2f, CHAT_BOTTOM + 3);
+        g.pose().scale(hs, hs);
+        g.drawString(font, hint, 0, 0, cursor ? 0xFFFFD23F : 0xFF8A93A6, false);
+        g.pose().popMatrix();
+        if (!CARDS.isEmpty() && drawCard(g, font, top, CHAT_BOTTOM, now)) return;
+        drawMessages(g, font, top, CHAT_BOTTOM);
+    }
+
+    /** The dropper phone's chat: newest at the bottom, the wheel / a drag moves the view up, a bar and "N new". */
+    private static void drawMessages(GuiGraphics g, Font font, int top, int bottom) {
+        float ts = ClientSettings.chatScale();
+        int textW = Math.round((BAR_X - 3 - TX) / ts);
+        rebuild(font, textW, ts);
+        int viewH = bottom - top;
+        double max = Math.max(0, contentHeight - viewH);
+        PhoneChatView.setScroll(PhoneChatView.scroll(), max);
+        if (rows.isEmpty()) {
+            g.drawCenteredString(font, "waiting for chat…", LW / 2, top + viewH / 2 - 4, 0xFF6E7687);
             return;
         }
-
-        // newest at the bottom; as many whole comments as fit; wrapping cached per line and font size
-        float ts = ClientSettings.chatScale();
-        int tw = Math.round((SX1 - SX0 - 10) / ts);
-        float fade = Math.min(1f, (now - fadeStart) / (float) FADE_MS);
-        int lineH = Math.round(10 * ts), gap = Math.round(5 * ts);
-        int liveLines = 3;   // long comments: 3 lines while live, full while paused
-        float cy = bottom;
-        boolean first = true;
-        for (Line l : FEED.shown(PhoneText.MAX_MESSAGES)) {
-            if (l.rows == null || l.rowsScale != ts) {
-                Component c = Component.literal(l.user).withColor(l.color)
-                        .append(Component.literal("  " + l.text).withColor(0xFFFFFF));
-                l.rows = font.split(c, tw);
-                l.rowsScale = ts;
+        g.enableScissor(SX0, top, SX1, bottom);
+        float lineH = rowHeight(font, ts);
+        // Newest at the bottom; scroll moves the view up.
+        float y = (float) (bottom - contentHeight + PhoneChatView.scroll());
+        for (Row r : rows) {
+            if (r.first) y += 2;
+            if (y + lineH >= top && y <= bottom) {
+                g.pose().pushMatrix();
+                g.pose().translate(TX, y);
+                g.pose().scale(ts, ts);
+                g.drawString(font, r.text, 0, 0, 0xFFFFFFFF, false);
+                g.pose().popMatrix();
             }
-            boolean cut = !paused && l.rows.size() > liveLines;
-            List<FormattedCharSequence> rows = cut ? l.rows.subList(0, liveLines) : l.rows;
-            int h = rows.size() * lineH;
-            if (cy - h - gap < top) break;
-            cy -= h + gap;
-            int alpha = first && fade < 1f ? Math.max(0x20, Math.round(255 * fade)) : 255;
-            float slide = first && fade < 1f ? (1f - fade) * 8f : 0f;
-            int y0 = Math.round(cy + slide);
-            g.fill(SX0 + 2, y0 - 2, SX1 - 2, y0 + h + 1, (Math.round(alpha * 0.92f) << 24) | 0x0C1120);
-            g.fill(SX0 + 2, y0 - 2, SX0 + 4, y0 + h + 1, (alpha << 24) | (l.color & 0xFFFFFF));   // name-colour accent
-            g.pose().pushMatrix();
-            g.pose().translate(TX, y0);
-            g.pose().scale(ts, ts);
-            for (int i = 0; i < rows.size(); i++) {
-                g.drawString(font, rows.get(i), 0, i * 10, (alpha << 24) | 0xFFFFFF, true);
-            }
-            if (cut) g.drawString(font, "…", Math.min(font.width(rows.get(liveLines - 1)) + 1, tw - 6), (liveLines - 1) * 10, (alpha << 24) | 0xB8C0D8, true);
-            g.pose().popMatrix();
-            first = false;
+            y += lineH;
         }
+        g.disableScissor();
+        if (max > 0) {
+            int barH = Math.max(12, (int) (viewH * (viewH / (double) contentHeight)));
+            int barY = (int) Math.round(top + (viewH - barH) * (1 - PhoneChatView.scroll() / max));
+            g.fill(BAR_X, top, BAR_X + 2, bottom, 0x40FFFFFF);
+            g.fill(BAR_X, barY, BAR_X + 2, barY + barH, 0xC0FFFFFF);
+        }
+        if (PhoneChatView.unseen() > 0 && PhoneChatView.scroll() > 0) {
+            String s = PhoneChatView.unseen() + " new ↓";
+            int pw = font.width(s) + 8, px = (LW - pw) / 2, py = bottom - 13;
+            g.fill(px, py, px + pw, py + 11, 0xE0FF3D6E);
+            g.drawString(font, s, px + 4, py + 2, 0xFFFFFFFF, false);
+        }
+    }
+
+    private static float rowHeight(Font font, float ts) { return (font.lineHeight + 1) * ts; }
+
+    private static void rebuild(Font font, int width, float ts) {
+        int v = PhoneChatView.version();
+        if (v == rowsVersion && width == rowsWidth && ts == rowsScale) return;
+        List<Row> out = new ArrayList<>();
+        float lineH = rowHeight(font, ts), height = 0;
+        for (PhoneLinesPayload.Line l : PhoneChatView.lines()) {
+            MutableComponent c;
+            switch (l.kind()) {
+                case PhoneLinesPayload.GIFT -> {
+                    c = Component.literal("✦ ").withColor(0xFFC83D);
+                    c.append(Component.literal(l.user()).withStyle(Style.EMPTY.withBold(true).withColor(0xFFC83D)));
+                    c.append(Component.literal(" sent ").withColor(0xFFE27A));
+                    c.append(Component.literal(l.text()).withStyle(Style.EMPTY.withBold(true).withColor(0xFF6BE0)));
+                    if (l.coins() > 0) c.append(Component.literal(" (" + l.coins() + " coins)").withColor(0x6FE3FF));
+                }
+                case PhoneLinesPayload.FOLLOW -> {
+                    c = Component.literal("+ ").withColor(0x5BE37D);
+                    c.append(Component.literal(l.user()).withColor(0x5BE37D));
+                    c.append(Component.literal(" followed").withColor(0x9AA3B5));
+                }
+                default -> {
+                    c = Component.literal(l.user()).withColor(0x5FD7FF);
+                    c.append(Component.literal(": ").withColor(0x9AA3B5));
+                    c.append(Component.literal(l.text()).withColor(0xFFFFFF));
+                }
+            }
+            boolean first = true;
+            for (FormattedCharSequence seq : font.split(c, width)) {
+                out.add(new Row(seq, first));
+                height += lineH + (first ? 2 : 0);
+                first = false;
+            }
+        }
+        rows = out;
+        contentHeight = Math.round(height);
+        rowsVersion = v;
+        rowsWidth = width;
+        rowsScale = ts;
     }
 
     /** Premium gift card with an animated gold border, short entrance and exit. @return false once it expired. */

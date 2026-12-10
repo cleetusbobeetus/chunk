@@ -45,4 +45,15 @@ class PhoneLayoutTest {
         assertTrue(PhoneChat.firstTime("", "alice", "hello", t + 10_000));       // genuinely repeated later
         assertTrue(PhoneChat.firstTime("m2", "bob", "hello", t + 20));
     }
+
+    @Test
+    void upAndDownArrowsMoveTheWholePhoneVertically() {   // the offset is applied after the fit, so it always moves
+        float[] mid = PhoneLayout.pose(960, 540, 1f, 1f, 0.03f, 0f, 1f, -1.5f, -1);
+        float[] up = PhoneLayout.pose(960, 540, 1f, 1f, 0.03f, -0.2f, 1f, -1.5f, -1);
+        float[] down = PhoneLayout.pose(960, 540, 1f, 1f, 0.03f, 0.2f, 1f, -1.5f, -1);
+        assertEquals(mid[1] - 0.2f * 540, up[1], 0.01f);
+        assertEquals(mid[1] + 0.2f * 540, down[1], 0.01f);
+        assertEquals(mid[0], up[0], 0.001f);
+        assertEquals(mid[2], up[2], 0.0001f);
+    }
 }

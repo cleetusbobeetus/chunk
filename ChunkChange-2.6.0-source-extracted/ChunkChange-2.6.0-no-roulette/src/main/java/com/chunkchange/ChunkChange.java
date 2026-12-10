@@ -36,6 +36,8 @@ public class ChunkChange implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(RngPayload.TYPE, RngPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(com.chunkchange.alert.AlertPayload.TYPE, com.chunkchange.alert.AlertPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(com.chunkchange.phone.PhoneChatPayload.TYPE, com.chunkchange.phone.PhoneChatPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.chunkchange.phone.PhoneLinesPayload.TYPE, com.chunkchange.phone.PhoneLinesPayload.CODEC);
+        ServerPlayConnectionEvents.JOIN.register((h, sender, s) -> com.chunkchange.phone.PhoneFeed.join(h.getPlayer()));
         PayloadTypeRegistry.playS2C().register(com.chunkchange.phone.PhoneCallPayload.TYPE, com.chunkchange.phone.PhoneCallPayload.CODEC);
         com.chunkchange.phone.PhoneItem.register();
         PayloadTypeRegistry.playS2C().register(com.chunkchange.stronghold.StrongholdPayload.TYPE, com.chunkchange.stronghold.StrongholdPayload.CODEC);

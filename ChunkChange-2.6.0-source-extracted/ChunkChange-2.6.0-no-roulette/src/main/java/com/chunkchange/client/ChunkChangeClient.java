@@ -30,6 +30,8 @@ public class ChunkChangeClient implements ClientModInitializer {
                 (payload, context) -> AlertOverlay.accept(payload.json()));
         ClientPlayNetworking.registerGlobalReceiver(com.chunkchange.phone.PhoneChatPayload.TYPE,
                 (payload, context) -> PhoneOverlay.accept(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.chunkchange.phone.PhoneLinesPayload.TYPE,
+                (payload, context) -> PhoneOverlay.accept(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.chunkchange.phone.PhoneCallPayload.TYPE,
                 (payload, context) -> PhoneOverlay.ring(payload));
         PhoneOverlay.init();
