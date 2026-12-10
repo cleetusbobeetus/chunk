@@ -421,12 +421,15 @@ public final class GameManager {
 
     /**
      * Events that act on the target player (or the nuke's spot on the target) wait for a respawn instead of
-     * running into a dead player and doing nothing. kill_player is excluded: killing a dead player is pointless.
+     * running into a dead player and doing nothing (disasters included). kill_player is excluded: killing a dead player is pointless.
      */
     static boolean needsLivingTarget(String eventId) {
         if ("nuke".equals(eventId)) return true;
         EventCatalog.Def d = EventCatalog.get(eventId);
-        if (d == null || d.disaster() || "kill_player".equals(eventId)) return false;
+        if (d == null || "kill_player".equals(eventId)) return false;
+        // Every disaster (Black Hole, Wither Storm, meteors...) runs at the target: a gift that lands while the streamer
+        // is dead waits for the respawn instead of failing with "no living target player".
+        if (d.disaster()) return true;
         return "target".equals(d.defaults().get("who"));
     }
 

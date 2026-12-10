@@ -122,8 +122,7 @@ public final class BlackHoleDestroyer {
          LevelChunk chunk = level.getChunkSource().getChunkNow(bx >> 4, bz >> 4);
          if (chunk == null) continue;
          int topY = chunk.getHeight(Types.MOTION_BLOCKING, bx & 15, bz & 15);
-         // a bowl under the hole (it floats ~6 blocks up), never an endless shaft
-         if (topY < level.getMinY() || Math.abs(topY + 0.5 - hole.pos.y) > reach + 6.0) continue;
+         if (topY < level.getMinY()) continue;
          BlockPos top = new BlockPos(bx, topY, bz);
          BlockState st = chunk.getBlockState(top);
          if (st.isAir() || st.getBlock() instanceof LiquidBlock || st.getDestroySpeed(level, top) < 0.0F) continue;

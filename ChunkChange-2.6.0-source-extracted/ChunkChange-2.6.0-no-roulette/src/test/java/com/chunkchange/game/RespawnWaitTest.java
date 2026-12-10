@@ -19,9 +19,17 @@ class RespawnWaitTest {
     }
 
     @Test
-    void killAndGroupEventsDoNotWait() {
+    void disastersWaitForRespawn() {
+        // A disaster needs a living target to run (run() fails "no living target player"): a gift during death waits.
+        assertTrue(GameManager.needsLivingTarget("black_hole"));
+        assertTrue(GameManager.needsLivingTarget("wither_storm"));
+        assertTrue(GameManager.needsLivingTarget("gravity_chaos"));
+        assertTrue(GameManager.needsLivingTarget("meteor_shower"));
+    }
+
+    @Test
+    void killAndUnknownEventsDoNotWait() {
         assertFalse(GameManager.needsLivingTarget("kill_player"));
-        assertFalse(GameManager.needsLivingTarget("gravity_chaos"));   // disaster, who=all
         assertFalse(GameManager.needsLivingTarget("does_not_exist"));
         assertFalse(GameManager.needsLivingTarget(null));
     }

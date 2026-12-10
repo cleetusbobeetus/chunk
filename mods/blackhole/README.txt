@@ -1,4 +1,4 @@
-BLACK HOLE 2.1.0 - Fabric 1.21.10 mod
+BLACK HOLE 2.1.1 - Fabric 1.21.10 mod
 ================================
 
 IMPORTANT: this mod goes on the SERVER *and* in EVERY PLAYER'S GAME.
@@ -8,7 +8,7 @@ and draws the black hole. A player without it won't be pulled or see it properly
 INSTALL ON THE SERVER
 1. Stop the server.
 2. Put both files from "mods" in the server's mods folder:
-     blackhole-fabric-2.1.0+1.21.10.jar
+     blackhole-fabric-2.1.1+1.21.10.jar
      fabric-api-0.138.4+1.21.10.jar   (skip it if the server already has Fabric API for 1.21.10)
 3. Put "config/blackhole.json" in the server's config folder (replace the old one if there is one).
 4. Start the server.
@@ -21,10 +21,10 @@ INSTALL IN EACH PLAYER'S GAME (and for singleplayer)
 
 Needs Minecraft 1.21.10 with the Fabric loader (0.16 or newer) and Fabric API.
 
-WHAT CHANGED IN 2.1.0
+WHAT CHANGED IN 2.1.x
   The blocks you see flying into the hole are the real ones: the server takes each block out of the world the
-  moment it starts flying (2.0.0 flew copies while the real block stayed put). The pull digs a bowl under the
-  hole, not an endless shaft. Source: mods/blackhole/source (decompiled from 2.0.0, Mojang names; build with
+  moment it starts flying (2.0.0 flew copies while the real block stayed put). Everything else (size, growth, pull
+  radius, hunting, killing, the hole staying after it feeds) and the tuned config are exactly 2.0.0. Source: mods/blackhole/source (decompiled from 2.0.0, Mojang names; build with
   "gradlew build", JDK 21). Server and players need 2.1.0 together (the launcher installs both).
 
 RNG WHEEL (ChunkChange mod)
