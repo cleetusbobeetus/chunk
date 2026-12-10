@@ -8,6 +8,7 @@ import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,10 +32,16 @@ public class WorldRegen implements ModInitializer {
         }
         LOG.warn("[WorldRegen] restart requested by {} ({})", ctx.getSource().getTextName(), reset ? "fresh world" : "world kept");
         ctx.getSource().sendSuccess(() -> Component.literal(reset
-                ? "Restarting with a FRESH world (new overworld, nether, end). Back in about 10 seconds."
-                : "Restarting with the world kept. Back in about 10 seconds."), true);
+                ? "Restarting with a FRESH world (new overworld, nether, end). Back in about 15 seconds."
+                : "Restarting with the world kept. Back in about 15 seconds."), true);
         MinecraftServer server = ctx.getSource().getServer();
-        server.execute(() -> server.halt(false));
+        server.execute(() -> {
+            // Kick everyone first so they see a clear message instead of a dropped connection.
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                p.connection.disconnect(Component.literal("You lost ya freakin chudd.. rejoin in 15 seconds"));
+            }
+            server.halt(false);
+        });
         return 1;
     }
 
