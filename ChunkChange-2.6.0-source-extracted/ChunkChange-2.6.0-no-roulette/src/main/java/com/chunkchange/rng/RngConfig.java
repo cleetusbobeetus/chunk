@@ -19,11 +19,11 @@ public final class RngConfig {
 
     /** CS:GO-style rarity tiers, lowest to highest. */
     public static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "LEGENDARY", "MYTHIC");
-    public static final int CONFIG_VERSION = 3;
+    public static final int CONFIG_VERSION = 4;
 
-    /** The four big events (owner, 2026-12-09): each one lands on exactly 0.75% of spins. */
+    /** The four big events (owner, 2026-12-09): 4% of spins together, exactly 1% each. */
     public static final List<String> BIG_FOUR = List.of("nuke", "wither_storm", "black_hole", "goku");
-    public static final double BIG_FOUR_CHANCE = 0.0075;
+    public static final double BIG_FOUR_CHANCE = 0.01;
 
     /**
      * Turns the BIG_FOUR on and sets their weights so each one has exactly BIG_FOUR_CHANCE of the enabled total,
@@ -186,7 +186,7 @@ public final class RngConfig {
         l.add(new Outcome("super_speed", "SUPER SPEED", Kind.HELPFUL, true, "minecraft:sugar", "effect", 30, "effect", "minecraft:speed", "seconds", "20", "level", "4").r("", "{USER} GAVE YOU SUPER SPEED!"));
         l.add(new Outcome("god_mode", "GOD MODE", Kind.RARE, true, "minecraft:beacon", "god_mode", 15, "seconds", "20").r("LEGENDARY", "{USER} GAVE YOU GOD MODE!"));
         l.add(new Outcome("time_rewind", "TIME REWIND", Kind.HELPFUL, true, "minecraft:clock", "time_rewind", 15, "seconds", "10").r("RARE", "{USER} REWOUND TIME!"));
-        pinBigFour(l);   // nuke, wither storm, black hole and goku: 0.75% each
+        pinBigFour(l);   // nuke, wither storm, black hole and goku: 1% each, 4% together
         return l;
     }
 
@@ -327,16 +327,16 @@ public final class RngConfig {
             fixes.add("upgraded RNG config to v2: weights x10, " + added + " new outcomes added (chaos/helpful balance kept)");
             configVersion = 2;
         }
-        if (configVersion < 3) {
-            // v3: nuke, wither storm, black hole and goku are on the wheel at exactly 0.75% each (owner, 2026-12-09).
+        if (configVersion < 4) {
+            // v3/v4: nuke, wither storm, black hole and goku are on the wheel at 1% each, 4% together (owner, 2026-12-09).
             for (String id : BIG_FOUR) {
                 boolean have = false;
                 for (Outcome o : outcomes) if (o != null && id.equalsIgnoreCase(o.id)) { have = true; break; }
                 if (!have) for (Outcome d : defaultOutcomes()) if (id.equals(d.id)) outcomes.add(d);
             }
             pinBigFour(outcomes);
-            fixes.add("upgraded RNG config to v3: nuke, wither storm, black hole and goku at 0.75% each");
-            configVersion = 3;
+            fixes.add("upgraded RNG config to v4: nuke, wither storm, black hole and goku at 1% each (4% together)");
+            configVersion = 4;
         }
         if (outcomes.size() > 100) { outcomes = new ArrayList<>(outcomes.subList(0, 100)); fixes.add("outcomes capped at 100"); }
         Set<String> ids = new LinkedHashSet<>();
