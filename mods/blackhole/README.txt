@@ -25,7 +25,7 @@ WHAT CHANGED IN 2.1.x
   The blocks you see flying into the hole are the real ones: the server takes each block out of the world the
   moment it starts flying (2.0.0 flew copies while the real block stayed put). Everything else (size, growth, pull
   radius, hunting, killing, the hole staying after it feeds) and the tuned config are exactly 2.0.0. Source: mods/blackhole/source (decompiled from 2.0.0, Mojang names; build with
-  "gradlew build", JDK 21). Server and players need 2.1.0 together (the launcher installs both).
+  "gradlew build", JDK 21). Server and players need 2.1.x together (the launcher installs both).
 
 RNG WHEEL (ChunkChange mod)
   When ChunkChange is on the server, its BLACK HOLE wheel outcome (event black_hole) spawns this mod's
