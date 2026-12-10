@@ -1,0 +1,390 @@
+package com.worldregen;
+
+import com.worldregen.mixin.StatsCounterAccessor;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementProgress;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerAdvancements;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
+import net.minecraft.world.level.storage.LevelData;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Instant fresh worlds: /worldregen restart moves everyone to an untouched part of the world, around a stronghold no
+ * earlier round used, and resets every player and the End. No server restart, no kick: it takes one tick.
+ *
+ * The next round's spawn is found and loaded in the background beforehand (chunks are generated asynchronously, never
+ * on the server thread), so the round starts on terrain that is already there.
+ *
+ * State (round number and the strongholds rounds used) lives in the world folder, so a new seed at server start begins
+ * again at round 0.
+ */
+public final class InstantRegen {
+    static final String TAG_PREFIX = "worldregen_r";
+    static final String STATE_FILE = "worldregen-rounds.txt";
+    /** Chunks kept loaded around the prepared spawn (radius), so players arrive on finished terrain. */
+    static final int READY_CHUNKS = 3;
+    /** Ticks after server start before the next round is prepared (the start itself is busy enough). */
+    static final int FIRST_PREPARE_DELAY = 200;
+    /** Ticks after a round before the following one is prepared. */
+    static final int NEXT_PREPARE_DELAY = 200;
+    /** Ticks the old ready area stays loaded after a round starts (players are there by then). */
+    static final int RELEASE_DELAY = 600;
+    /** A requested round waits this long for the ready spawn before falling back to a server restart. */
+    static final int WAIT_LIMIT = 1200;
+
+    // Round state (loaded at server start).
+    private static int round;
+    private static final List<long[]> used = new ArrayList<>();
+    private static final List<long[]> skipped = new ArrayList<>();
+
+    // Background preparation.
+    private static int prepareIn = -1;
+    private static long[] searchHold;
+    private static List<int[]> searchPoints;
+    private static int searchIndex;
+    private static boolean waiting;
+    private static BlockPos readySpawn;
+    private static long[] readyHold;
+    private static final List<ChunkPos> readyForced = new ArrayList<>();
+    private static final List<ChunkPos> releaseForced = new ArrayList<>();
+    private static int releaseIn = -1;
+
+    // A requested round that is waiting for the ready spawn.
+    private static String requestedBy;
+    private static int requestedTicks;
+    private static Runnable fallback;
+
+    private InstantRegen() {}
+
+    // ------------------------------------------------------------------ lifecycle
+
+    /** After the server started and SpawnPlacer placed the spawn: load the round state and plan the next round. */
+    public static void onServerStarted(MinecraftServer server) {
+        round = 0;
+        used.clear();
+        skipped.clear();
+        readySpawn = null;
+        readyHold = null;
+        readyForced.clear();
+        releaseForced.clear();
+        searchHold = null;
+        requestedBy = null;
+        loadState(server);
+        // The stronghold of the current round counts as used.
+        ServerLevel level = server.overworld();
+        List<long[]> holds = holds(level);
+        BlockPos spawn = level.getRespawnData().pos();
+        long[] current = nearest(holds, spawn.getX(), spawn.getZ());
+        if (current != null && !RegenMath.contains(used, current)) {
+            used.add(current);
+            saveState(server);
+        }
+        prepareIn = FIRST_PREPARE_DELAY;
+    }
+
+    public static void tick(MinecraftServer server) {
+        EndReset.tick(server);
+        if (prepareIn > 0 && --prepareIn == 0) startSearch(server);
+        if (searchHold != null && !waiting) tryNextPoint(server);
+        if (releaseIn > 0 && --releaseIn == 0) {
+            ServerLevel level = server.overworld();
+            for (ChunkPos c : releaseForced) level.setChunkForced(c.x, c.z, false);
+            releaseForced.clear();
+        }
+        if (requestedBy != null) {
+            if (readySpawn != null) {
+                String by = requestedBy;
+                requestedBy = null;
+                start(server, by);
+            } else if (++requestedTicks >= WAIT_LIMIT) {
+                WorldRegen.LOG.warn("[WorldRegen] no fresh area was ready in time; restarting the server for a fresh world instead");
+                requestedBy = null;
+                if (fallback != null) fallback.run();
+            }
+        }
+    }
+
+    /**
+     * Starts a fresh round now if the next area is ready, otherwise as soon as it is (then {@code fallbackRestart} runs
+     * if it never gets ready). Returns true when the round started right away.
+     */
+    public static boolean request(MinecraftServer server, String by, Runnable fallbackRestart) {
+        if (readySpawn != null) {
+            start(server, by);
+            return true;
+        }
+        requestedBy = by;
+        requestedTicks = 0;
+        fallback = fallbackRestart;
+        if (searchHold == null) prepareIn = 1;   // nothing being prepared: start now
+        return false;
+    }
+
+    /** True while a requested round waits for its area (so repeated triggers start one round, not many). */
+    public static boolean pending() { return requestedBy != null; }
+
+    /** Players who were offline during a round get the fresh start when they join. */
+    public static void onJoin(ServerPlayer p, MinecraftServer server) {
+        String tag = TAG_PREFIX + round;
+        if (round > 0 && !p.getTags().contains(tag)) {
+            ServerLevel level = server.overworld();
+            BlockPos spawn = level.getRespawnData().pos();
+            resetPlayer(p, level, spawn);
+            WorldRegen.LOG.info("[WorldRegen] {} joined after a fresh round; they start fresh at spawn", p.getGameProfile().name());
+        }
+        retag(p, tag);
+    }
+
+    // ------------------------------------------------------------------ the round
+
+    private static void start(MinecraftServer server, String by) {
+        ServerLevel level = server.overworld();
+        BlockPos spawn = readySpawn;
+        long[] hold = readyHold;
+        readySpawn = null;
+        readyHold = null;
+
+        round++;
+        used.add(hold);
+        saveState(server);
+
+        // World: spawn, morning, clear weather.
+        level.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, spawn, 0.0F, 0.0F));
+        level.setDayTime(0);
+        level.setWeatherParameters(12000, 0, false, false);
+
+        // Everyone online: fresh player at the new spawn.
+        String tag = TAG_PREFIX + round;
+        for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
+            resetPlayer(p, level, spawn);
+            retag(p, tag);
+            p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 50, 15));
+            p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("FRESH WORLD")));
+            p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("Find the stronghold!")));
+        }
+
+        // Mobs, items and bosses left behind around the old area go (nothing near the new spawn is touched).
+        clearLeftovers(level, spawn);
+        ServerLevel nether = server.getLevel(Level.NETHER);
+        if (nether != null) clearLeftovers(nether, null);
+
+        // The End gets a fresh dragon fight in the background.
+        EndReset.begin(server);
+
+        // The ready area stays loaded a little longer, then the next round is prepared.
+        releaseForced.addAll(readyForced);
+        readyForced.clear();
+        releaseIn = RELEASE_DELAY;
+        prepareIn = NEXT_PREPARE_DELAY;
+
+        WorldRegen.LOG.warn("[WorldRegen] fresh round {} started by {}: spawn {} ({} blocks from the stronghold at {}, {})",
+                round, by, spawn, SpawnPlacer.DISTANCE, hold[0], hold[1]);
+    }
+
+    static void resetPlayer(ServerPlayer p, ServerLevel level, BlockPos spawn) {
+        MinecraftServer server = level.getServer();
+        p.stopRiding();
+        p.ejectPassengers();
+        if (!p.isDeadOrDying()) {
+            p.teleportTo(level, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, Set.of(), 0.0F, 0.0F, false);
+        }
+        p.getInventory().clearContent();
+        p.getEnderChestInventory().clearContent();
+        p.setExperienceLevels(0);
+        p.setExperiencePoints(0);
+        p.removeAllEffects();
+        p.setHealth(p.getMaxHealth());
+        p.setAbsorptionAmount(0);
+        p.getFoodData().setFoodLevel(20);
+        p.getFoodData().setSaturation(5.0F);
+        p.clearFire();
+        p.resetFallDistance();
+        p.setRespawnPosition(null, false);
+        p.resetRecipes(server.getRecipeManager().getRecipes());
+        PlayerAdvancements adv = p.getAdvancements();
+        for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
+            AdvancementProgress progress = adv.getOrStartProgress(holder);
+            List<String> done = new ArrayList<>();
+            progress.getCompletedCriteria().forEach(done::add);
+            for (String criterion : done) adv.revoke(holder, criterion);
+        }
+        ((StatsCounterAccessor) p.getStats()).worldregen$stats().clear();
+        p.getStats().markAllDirty();
+    }
+
+    private static void retag(ServerPlayer p, String tag) {
+        for (String t : new ArrayList<>(p.getTags())) if (t.startsWith(TAG_PREFIX) && !t.equals(tag)) p.removeTag(t);
+        p.addTag(tag);
+    }
+
+    /** Removes every loaded non-player entity that is not within 256 blocks of {@code keepNear} (null: remove all). */
+    private static void clearLeftovers(ServerLevel level, BlockPos keepNear) {
+        List<Entity> gone = new ArrayList<>();
+        for (Entity e : level.getAllEntities()) {
+            if (e == null || e.isRemoved() || e instanceof Player) continue;
+            if (e.getVehicle() instanceof Player || e.hasPassenger(x -> x instanceof Player)) continue;
+            if (keepNear != null) {
+                double dx = e.getX() - keepNear.getX(), dz = e.getZ() - keepNear.getZ();
+                if (dx * dx + dz * dz < 256.0 * 256.0) continue;
+            }
+            gone.add(e);
+        }
+        for (Entity e : gone) e.discard();
+    }
+
+    // ------------------------------------------------------------------ preparing the next round
+
+    private static void startSearch(MinecraftServer server) {
+        if (readySpawn != null || searchHold != null) return;
+        ServerLevel level = server.overworld();
+        List<long[]> holds = holds(level);
+        int i = RegenMath.pickHold(holds, used, skipped);
+        if (i < 0) {
+            WorldRegen.LOG.error("[WorldRegen] no unused stronghold left in this world; the next fresh world needs a server restart");
+            return;
+        }
+        searchHold = holds.get(i);
+        searchPoints = RegenMath.sampleCircle(SpawnPlacer.DISTANCE, searchHold[0], searchHold[1]);
+        searchIndex = 0;
+        waiting = false;
+    }
+
+    private static void tryNextPoint(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        List<long[]> holds = holds(level);
+        while (searchIndex < searchPoints.size()) {
+            int[] c = searchPoints.get(searchIndex++);
+            long x = searchHold[0] + c[0], z = searchHold[1] + c[1];
+            if (!RegenMath.isNearest(holds, searchHold, x, z)) continue;   // another stronghold would be closer
+            int bx = (int) x, bz = (int) z;
+            long[] hold = searchHold;
+            waiting = true;
+            level.getChunkSource().getChunkFuture(bx >> 4, bz >> 4, ChunkStatus.FULL, true).whenComplete((res, err) ->
+                    server.execute(() -> {
+                        waiting = false;
+                        if (searchHold != hold) return;   // superseded
+                        ChunkAccess chunk = err == null && res != null ? res.orElse(null) : null;
+                        if (chunk != null) checkLand(server, chunk, bx, bz);
+                    }));
+            return;
+        }
+        // No dry land around this stronghold: skip it and try another.
+        skipped.add(searchHold);
+        WorldRegen.LOG.info("[WorldRegen] no dry land {} blocks from the stronghold at {}, {}; trying another",
+                SpawnPlacer.DISTANCE, searchHold[0], searchHold[1]);
+        searchHold = null;
+        prepareIn = 1;
+    }
+
+    private static void checkLand(MinecraftServer server, ChunkAccess chunk, int x, int z) {
+        int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);   // the top block (not the air above it)
+        for (int k = 0; k < 8; k++) {
+            BlockState s = chunk.getBlockState(new BlockPos(x, top - k, z));
+            if (s.isAir() || !s.getFluidState().isEmpty()) return;      // water, lava or a drop: keep looking
+        }
+        readySpawn = new BlockPos(x, top + 1, z);
+        readyHold = searchHold;
+        searchHold = null;
+        ServerLevel level = server.overworld();
+        ChunkPos center = new ChunkPos(readySpawn);
+        for (int dx = -READY_CHUNKS; dx <= READY_CHUNKS; dx++) {
+            for (int dz = -READY_CHUNKS; dz <= READY_CHUNKS; dz++) {
+                ChunkPos c = new ChunkPos(center.x + dx, center.z + dz);
+                level.setChunkForced(c.x, c.z, true);
+                readyForced.add(c);
+            }
+        }
+        WorldRegen.LOG.info("[WorldRegen] next fresh world is ready: spawn {} ({} blocks from the stronghold at {}, {})",
+                readySpawn, SpawnPlacer.DISTANCE, readyHold[0], readyHold[1]);
+    }
+
+    // ------------------------------------------------------------------ strongholds
+
+    /** Every stronghold of this world (X/Z of the spot the Eye of Ender and the tracker point at). */
+    static List<long[]> holds(ServerLevel level) {
+        List<long[]> out = new ArrayList<>();
+        Holder.Reference<StructureSet> set = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET)
+                .getOrThrow(BuiltinStructureSets.STRONGHOLDS);
+        if (!(set.value().placement() instanceof ConcentricRingsStructurePlacement rings)) return out;
+        List<ChunkPos> ring = level.getChunkSource().getGeneratorState().getRingPositionsFor(rings);
+        if (ring == null) return out;
+        for (ChunkPos c : ring) {
+            BlockPos p = rings.getLocatePos(c);
+            out.add(new long[]{p.getX(), p.getZ()});
+        }
+        return out;
+    }
+
+    static long[] nearest(List<long[]> holds, long x, long z) {
+        long[] best = null;
+        double bestD = Double.MAX_VALUE;
+        for (long[] h : holds) {
+            double d = RegenMath.dist(x, z, h[0], h[1]);
+            if (d < bestD) { bestD = d; best = h; }
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------------ state file (in the world folder)
+
+    private static Path statePath(MinecraftServer server) {
+        return server.getWorldPath(LevelResource.ROOT).resolve(STATE_FILE);
+    }
+
+    private static void loadState(MinecraftServer server) {
+        try {
+            Path p = statePath(server);
+            if (!Files.isRegularFile(p)) return;
+            for (String line : Files.readAllLines(p)) {
+                String t = line.trim();
+                if (t.startsWith("round=")) round = Integer.parseInt(t.substring(6).trim());
+                else if (t.startsWith("used=")) {
+                    String[] xz = t.substring(5).trim().split(",");
+                    used.add(new long[]{Long.parseLong(xz[0].trim()), Long.parseLong(xz[1].trim())});
+                }
+            }
+        } catch (Exception e) {
+            WorldRegen.LOG.warn("[WorldRegen] could not read {}; starting at round 0: {}", STATE_FILE, e.toString());
+            round = 0;
+            used.clear();
+        }
+    }
+
+    private static void saveState(MinecraftServer server) {
+        try {
+            StringBuilder sb = new StringBuilder("round=").append(round).append('\n');
+            for (long[] u : used) sb.append("used=").append(u[0]).append(',').append(u[1]).append('\n');
+            Path p = statePath(server);
+            Files.createDirectories(p.getParent());
+            Files.writeString(p, sb.toString());
+        } catch (Exception e) {
+            WorldRegen.LOG.warn("[WorldRegen] could not save {}: {}", STATE_FILE, e.toString());
+        }
+    }
+}

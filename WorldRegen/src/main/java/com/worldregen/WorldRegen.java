@@ -3,6 +3,8 @@ package com.worldregen;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -19,40 +21,45 @@ import net.minecraft.server.MinecraftServer;
 
 public class WorldRegen implements ModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("worldregen");
-    /** What every player sees when /worldregen restart kicks them. */
+    /** What every player sees when a server restart (restart keep / restart hard) kicks them. */
     static final Component KICK = Component.literal("You lost ya freakin chudd.. rejoin in 15 seconds");
     private static final long STOP_DELAY_MS = 1000;
+    private static Path gameDir;
 
-    /** Restarts the server. reset=true schedules a fresh world (new seed, old world deleted); keep=false keeps the world. */
-    private static int restart(CommandContext<CommandSourceStack> ctx, Path gameDir, boolean reset) {
+    /**
+     * Gives everyone a fresh world now, without restarting the server: the entry point for /worldregen restart, the
+     * streamer dashboard and other mods. If the next area is still being prepared it starts as soon as it is ready
+     * (a few seconds); if it never gets ready the server restarts with a new seed instead. Call on the server thread.
+     *
+     * @return true when the fresh round started right away
+     */
+    public static boolean freshWorld(MinecraftServer server, String by) {
+        return InstantRegen.request(server, by, () -> classicRestart(server, by, true));
+    }
+
+    /** Restarts the server. reset=true: new seed, old world deleted; reset=false: the world is kept. */
+    static boolean classicRestart(MinecraftServer server, String by, boolean reset) {
         try {
             if (reset) {
-                ResetCore.schedule(gameDir, ctx.getSource().getTextName());
+                ResetCore.schedule(gameDir, by);
             } else {
                 // "keep": the next start keeps the world (every other start begins on a fresh world).
                 Path keep = ResetCore.keepMarkerPath(gameDir);
                 Files.createDirectories(keep.getParent());
                 Files.writeString(keep, "keep " + LocalDateTime.now() + "\n");
             }
-            // The launcher (START_SERVER_LOOP.bat) only starts the server again when this file exists.
+            // The launcher (and START_SERVER_LOOP.bat) only starts the server again when this file exists.
             Files.writeString(gameDir.resolve("restart.flag"), "restart " + LocalDateTime.now() + "\n");
         } catch (Exception e) {
-            ctx.getSource().sendFailure(Component.literal("Restart not started: " + e.getMessage()));
-            return 0;
+            LOG.error("[WorldRegen] restart not started", e);
+            return false;
         }
-        LOG.warn("[WorldRegen] restart requested by {} ({})", ctx.getSource().getTextName(), reset ? "fresh world" : "world kept");
-        ctx.getSource().sendSuccess(() -> Component.literal(reset
-                ? "Restarting with a FRESH world (new overworld, nether, end). Back in about 15 seconds."
-                : "Restarting with the world kept. Back in about 15 seconds."), true);
-        MinecraftServer server = ctx.getSource().getServer();
+        LOG.warn("[WorldRegen] server restart requested by {} ({})", by, reset ? "new seed" : "world kept");
         server.execute(() -> {
             // Kick everyone first so they see a clear message instead of a dropped connection.
-            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-                p.connection.disconnect(KICK);
-            }
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) p.connection.disconnect(KICK);
             // Stop a moment later: stopping in the same tick can close a connection before its kick message is
-            // written (a busy server), and the player sees "Connection Lost" without the message. Anyone who joins in
-            // that second gets the same message.
+            // written (a busy server), and the player sees "Connection Lost" without the message.
             Thread stopper = new Thread(() -> {
                 try { Thread.sleep(STOP_DELAY_MS); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
                 server.execute(() -> {
@@ -63,14 +70,34 @@ public class WorldRegen implements ModInitializer {
             stopper.setDaemon(true);
             stopper.start();
         });
+        return true;
+    }
+
+    private static int instant(CommandContext<CommandSourceStack> ctx) {
+        String by = ctx.getSource().getTextName();
+        boolean now = freshWorld(ctx.getSource().getServer(), by);
+        ctx.getSource().sendSuccess(() -> Component.literal(now
+                ? "Fresh world! Everyone starts over at a new spawn."
+                : "Fresh world starting in a few seconds (the new area is still loading)."), true);
+        return 1;
+    }
+
+    private static int restart(CommandContext<CommandSourceStack> ctx, boolean reset) {
+        if (!classicRestart(ctx.getSource().getServer(), ctx.getSource().getTextName(), reset)) {
+            ctx.getSource().sendFailure(Component.literal("Restart not started; see the server log."));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(reset
+                ? "Restarting the server with a brand-new seed. Back in about 15 seconds."
+                : "Restarting with the world kept. Back in about 15 seconds."), true);
         return 1;
     }
 
     @Override
     public void onInitialize() {
-        Path gameDir = FabricLoader.getInstance().getGameDir();
+        gameDir = FabricLoader.getInstance().getGameDir();
 
-        // Restart requested with /worldregen restart: clear saved player positions before anyone joins.
+        // Older restarts left this marker: clear saved player positions before anyone joins.
         try {
             Path freshMarker = ResetCore.freshSpawnMarker(gameDir);
             if (Files.exists(freshMarker)) {
@@ -101,8 +128,29 @@ public class WorldRegen implements ModInitializer {
             LOG.error("[WorldRegen] startup reset check failed; the world was not changed", e);
         }
 
-        // Every start: keep the overworld spawn exactly SpawnPlacer.DISTANCE blocks from the stronghold.
-        ServerLifecycleEvents.SERVER_STARTED.register(SpawnPlacer::apply);
+        // Every start: spawn exactly SpawnPlacer.DISTANCE blocks from the stronghold, then prepare the next fresh area.
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            SpawnPlacer.apply(server);
+            try {
+                InstantRegen.onServerStarted(server);
+            } catch (RuntimeException e) {
+                LOG.error("[WorldRegen] instant fresh worlds unavailable this session", e);
+            }
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            try {
+                InstantRegen.tick(server);
+            } catch (RuntimeException e) {
+                LOG.error("[WorldRegen] background step failed", e);
+            }
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            try {
+                InstantRegen.onJoin(handler.player, server);
+            } catch (RuntimeException e) {
+                LOG.error("[WorldRegen] could not give a joining player the fresh start", e);
+            }
+        });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("worldregen")
@@ -110,7 +158,7 @@ public class WorldRegen implements ModInitializer {
                         .then(Commands.literal("status").executes(ctx -> {
                             boolean keepNext = Files.exists(ResetCore.keepMarkerPath(gameDir));
                             ctx.getSource().sendSuccess(() -> Component.literal(
-                                    "WorldRegen: every server start begins on a fresh world"
+                                    "WorldRegen: /worldregen restart gives everyone a fresh world instantly; every server start is a new seed"
                                     + (keepNext ? " (the next start keeps the world: /worldregen restart keep)" : "")),
                                     false);
                             return 1;
@@ -119,18 +167,17 @@ public class WorldRegen implements ModInitializer {
                                 .then(Commands.literal("confirm").executes(ctx -> {
                                     try {
                                         ResetCore.schedule(gameDir, ctx.getSource().getTextName());
-                                        LOG.warn("[WorldRegen] reset scheduled by {}; it runs at next server start", ctx.getSource().getTextName());
                                         ctx.getSource().sendSuccess(() -> Component.literal(
-                                                "WorldRegen scheduled. The world, nether and end will be replaced on the next server start. "
-                                                + "The old world is deleted with no backup. Restart the server to apply."), true);
+                                                "The next server start is a brand-new seed (every start already is)."), true);
                                         return 1;
                                     } catch (Exception e) {
                                         ctx.getSource().sendFailure(Component.literal("Could not schedule: " + e.getMessage()));
                                         return 0;
                                     }
                                 })))
-                        .then(Commands.literal("restart").executes(ctx -> restart(ctx, gameDir, true))
-                                .then(Commands.literal("keep").executes(ctx -> restart(ctx, gameDir, false))))
+                        .then(Commands.literal("restart").executes(WorldRegen::instant)
+                                .then(Commands.literal("keep").executes(ctx -> restart(ctx, false)))
+                                .then(Commands.literal("hard").executes(ctx -> restart(ctx, true))))
                         .then(Commands.literal("cancel").executes(ctx -> {
                             try {
                                 boolean removed = ResetCore.cancel(gameDir);

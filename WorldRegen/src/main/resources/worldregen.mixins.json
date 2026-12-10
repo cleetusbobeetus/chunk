@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.worldregen.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "EndDragonFightAccessor",
+    "EndPortalBlockMixin",
+    "StatsCounterAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
