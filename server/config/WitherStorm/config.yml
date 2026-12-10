@@ -1,0 +1,212 @@
+# ============================================================
+#  Wither Storm - config
+#  TikFinity: add a Minecraft command action such as
+#      witherstorm summon {nickname}
+#  (the console runs it; the storm spawns near the streamer)
+# ============================================================
+
+# Player the storm spawns near when the command comes from the console/TikFinity.
+# Leave empty to use the first online player.
+default-target: ""
+
+# Every summon makes a brand-new Wither Storm (each with its own boss bar).
+# max-storms is how many can be alive at once; summoning another destroys the oldest one.
+# A storm peaks at ~1,800 entities in phases 4-6, so keep this low (0 = no limit).
+max-storms: 5
+
+# Absorbed blocks are really removed from the world (false = only a visual copy flies away).
+destroy-blocks: true
+protect-containers: true      # never eat chests, barrels, shulkers, furnaces...
+plants: break                 # grass/flowers on taken ground: break (crumble like normal), suck (pulled into the storm) or leave
+plants-drop-items: false      # true = broken plants drop seeds/flowers like normal
+absorb-mobs: true             # pull in and eat nearby animals/monsters (not tamed or name-tagged)
+absorb-villagers: false
+protected-blocks:             # block ids; start with * to match any id containing the text
+  - bedrock
+  - barrier
+  - command_block
+  - chain_command_block
+  - repeating_command_block
+  - structure_block
+  - jigsaw
+  - end_portal
+  - end_portal_frame
+  - end_gateway
+  - nether_portal
+  - reinforced_deepslate
+  - "*spawner"
+  - "*sign"
+
+# Draw the storm with its own texture colours at full brightness, so it's visible at night and in storms.
+full-bright: true
+
+weather: false                # true = thunderstorm while the storm is alive
+
+# Remove the storm automatically after this many seconds in its final phase (0 = never)
+auto-despawn-seconds: 0
+
+cutscenes:
+  enabled: true
+  summon: true                # intro when it's summoned
+  growth: false               # in-between growth spurts (no cutscene or text by default)
+  eat: true                   # close-up of you lying in its mouth being eaten (no text)
+  transform: false            # phase 2 -> 3 change into the storm model
+  radius: 160                 # players within this many blocks watch the cutscenes
+
+music:
+  enabled: true
+  category: RECORDS           # sound slider that controls the theme: RECORDS, MUSIC, MASTER, HOSTILE...
+  volume: 1.0
+  length-seconds: 3638.15     # the theme (an hour-long loop, in 30-second pieces that crossfade)
+  segment-seconds: 30
+  segments: 122
+
+resource-pack:
+  # built-in: this plugin hosts the sound pack itself (works when players can reach the server's
+  #           machine on 'port' - e.g. you play on the same PC or LAN)
+  # url:      you uploaded plugins/WitherStorm/WitherStormPack.zip somewhere yourself (set 'url')
+  # off:      don't send a pack (no theme music)
+  mode: built-in
+  host: auto
+  port: 8173
+  url: ""
+  send-on-join: true
+
+# Final phase attacks
+beams:
+  enabled: true
+  aim-at-mobs-chance: 0.3     # how often an attack beam goes for a nearby mob instead
+  widest: 12                  # no beam is ever wider than this many blocks, however far it reaches
+  spread: 0.04                # how fast the eye and side-head beams widen: width where they land = distance x this
+  attack-spread: 0.015        # the same for attack beams, which are narrower
+  style: cone                 # cone = square beams of pale pink light (a point at the eye), glass = straight glass columns
+  from-phase: 5
+  min-ticks: 200             # shortest gap between attack beams (20 ticks = 1 second, so 200 = 10 seconds)
+  max-ticks: 300             # longest gap (15 seconds)
+  aim-at-players-chance: 0.6
+  miss-distance: 5
+  player-damage-no-armor: 14   # what a direct hit does to a player with no armour (2 = one heart, so 14 = 7 hearts)
+  player-damage-full-armor: 8 # ...and with full diamond or netherite (30 = 15 hearts); partial armour is in between.
+                               # Protection enchantments and Resistance still lower it. Hits further from the blast do less.
+  damage: 33.6                # mobs: a direct hit in phases 5-6 (they take double, at least 4)
+  final-damage: 33.6          # mobs: the same for phase 7
+  break-blocks: true
+  crater-radius: 3.0           # size of the hole an attack beam blasts
+  fire-chance: 0.35           # how much of the hole's floor is left burning (0 = no fire)
+
+tractor-beam:
+  enabled: true
+  max-radius: 2.2            # eye / tractor beam radius in blocks (smaller forms are thinner)
+  first-delay-seconds: 5
+  every-seconds: 12
+  range: 320
+  max-speed: 1.2
+  max-seconds: 40
+  escapes-until-caught: 0     # after you slip out of the beam this many times, the next grab can't be escaped (0 = always escapable).
+                              # Dying starts the count over.
+  clear-path: true            # rip out the blocks between the grabbed player and the mouth, so a roof can't pin them
+  target-creative: true
+  eat-kills: true             # false = the player is spat back out instead of dying
+
+# Every storm's way of killing its target is sealed when it's summoned, and nothing shows which:
+#  beam:    once it stops moving (phase 7), 5-15 seconds after you're in range it fires one attack beam that
+#           follows you until it lands, and kills you through any armour.
+#  tractor: you escape its tractor beam a few times, then the next grab (phase 7) can't be escaped. You can
+#           still move about in it, but you're pulled back as you reach the edge, even after an ender pearl.
+# Getting out of range (chase.give-up-distance) in phase 7, pearls included, makes the fate happen at once: the
+# fated beam, or the grab you can't escape (which drags you back). Respawning far away after a death doesn't.
+# The storm itself behaves the same with either fate (beams, explosions, tractor beam): only what kills you differs.
+doom:
+  enabled: true
+  beam-chance: 0.5            # chance of the beam fate; the rest get the tractor fate
+  tractor-escapes: 3          # tractor fate: escapes before the grab that can't be escaped
+
+# IMPORTANT: the last two forms are 750+ blocks wide and follow 150-220 blocks behind the player. Raise
+# world-settings.default.entity-tracking-range.display in spigot.yml to 256 or it will vanish.
+performance:
+  max-flying-blocks: 80
+  storm-update-ticks: 4       # how often the big model's animation is sent (higher = less lag)
+  spawn-parts-per-tick: 250
+  sleep-when-far: true        # a storm nobody is within render distance of does nothing (no flying/orbiting blocks) until someone comes back
+  sleep-margin: 32            # extra blocks past the render distance before it falls asleep
+
+# Phases: 1 = first form, 2 = two-storm-head form, 3 = three-head form (3.5), 4-6 = full storm model,
+# 7 = the final form (a giant brain with three heads and huge arms; only this phase uses the tractor beam).
+# The storm chases the target player from behind (along the way they're moving), keeping about
+# distance-from-player blocks back so the whole thing stays in view; "speed" is its top speed (blocks/tick).
+# A phase ends after blocks-to-next-phase absorbed blocks OR phase-seconds, whichever comes first,
+# so it reaches full size about a minute after the intro. Set phase-seconds: 0 to only use blocks.
+# When it switches model, the new form is built block by block over build-seconds.
+# In the last two phases a ring of torn-up blocks orbits it (orbit-blocks; 0 = off).
+phase-seconds: 11
+build-seconds: 4
+orbit-blocks: 40
+phases:
+  1: { model: phase1, scale: 2.0,  hover: 0.8,  distance-from-player: 7,   speed: 0.30, absorb-radius: 6,   absorb-per-second: 8,  blocks-to-next-phase: 40 }
+  2: { model: phase2, scale: 1.3,  hover: 1.0,  distance-from-player: 10,  speed: 0.34, absorb-radius: 9,   absorb-per-second: 12, blocks-to-next-phase: 70 }
+  3: { model: phase3, scale: 1.6,  hover: 1.2,  distance-from-player: 13,  speed: 0.38, absorb-radius: 11,  absorb-per-second: 15, blocks-to-next-phase: 100 }
+  4: { model: storm,  scale: 0.50, hover: 2.0,  distance-from-player: 22,  speed: 0.45, absorb-radius: 14,  absorb-per-second: 20, blocks-to-next-phase: 160 }
+  5: { model: storm,  scale: 1.50, hover: 2.0,  distance-from-player: 55,  speed: 0.60, absorb-radius: 26,  absorb-per-second: 28, blocks-to-next-phase: 240 }
+  6: { model: storm,  scale: 15.0, hover: -12.0, distance-from-player: 150, speed: 1.10, absorb-radius: 80,  absorb-per-second: 60, blocks-to-next-phase: 320 }
+  7: { model: finalstorm, scale: 14.0, hover: -12.0, distance-from-player: 220, speed: 1.20, absorb-radius: 90, absorb-per-second: 70, blocks-to-next-phase: 0 }
+
+# Every form except the two colossal ones spits wither skulls at the player. They hit like a regular wither's
+# (damage, Wither effect, small explosion) but never break blocks.
+skulls:
+  enabled: true
+  aim-at-mobs-chance: 0.3     # how often a skull goes for a nearby mob instead of you
+  max-phase: 5                # phases 1-5 shoot skulls (phases 6-7 use beams instead)
+  min-ticks: 40               # shortest gap between shots (20 ticks = 1 second). 40-60 is about the pace of a
+  max-ticks: 60               # regular wither's main head
+  volley-chance: 0            # chance each shot is a volley from several heads at once (0 = never, like a regular wither)
+  damage: 8                   # a direct hit, like a regular wither's skull: scaled by difficulty (easy 5, normal 8, hard 12) and
+                              # armour, plus Wither II (normal 10 s, hard 40 s) and a small explosion. Skulls CAN kill.
+
+# Purple glow outline on the storm's eye
+glowing-eyes: false
+
+# Boss health bar at the top of the screen. Players can hit the smaller forms; on stream use
+# "/ws damage <amount>" (e.g. from a TikFinity gift) and "/ws heal <amount>". It dies at 0.
+boss-bar:
+  enabled: true
+  title: "§f§lWither Storm"
+  health: 1000
+  hittable: true
+  range: 300                  # you only see a storm's bar within this many blocks of it (0 = everywhere)
+
+# The eye always shines a purple beam onto the land around the player, tearing up blocks.
+# In the final phase it hunts a player down and that beam becomes the tractor beam.
+eye-beam:
+  enabled: true
+
+# The storm never teleports: it always flies to you. Get further than give-up-distance away (dying and
+# respawning counts) and it stops chasing, staying where it is and eating the land around itself, until
+# you come back within 85% of that. 0 = it never gives up.
+chase:
+  give-up-distance: 300
+  final-stays-put: true       # the final form (phase 7) stays where it formed: it faces you and attacks, but doesn't follow
+  catch-up-after: 20          # once you're this many blocks further than it likes to sit, it speeds up to catch you
+  catch-up-speed: 3.0         # its top speed when catching up, in blocks per tick (3 = 60 blocks a second, faster than pearling)
+
+# From the second storm form on, the two side heads also sweep purple light beams over the land
+# that tear up blocks and lift mobs and dropped items up into the heads (they don't grab players).
+side-beams:
+  enabled: true
+  from-phase: 5
+
+# Animals and monsters near the storm panic and run away from it.
+mobs-flee:
+  enabled: true
+  max-radius: 64
+  max-mobs: 30                # most mobs told to run each second (keeps it light)
+  speed: 1.6
+
+# true = every new storm races through its forms to the final phase (7) right after its intro, like /ws final
+start-at-final-phase: true
+
+# The size every new storm starts at (1 = full size). /ws size can still change it while they're alive.
+# When it's below 1, phase 1 stays full size and phases 2-3 only shrink partway, or they'd be too small to see.
+default-size: 0.4
+
+# /ws size <multiplier> resizes the storms; this caps how big you can make them.
+max-size-multiplier: 4
