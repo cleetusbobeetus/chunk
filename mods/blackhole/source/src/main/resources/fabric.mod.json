@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "blackhole",
+  "version": "${version}",
+  "name": "Black Hole",
+  "description": "Port of vini2003\u0027s Black Hole (1.16.5) to Fabric 1.21.10. Install on the server AND on every player\u0027s game. Hooks ChunkChange\u0027s black_hole wheel outcome.",
+  "authors": [
+    "vini2003 (original)"
+  ],
+  "license": "MIT",
+  "icon": "assets/blackhole/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.blackhole.fabric.BlackHoleMod"
+    ],
+    "client": [
+      "dev.blackhole.fabric.client.BlackHoleClient"
+    ]
+  },
+  "mixins": [
+    "blackhole.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": "\u003e\u003d0.16.0",
+    "minecraft": "~1.21.10",
+    "fabric-api": "*",
+    "java": "\u003e\u003d21"
+  }
+}

@@ -537,6 +537,11 @@ public final class GameManager {
         feed(ok ? "event" : "fail", def.label() + (by.isEmpty() ? "" : " (" + by + ")") + ": " + result.replaceFirst("^(OK|FAIL): ?", ""));
         try {
             com.chunkchange.alert.AlertManager.onExecuted(def.id(), p, ok, result.replaceFirst("^(OK|FAIL): ?", ""), r.source());
+            // A viewer's gift already gets its alert above (and a spin its reel); without one the Black Hole still gets the top alert.
+            if (ok && def.id().equals("black_hole") && !r.source().equals("rng")
+                    && com.chunkchange.alert.AlertManager.get(p.get(com.chunkchange.alert.Attribution.PARAM)) == null) {
+                com.chunkchange.alert.AlertManager.announceEvent(def.id(), r.user().isEmpty() ? "STREAMER" : r.user());
+            }
         } catch (Exception e) {
             ChunkChange.LOG.error("[ChunkChange] Username alert failed for {}", def.id(), e);
         }
@@ -1287,7 +1292,8 @@ public final class GameManager {
     private static void startDisaster(Disaster d) {
         DISASTERS.add(d);
         if (cfg.survivalTracking) stats.onDisasterStart(onlineNames());
-        warnAll(d.label.toUpperCase(Locale.ROOT), d.ticksTotal / 20 + " seconds");
+        // The Black Hole mod runs the hole (no fixed length): no "8 seconds" title, the top alert announces it.
+        if (!d.id.equals("black_hole")) warnAll(d.label.toUpperCase(Locale.ROOT), d.ticksTotal / 20 + " seconds");
     }
 
     private static void tickDisasters() {

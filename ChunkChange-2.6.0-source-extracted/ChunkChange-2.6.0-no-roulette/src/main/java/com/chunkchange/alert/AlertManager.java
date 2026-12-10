@@ -176,6 +176,15 @@ public final class AlertManager {
         announce(a, eventId, ok, detail, amount, false);
     }
 
+    /**
+     * The top alert for an event that ran with no viewer behind it (dashboard, console, a test): used by the Black Hole,
+     * which has no fixed duration, instead of a "BLACK HOLE / 8 seconds" title.
+     */
+    public static void announceEvent(String eventId, String name) {
+        if (!cfg.enabled) return;
+        announce(Attribution.of(name, name, "", 0, 0, "event", false, ""), eventId, true, "", 1, false);
+    }
+
     /** RNG spin was queued behind others: credit the viewer immediately (server thread). */
     public static void onRngQueued(Attribution a, int position) {
         if (!wanted(a, "rng_queue")) return;

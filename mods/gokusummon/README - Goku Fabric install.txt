@@ -1,4 +1,4 @@
-GOKU SUMMON - Fabric 1.21.10 server mod (1.22.2+fabric.1.21.10)
+GOKU SUMMON - Fabric 1.21.10 server mod (1.22.6-fabric.8+1.21.10)
 
 FOR THE SERVER OWNER
 1. The server needs Fabric Loader 0.18 or newer and Fabric API for Minecraft 1.21.10
@@ -7,7 +7,7 @@ FOR THE SERVER OWNER
 3. If the server already has another Goku mod in its mods folder (any jar with "GokuSummon" in the name),
    move it out of the mods folder. Only one Goku mod can be installed.
 4. Copy the "mods" and "config" folders from this zip into the server folder, so you get:
-     mods\GokuSummon-Fabric-1.22.2-fabric.4+1.21.10.jar
+     mods\GokuSummon-Fabric-1.22.6-fabric.8+1.21.10.jar
      config\GokuSummon\config.yml
 5. Start the server. The console should say "Goku is ready".
    This is a server-side mod: players don't install the mod, only the resource pack.
@@ -23,7 +23,7 @@ RNG WHEEL (ChunkChange mod)
     the GOKU slot falls back to ChunkChange's own Goku and /goku summon still works.
 
 IF YOU USE THE LEVEL UP LEGENDS LAUNCHER
-  The jar is named GokuSummon-Fabric-1.22.2-fabric.4+1.21.10.jar on purpose: that's the file name the
+  The jar is named GokuSummon-Fabric-1.22.6-fabric.8+1.21.10.jar on purpose: that's the file name the
   launcher checks for, so pressing Start keeps this Goku instead of swapping in its own.
   The launcher also sets the server's resource pack to its old Goku pack. Turn that off: in server.properties
   empty these three lines (keep the "=" ) and restart:

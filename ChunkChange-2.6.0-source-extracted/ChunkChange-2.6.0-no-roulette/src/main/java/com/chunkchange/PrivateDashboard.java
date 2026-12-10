@@ -232,6 +232,13 @@ public final class PrivateDashboard {
                 return GameManager.submit(str(b, "event"), p, "dashboard", "streamer") ? "Queued " + str(b, "event") : "Unknown event or queue full";
             }
             case "stopall": return GameManager.emergencyStop(by);
+            case "worldregen": {
+                // Same as an op typing /worldregen restart: kicks everyone, new world at the next start (the launcher restarts it).
+                if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("worldregen")) return "WorldRegen is not on this server";
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "worldregen restart");
+                GameManager.feed("warn", "World restart with a fresh world (dashboard)");
+                return "Restarting with a fresh world. Back in about 15 seconds.";
+            }
             case "resumeevents": return GameManager.resumeAll(by);
             case "queuepause": GameManager.setQueuePaused(b.get("paused").getAsBoolean()); return "OK";
             case "toggle": return GameManager.setEventEnabled(str(b, "event"), b.get("enabled").getAsBoolean()) ? "Saved" : "Unknown event";
