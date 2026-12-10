@@ -591,6 +591,9 @@ public final class GameManager {
                 if (deny != null) return fail("protected: " + deny);
             }
             if (id.equals("nuke")) return nukeViaEngine(t, p, by);   // cinematic NukeStrike port (effects engine)
+            // The Wither Storm is the Wither Storm mod (witherstorm): its mixin takes this event over at the start of run().
+            // Reaching this line means the mod is not on the server.
+            if (id.equals("wither_storm")) return fail("the Wither Storm mod is not on this server");
             Disaster dis = switch (id) {
                 case "meteor_shower" -> new MeteorShower(t, p);
                 case "creeper_avalanche" -> new CreeperAvalanche(t, p);
@@ -602,11 +605,10 @@ public final class GameManager {
                 case "tornado" -> new Tornado(t, p);
                 case "floor_is_lava" -> new FloorIsLava(t, p);
                 case "ender_dragon" -> activeBosses() >= cfg.maxActiveBosses ? null : new DragonEncounter(t, p);
-                case "wither_storm" -> activeBosses() >= cfg.maxActiveBosses ? null : new WitherStorm(t, p);
                 case "goku" -> activeBosses() >= cfg.maxActiveBosses ? null : new SaiyanFighter(t, p);
                 default -> null;
             };
-            if (dis == null) return fail(Set.of("ender_dragon", "wither_storm", "goku").contains(id)
+            if (dis == null) return fail(Set.of("ender_dragon", "goku").contains(id)
                     ? "boss limit reached (" + cfg.maxActiveBosses + " active)" : "unknown disaster");
             startDisaster(dis);
             return ok("started for " + (dis.ticksTotal / 20) + "s");
@@ -1482,37 +1484,6 @@ public final class GameManager {
         }
     }
 
-    /** WITHER STORM (reduced scope, honest): a giant scaled-up Wither with a huge health pool, a pulling vortex
-     *  and lightning. It is a vanilla Wither underneath - no custom model or tentacles. */
-    private static final class WitherStorm extends BossDisaster {
-        WitherStorm(ServerPlayer t, Map<String, String> p) {
-            super("wither_storm", t, i(p, "seconds", 45, 10, 300));
-            BlockPos at = t.blockPosition().above(14);
-            bossArrival(level, t.blockPosition(), "§5§lWITHER STORM", "§dMYTHIC ROLL", "minecraft:entity.wither.spawn");
-            Mob m = EntityType.WITHER.spawn(level, at, EntitySpawnReason.COMMAND);
-            if (m == null) return;
-            setup(m, "WITHER STORM", d(p, "health", 600, 50, 2048), 0xB04BFF);
-            var sc = m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
-            if (sc != null) sc.setBaseValue(d(p, "scale", 3.0, 1.0, 6.0));
-        }
-        @Override void step() {
-            if (bossGone()) return;
-            ServerPlayer f = focus();
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SCULK_SOUL, boss.getX(), boss.getY() + 3, boss.getZ(), 4, 2.5, 2, 2.5, 0.02);
-            if (f != null) {
-                boss.setTarget(f);
-                if (age % 100 == 50) { lightning(level, f.blockPosition().offset(RND.nextInt(9) - 4, 0, RND.nextInt(9) - 4)); }
-                if (age % 160 < 40) {     // vortex pulse: drags the player toward the storm
-                    Vec3 to = boss.position().subtract(f.position());
-                    if (to.length() < 40) { f.setDeltaMovement(f.getDeltaMovement().add(to.normalize().scale(0.06))); f.hurtMarked = true; }
-                }
-            }
-        }
-    }
-
-    /** Mythic fighter (displayed as GOKU by default, name configurable). Reduced scope: a fast, strong humanoid
-     *  (vanilla Husk body, gold armour, aura) that teleports behind you ("instant transmission") and fires a
-     *  charged energy beam. No custom model. */
     private static final class SaiyanFighter extends BossDisaster {
         final float beamDamage; int charge = -1; Vec3 beamTo;
         SaiyanFighter(ServerPlayer t, Map<String, String> p) {
