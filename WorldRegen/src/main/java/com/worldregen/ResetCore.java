@@ -25,6 +25,7 @@ import java.util.stream.Stream;
  */
 public final class ResetCore {
     public static final String MARKER_NAME = "worldregen-pending.txt";
+    public static final String KEEP_MARKER_NAME = "worldregen-keep.txt";
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -41,6 +42,11 @@ public final class ResetCore {
 
     public static Path markerPath(Path gameDir) {
         return gameDir.resolve("config").resolve(MARKER_NAME);
+    }
+
+    /** Marker written by /worldregen restart keep: the next start keeps the world instead of starting fresh. */
+    public static Path keepMarkerPath(Path gameDir) {
+        return gameDir.resolve("config").resolve(KEEP_MARKER_NAME);
     }
 
     public static boolean isPending(Path gameDir) {

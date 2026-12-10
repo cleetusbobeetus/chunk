@@ -26,7 +26,14 @@ public class WorldRegen implements ModInitializer {
     /** Restarts the server. reset=true schedules a fresh world (new seed, old world deleted); keep=false keeps the world. */
     private static int restart(CommandContext<CommandSourceStack> ctx, Path gameDir, boolean reset) {
         try {
-            if (reset) ResetCore.schedule(gameDir, ctx.getSource().getTextName());
+            if (reset) {
+                ResetCore.schedule(gameDir, ctx.getSource().getTextName());
+            } else {
+                // "keep": the next start keeps the world (every other start begins on a fresh world).
+                Path keep = ResetCore.keepMarkerPath(gameDir);
+                Files.createDirectories(keep.getParent());
+                Files.writeString(keep, "keep " + LocalDateTime.now() + "\n");
+            }
             // The launcher (START_SERVER_LOOP.bat) only starts the server again when this file exists.
             Files.writeString(gameDir.resolve("restart.flag"), "restart " + LocalDateTime.now() + "\n");
         } catch (Exception e) {
@@ -76,12 +83,18 @@ public class WorldRegen implements ModInitializer {
             LOG.error("[WorldRegen] could not clear saved player data", e);
         }
 
+        // Every server start begins on a brand-new world, with no command needed (players just join and play).
+        // The only exception is a start requested by /worldregen restart keep, which keeps the world.
         // Runs during mod loading, which is before the server opens the world folder.
         try {
             String level = ResetCore.property(gameDir.resolve("server.properties"), "level-name", "world");
-            ResetCore.Result r = ResetCore.runIfPending(gameDir, level);
-            if (r != null) {
-                if (r.ok()) LOG.info("[WorldRegen] {}", r.message());
+            Path keep = ResetCore.keepMarkerPath(gameDir);
+            if (Files.exists(keep)) {
+                Files.deleteIfExists(keep);
+                LOG.info("[WorldRegen] start after /worldregen restart keep: the world is kept");
+            } else {
+                ResetCore.Result r = ResetCore.reset(gameDir, level);
+                if (r.ok()) LOG.info("[WorldRegen] fresh world on start: {}", r.message());
                 else LOG.error("[WorldRegen] {}", r.message());
             }
         } catch (Exception e) {
@@ -95,9 +108,10 @@ public class WorldRegen implements ModInitializer {
                 dispatcher.register(Commands.literal("worldregen")
                         .requires(src -> src.hasPermission(4))
                         .then(Commands.literal("status").executes(ctx -> {
-                            boolean pending = ResetCore.isPending(gameDir);
+                            boolean keepNext = Files.exists(ResetCore.keepMarkerPath(gameDir));
                             ctx.getSource().sendSuccess(() -> Component.literal(
-                                    "WorldRegen: reset " + (pending ? "PENDING (runs at next server start)" : "not scheduled")),
+                                    "WorldRegen: every server start begins on a fresh world"
+                                    + (keepNext ? " (the next start keeps the world: /worldregen restart keep)" : "")),
                                     false);
                             return 1;
                         }))
