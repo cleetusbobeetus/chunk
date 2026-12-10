@@ -67,6 +67,8 @@ details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:
  <div class="row" style="margin-top:6px"><input type="text" id="block" placeholder="minecraft:diamond_block" list="blocks" style="flex:1"><button class="b" id="manual">Override chunk</button></div>
  <datalist id="blocks"><option>minecraft:diamond_block<option>minecraft:gold_block<option>minecraft:tnt<option>minecraft:slime_block<option>minecraft:glass<option>minecraft:honey_block<option>minecraft:obsidian<option>minecraft:magma_block</datalist>
  <div class="small muted" style="margin-top:6px">Last change: <span id="last">-</span></div>
+ <div class="row" style="margin-top:8px"><label title="Says the winning block out loud with a Windows voice when a vote round ends"><input type="checkbox" id="ttsOn"> Say the winning block</label>
+  <span class="muted">Volume</span><input type="range" id="ttsVol" min="0" max="100" step="5" style="flex:1"><b id="ttsVolv">80%</b><button id="ttsTest" title="Hear it now">Test</button></div>
 </section>
 
 
@@ -419,9 +421,22 @@ function drawAlIdle(){const cv=$('alcanvas'),g=cv.getContext('2d');g.fillStyle='
  g.fillText('Press "Preview here" to see SAMPLE alerts',cv.width/2,cv.height/2);g.textAlign='left';}
 drawAlIdle();
 
+// ---- vote TTS: says the block a vote round chose, with the volume set here (saved in this window)
+const TTS={on:localStorage.getItem('cc.tts.on')!=='0',vol:Math.max(0,Math.min(100,Number(localStorage.getItem('cc.tts.vol')??80))),seen:null};
+function ttsDraw(){$('ttsOn').checked=TTS.on;$('ttsVol').value=TTS.vol;$('ttsVolv').textContent=TTS.vol+'%';}
+function sayBlock(name){if(!window.speechSynthesis||!name)return;const u=new SpeechSynthesisUtterance(name);u.volume=TTS.vol/100;
+ const v=speechSynthesis.getVoices().find(x=>x.localService&&/^en/i.test(x.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);}
+/** "Diamond Block at chunk 3,4 (vote round 12)" → "Diamond Block"; other changes (gifts, manual overrides) are not said. */
+function votedBlock(change){const m=/^(.+?) at chunk -?\d+,-?\d+ \(vote round \d+\)$/.exec(change||'');return m?m[1]:null;}
+function ttsCheck(){const c=S.lastChange||'';if(TTS.seen===null){TTS.seen=c;return;}if(c===TTS.seen)return;TTS.seen=c;const b=votedBlock(c);if(b&&TTS.on)sayBlock(b);}
+$('ttsOn').addEventListener('change',e=>{TTS.on=e.target.checked;localStorage.setItem('cc.tts.on',TTS.on?'1':'0');if(!TTS.on)speechSynthesis?.cancel();});
+$('ttsVol').addEventListener('input',e=>{TTS.vol=Number(e.target.value);$('ttsVolv').textContent=TTS.vol+'%';localStorage.setItem('cc.tts.vol',String(TTS.vol));});
+$('ttsTest').addEventListener('click',()=>sayBlock(votedBlock(S.lastChange)||'Diamond Block'));
+ttsDraw();
+
 // ---- live connection (Server-Sent Events, auto-reconnect)
 function connect(){const es=new EventSource('/events?t='+encodeURIComponent(T));
- es.addEventListener('state',e=>{S=JSON.parse(e.data);render();$('conn').textContent='live';$('conn').className='pill ok';});
+ es.addEventListener('state',e=>{S=JSON.parse(e.data);render();ttsCheck();$('conn').textContent='live';$('conn').className='pill ok';});
  es.addEventListener('feed',e=>renderFeed(JSON.parse(e.data)));
  es.onerror=()=>{$('conn').textContent='reconnecting';$('conn').className='pill bad';};}
 (async()=>{try{CAT=await get('/catalog');}catch(e){toast('Cannot reach the server')}tabs();hkUI();connect();loadCfg().catch(()=>{});loadRng().catch(()=>{});loadAlerts().catch(()=>{});})();
