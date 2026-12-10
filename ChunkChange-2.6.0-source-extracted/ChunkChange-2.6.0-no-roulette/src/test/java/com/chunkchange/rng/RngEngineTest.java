@@ -43,12 +43,38 @@ class RngEngineTest {
     @Test
     void defaultsAreSeventyThirty() {
         RngConfig c = cfg();
-        assertEquals(0.30, c.helpfulShare(), 1e-9);
+        double total = 1156 / 0.97;   // everything else weighs 1156; the big four take 3% of the wheel
+        assertEquals(360 / total, c.helpfulShare(), 1e-9);
         double sum = 0;
         for (RngConfig.Outcome o : c.outcomes) sum += c.probability(o);
         assertEquals(1.0, sum, 1e-9, "probabilities sum to exactly 100%");
-        assertEquals(80 / 1200.0, c.probability(c.find("tnt_rain")), 1e-12);
-        assertEquals(10 / 1200.0, c.probability(c.find("invincible")), 1e-12);
+        assertEquals(80 / total, c.probability(c.find("tnt_rain")), 1e-12);
+        assertEquals(10 / total, c.probability(c.find("invincible")), 1e-12);
+    }
+
+    /** Owner 2026-12-09: nuke, wither storm, black hole and goku each land on exactly 0.75% of spins. */
+    @Test
+    void bigFourAreThreeQuartersOfAPercentEach() {
+        RngConfig c = cfg();
+        for (String id : RngConfig.BIG_FOUR) {
+            assertTrue(c.find(id).enabled, id);
+            assertEquals(0.0075, c.probability(c.find(id)), 1e-12, id);
+        }
+        // a saved v2 config with the old odds (nuke 30, wither storm 1, goku 1, black hole 12, wither storm off)
+        // and a streamer's own weight elsewhere is upgraded once to 0.75% each
+        RngConfig old = new RngConfig();
+        old.configVersion = 2;
+        old.find("nuke").weight = 30; old.find("wither_storm").weight = 1; old.find("goku").weight = 1;
+        old.find("black_hole").weight = 12; old.find("wither_storm").enabled = false;
+        old.find("tnt_rain").weight = 200;
+        old.validate(ANY_EVENT);
+        assertEquals(3, old.configVersion);
+        assertEquals(200, old.find("tnt_rain").weight, 1e-9, "other weights are kept");
+        for (String id : RngConfig.BIG_FOUR) assertEquals(0.0075, old.probability(old.find(id)), 1e-12, id);
+        // after that the streamer may change them; a later load leaves them alone
+        old.find("goku").weight = 50;
+        old.validate(ANY_EVENT);
+        assertEquals(50, old.find("goku").weight, 1e-9);
     }
 
     @Test
@@ -277,15 +303,15 @@ class RngEngineTest {
     void v25OutcomesKeepSeventyThirty() {
         RngConfig c = cfg();
         assertEquals(36, c.outcomes.size());
-        assertEquals(0.30, c.helpfulShare(), 1e-12);
+        assertEquals(360 / (1156 / 0.97), c.helpfulShare(), 1e-12);
         for (String id : new String[]{"delete_9_chunks", "wither_storm", "goku", "black_hole", "meteor_strike", "tornado",
                 "ender_dragon", "floor_is_lava", "creepers_100", "reverse_gravity", "random_teleport", "anvils_50",
                 "super_speed", "god_mode", "time_rewind"}) assertNotNull(c.find(id), id);
         assertEquals("MYTHIC", c.rarityOf(c.find("wither_storm")));
         assertEquals("MYTHIC", c.rarityOf(c.find("goku")));
-        assertTrue(c.probability(c.find("goku")) < 0.001, "mythic is extremely rare");
-        // the 21 original outcomes keep their relative odds to each other (all scaled by the same factor)
-        assertEquals(c.probability(c.find("tnt_rain")) / c.probability(c.find("nuke")), 80.0 / 30.0, 1e-9);
+        assertEquals(0.0075, c.probability(c.find("goku")), 1e-12, "goku is one of the big four");
+        // the other original outcomes keep their relative odds to each other
+        assertEquals(c.probability(c.find("tnt_rain")) / c.probability(c.find("wither")), 80.0 / 40.0, 1e-9);
     }
 
     /** Every outcome's event really exists (no placeholder outcomes). */
@@ -310,7 +336,7 @@ class RngEngineTest {
         old.find("diamond_gear").weight = 5;
         assertEquals(21, old.outcomes.size());
         java.util.List<String> fixes = old.validate(ANY_EVENT);
-        assertEquals(2, old.configVersion);
+        assertEquals(3, old.configVersion);
         assertEquals(36, old.outcomes.size());
         assertEquals(90, old.find("tnt_rain").weight, 1e-9);
         assertEquals("{USER} UNLEASHED A WARDEN!", old.find("warden").message);

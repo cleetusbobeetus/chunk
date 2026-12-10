@@ -505,7 +505,7 @@ public final class RngOverlay {
             g.drawCenteredString(font, winner.name, 0, 0, argb(mix(winner.color, 0xFFFFFF, 0.15), fade));
             pose.popMatrix();
             if (b(st, "showChance", true)) {
-                String tag = winner.rarity + String.format(Locale.ROOT, " • %.1f%% CHANCE", sp.chance * 100);
+                String tag = winner.rarity + String.format(Locale.ROOT, sp.chance < 0.01 ? " • %.2f%% CHANCE" : " • %.1f%% CHANCE", sp.chance * 100);
                 g.drawCenteredString(font, tag, panelW / 2, cy + 16, argb(mix(winner.rarityColor, 0xFFFFFF, 0.35), fade));
             }
             if (b(st, "announceViewer", true) && !sp.message.isEmpty()) {

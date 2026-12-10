@@ -19,7 +19,22 @@ public final class RngConfig {
 
     /** CS:GO-style rarity tiers, lowest to highest. */
     public static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "LEGENDARY", "MYTHIC");
-    public static final int CONFIG_VERSION = 2;
+    public static final int CONFIG_VERSION = 3;
+
+    /** The four big events (owner, 2026-12-09): each one lands on exactly 0.75% of spins. */
+    public static final List<String> BIG_FOUR = List.of("nuke", "wither_storm", "black_hole", "goku");
+    public static final double BIG_FOUR_CHANCE = 0.0075;
+
+    /**
+     * Turns the BIG_FOUR on and sets their weights so each one has exactly BIG_FOUR_CHANCE of the enabled total,
+     * whatever the other outcomes weigh: w = others * p / (1 - 4p).
+     */
+    public static void pinBigFour(List<Outcome> list) {
+        double others = 0;
+        for (Outcome o : list) if (o != null && o.enabled && !BIG_FOUR.contains(o.id)) others += o.weight;
+        double w = others * BIG_FOUR_CHANCE / (1 - BIG_FOUR.size() * BIG_FOUR_CHANCE);
+        for (Outcome o : list) if (o != null && BIG_FOUR.contains(o.id)) { o.enabled = true; o.weight = w; }
+    }
 
     /** One possible outcome on the reel. */
     public static final class Outcome {
@@ -171,6 +186,7 @@ public final class RngConfig {
         l.add(new Outcome("super_speed", "SUPER SPEED", Kind.HELPFUL, true, "minecraft:sugar", "effect", 30, "effect", "minecraft:speed", "seconds", "20", "level", "4").r("", "{USER} GAVE YOU SUPER SPEED!"));
         l.add(new Outcome("god_mode", "GOD MODE", Kind.RARE, true, "minecraft:beacon", "god_mode", 15, "seconds", "20").r("LEGENDARY", "{USER} GAVE YOU GOD MODE!"));
         l.add(new Outcome("time_rewind", "TIME REWIND", Kind.HELPFUL, true, "minecraft:clock", "time_rewind", 15, "seconds", "10").r("RARE", "{USER} REWOUND TIME!"));
+        pinBigFour(l);   // nuke, wither storm, black hole and goku: 0.75% each
         return l;
     }
 
@@ -293,7 +309,7 @@ public final class RngConfig {
         if (outcomes == null) outcomes = new ArrayList<>();
         boolean hasV25 = false;
         for (Outcome o : outcomes) if (o != null && ("wither_storm".equals(o.id) || "time_rewind".equals(o.id) || "god_mode".equals(o.id))) hasV25 = true;
-        if (configVersion < 2 && hasV25) configVersion = 2;          // fresh v2.5 defaults: nothing to migrate
+        if (configVersion < 2 && hasV25) { pinBigFour(outcomes); configVersion = CONFIG_VERSION; }   // fresh defaults: nothing to migrate
         if (configVersion < 2) {
             // v1 weights summed to 100; v2 defaults use 10x finer weights so the 15 new outcomes fit in while
             // the chaos/helpful balance stays exactly 70/30. Scale old weights, then add the new outcomes.
@@ -310,6 +326,17 @@ public final class RngConfig {
             }
             fixes.add("upgraded RNG config to v2: weights x10, " + added + " new outcomes added (chaos/helpful balance kept)");
             configVersion = 2;
+        }
+        if (configVersion < 3) {
+            // v3: nuke, wither storm, black hole and goku are on the wheel at exactly 0.75% each (owner, 2026-12-09).
+            for (String id : BIG_FOUR) {
+                boolean have = false;
+                for (Outcome o : outcomes) if (o != null && id.equalsIgnoreCase(o.id)) { have = true; break; }
+                if (!have) for (Outcome d : defaultOutcomes()) if (id.equals(d.id)) outcomes.add(d);
+            }
+            pinBigFour(outcomes);
+            fixes.add("upgraded RNG config to v3: nuke, wither storm, black hole and goku at 0.75% each");
+            configVersion = 3;
         }
         if (outcomes.size() > 100) { outcomes = new ArrayList<>(outcomes.subList(0, 100)); fixes.add("outcomes capped at 100"); }
         Set<String> ids = new LinkedHashSet<>();
