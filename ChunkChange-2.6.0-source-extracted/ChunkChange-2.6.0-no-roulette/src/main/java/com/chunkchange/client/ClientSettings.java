@@ -22,6 +22,7 @@ public final class ClientSettings {
         float phoneRotation = -1.5f;
         float phoneAnimIntensity = 1.0f;     // 0 = no sway/bob, 1 = default
         boolean phoneVibration = true;
+        boolean phoneUpOnJoin = true;        // the LIVE chat phone is out as soon as you join (L puts it away)
         float chatScale = 1.1f;             // comment text size on the phone
         int chatHistory = 50;               // messages kept (10-200)
         // top-centre objective tracker
@@ -69,6 +70,7 @@ public final class ClientSettings {
     public static float phoneScale() { return data.phoneScale <= 0 ? 1f : Math.min(data.phoneScale, 2f); }
     public static float phoneRotation() { return Math.max(-45f, Math.min(45f, data.phoneRotation)); }
     public static float phoneAnim() { return performanceMode() ? 0f : Math.max(0f, Math.min(2f, data.phoneAnimIntensity)); }
+    public static boolean phoneUpOnJoin() { return data.phoneUpOnJoin; }
     public static boolean phoneVibration() { return data.phoneVibration && !performanceMode(); }
     public static float chatScale() { return Math.max(0.8f, Math.min(1.6f, data.chatScale)); }
     public static int chatHistory() { return Math.max(10, Math.min(200, data.chatHistory)); }

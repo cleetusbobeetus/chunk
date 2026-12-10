@@ -62,6 +62,7 @@ public final class PhoneOverlay {
     private static KeyMapping toggleKey, pauseKey, clickKey;
     private static KeyMapping[] vanillaClash;
     private static boolean raisedFlag, leftHand = true;
+    private static volatile boolean raiseOnJoin;
     private static final Anim SHOWN = new Anim(), RAISED = new Anim();
     private static long lastMsgMs, fadeStart, equipAt;
 
@@ -123,11 +124,18 @@ public final class PhoneOverlay {
 
     public static boolean visible() { return SHOWN.get() > 0.001f; }
 
+    /** On join: the phone comes out as soon as the player exists and the server takes the equip packet. */
+    public static void raiseWhenJoined() { raiseOnJoin = ClientSettings.phoneUpOnJoin(); }
+
     /** START of the client tick: runs before vanilla key handling, so a shared key (L = Advancements) can be swallowed. */
     public static void tick(Minecraft mc) {
         if (toggleKey == null) return;
         long now = System.currentTimeMillis();
         boolean pressed = false;
+        if (raiseOnJoin && mc.player != null && ClientPlayNetworking.canSend(com.chunkchange.phone.PhoneEquipPayload.TYPE)) {
+            raiseOnJoin = false;
+            if (!raisedFlag) setRaised(true);
+        }
         while (toggleKey.consumeClick()) { setRaised(!raisedFlag); pressed = true; }
         while (pauseKey.consumeClick()) { togglePause(); pressed = true; }
         if (pressed) {
@@ -151,6 +159,7 @@ public final class PhoneOverlay {
         FEED.clear();
         CARDS.clear();
         raisedFlag = false;
+        raiseOnJoin = false;
         SHOWN.set(false); RAISED.set(false);
     }
 

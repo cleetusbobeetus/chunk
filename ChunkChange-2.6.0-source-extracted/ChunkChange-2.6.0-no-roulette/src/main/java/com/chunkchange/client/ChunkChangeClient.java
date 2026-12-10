@@ -51,8 +51,10 @@ public class ChunkChangeClient implements ClientModInitializer {
                 ResourceLocation.fromNamespaceAndPath(ChunkChange.MOD_ID, "alerts"),
                 AlertOverlay::render);
 
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
-                ChunkChange.LOG.info("[ChunkChange] Client mod active on this connection: RNG wheel + username alerts will be drawn"));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            ChunkChange.LOG.info("[ChunkChange] Client mod active on this connection: RNG wheel + username alerts will be drawn");
+            PhoneOverlay.raiseWhenJoined();
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ChunkChangeHud.clear();
             RngOverlay.clear();
