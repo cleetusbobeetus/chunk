@@ -1,0 +1,20 @@
+{
+  "limit": 0,
+  "follow": false,
+  "followSpeed": 0.05,
+  "grow": true,
+  "growSpeed": 1.00595E-4,
+  "pull": true,
+  "pullSpeed": 0.375,
+  "damage": true,
+  "killWithinSeconds": 15,
+  "huntFastSeconds": 0,
+  "huntGrowSpeed": 0.00696,
+  "huntSpeed": 0.15,
+  "nearDistance": 48.0,
+  "pullMinRadius": 0.0,
+  "huntPullMax": 0.0,
+  "huntPullStart": 0.35,
+  "huntPullRamp": 1.6,
+  "huntPullMaxSpeed": 3.0
+}

@@ -1,0 +1,44 @@
+BLACK HOLE - Fabric 1.21.10 mod
+================================
+
+IMPORTANT: this mod goes on the SERVER *and* in EVERY PLAYER'S GAME.
+The server runs the black hole (growing, eating blocks, killing); each player's game does the pull you feel
+and draws the black hole. A player without it won't be pulled or see it properly.
+
+INSTALL ON THE SERVER
+1. Stop the server.
+2. Put both files from "mods" in the server's mods folder:
+     blackhole-fabric-2.0.0+1.21.10.jar
+     fabric-api-0.138.4+1.21.10.jar   (skip it if the server already has Fabric API for 1.21.10)
+3. Put "config/blackhole.json" in the server's config folder (replace the old one if there is one).
+4. Start the server.
+
+INSTALL IN EACH PLAYER'S GAME (and for singleplayer)
+1. Close Minecraft.
+2. Put the same two jars in the Fabric 1.21.10 profile's mods folder
+   (e.g. %APPDATA%\.minecraft\mods, or the profile's own game folder).
+3. Put "config/blackhole.json" in that profile's config folder (keeps the game and server settings the same).
+
+Needs Minecraft 1.21.10 with the Fabric loader (0.16 or newer) and Fabric API.
+
+RNG WHEEL (ChunkChange mod)
+  When ChunkChange is on the server, its BLACK HOLE wheel outcome (event black_hole) spawns this mod's
+  black hole 6 blocks above the target instead of ChunkChange's own. Nothing to set up.
+  Test it:  /chunkchange run black_hole
+  Without ChunkChange the mod works on its own with the commands below.
+
+COMMANDS (ops / console, e.g. TikFinity)
+  /blackhole spawn [player] [viewer name]   spawn one at a player (each use adds another)
+  /blackhole kill                           remove all black holes
+  /blackhole pause | resume                 freeze / unfreeze them
+  /blackhole grow <n>                       growth speed (n x default)
+  /blackhole pull <n>                       pull strength (n x default)
+  /blackhole follow <n>                     how fast it follows (n x default)
+  /blackhole damage true|false              whether it hurts players
+
+THE CONFIG (config/blackhole.json) - the tuned one
+  killWithinSeconds: 15   it hunts its target down and kills them within about 15 seconds
+  grow / growSpeed        it slowly grows after a kill
+  pull / pullSpeed        the pull towards it
+  damage                  whether it hurts players
+Change values with the commands above, or edit the file while the server and game are closed.
