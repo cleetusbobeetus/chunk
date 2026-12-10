@@ -26,8 +26,6 @@ server/logs/
 server/crash-reports/
 backups/
 staging/
-tools/tikfinity-bridge/logs/
-tools/tikfinity-bridge/node_modules/
 *.log
 
 # Node / OS noise
@@ -37,3 +35,4 @@ desktop.ini
 
 # Per-PC: the JDK that SETUP_SERVER verified (written by setup)
 server/java-path.txt
+tools/tiktok-live/node_modules/
