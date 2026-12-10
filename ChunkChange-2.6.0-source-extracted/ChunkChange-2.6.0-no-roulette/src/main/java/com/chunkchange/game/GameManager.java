@@ -218,13 +218,13 @@ public final class GameManager {
     public static boolean submit(String eventId, Map<String, String> params, String source, String user) {
         if (!EventCatalog.exists(eventId)) return false;
         // a nuke is never dropped (no cap, expiry or cooldown drop); it still waits its turn in canStart
-        boolean ok = QUEUE.submit(new EventQueue.Request(eventId, params, source, user, 0, "nuke".equals(eventId)));
+        boolean ok = QUEUE.submit(new EventQueue.Request(eventId, params, source, user, 0, neverDropped(eventId)));
         if (!ok) feed("drop", "Queue full - dropped " + eventId + " from " + source);
         return ok;
     }
 
     private static void submitAt(String eventId, Map<String, String> params, String source, String user, long atTick) {
-        QUEUE.submit(new EventQueue.Request(eventId, params, source, user, atTick, "nuke".equals(eventId)));
+        QUEUE.submit(new EventQueue.Request(eventId, params, source, user, atTick, neverDropped(eventId)));
     }
 
     /** A TikTok LIVE event from TikFinity (socket) or a /chunkchange trigger command. Thread-safe. */
@@ -410,7 +410,29 @@ public final class GameManager {
 
     /** Requests held until the target respawns (identity set, server thread only). */
     private static final Set<EventQueue.Request> PARKED = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-    private static final int MAX_PARKED = 25;
+    private static final int MAX_PARKED = 500;
+    /** A summon or effect that cannot run yet (boss limit, mob cap, no space, no living target) tries again this often... */
+    static final int RETRY_TICKS = 40;
+    /** ...for up to 10 minutes. Only failures that waiting cannot fix (switched off, mod missing) show FAILED at once. */
+    static final int MAX_TRIES = 300;
+
+    /** Summons and disasters are never dropped by cooldowns, the rate limit, expiry or a full queue (owner, 2026-12-09). */
+    static boolean neverDropped(String eventId) {
+        if (eventId == null) return false;
+        if ("nuke".equals(eventId) || eventId.startsWith("spawn_")) return true;
+        EventCatalog.Def d = EventCatalog.get(eventId);
+        return d != null && d.disaster();
+    }
+
+    /** Whether waiting can fix this failure, so the event is tried again instead of shown as FAILED. */
+    static boolean retryable(String result, int tries) {
+        if (result == null || result.startsWith("OK")) return false;
+        String m = result.toLowerCase(Locale.ROOT);
+        if (m.contains("disabled in the event settings") || m.contains("is not on this server") || m.contains("unknown ")
+                || m.contains("sequence '") || m.contains("emergency stop")) return false;
+        if (m.contains("internal error")) return tries < 3;   // a crash is retried a little, not for 10 minutes
+        return tries < MAX_TRIES;
+    }
 
     /** True when the streamer's target is online and on the death screen (dead but not yet respawned). */
     static boolean targetIsDead() {
@@ -534,6 +556,17 @@ public final class GameManager {
             }
         }
         boolean ok = result.startsWith("OK");
+        int tries = 0;
+        try { tries = Integer.parseInt(r.params().getOrDefault("_try", "0")); } catch (NumberFormatException ignored) { }
+        if (!ok && !stopped && retryable(result, tries)) {
+            // not now (boss limit, mob cap, no space, no living target...): it runs as soon as it can, never "FAILED"
+            Map<String, String> again = new LinkedHashMap<>(r.params());
+            again.put("_try", Integer.toString(tries + 1));
+            QUEUE.addPriority(new EventQueue.Request(r.eventId(), again, r.source(), r.user(), tick + RETRY_TICKS, true), tick);
+            if (tries == 0) feed("info", def.label() + (by.isEmpty() ? "" : " (" + by + ")") + " waits: "
+                    + result.replaceFirst("^(OK|FAIL): ?", "") + " (runs as soon as it can)");
+            return;
+        }
         if (r.params().containsKey("_rngSpin")) {
             com.chunkchange.rng.RngManager.onEffectResult(r.params().get("_rngSpin"), ok, result.replaceFirst("^(OK|FAIL): ?", ""));
         }
