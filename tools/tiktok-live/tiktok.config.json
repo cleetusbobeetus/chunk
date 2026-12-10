@@ -1,7 +1,0 @@
-{
-  "tiktokUsername": "",
-  "serverProperties": "../../server/server.properties",
-  "rconHost": "127.0.0.1",
-  "rconPort": 25577,
-  "gifts": {}
-}

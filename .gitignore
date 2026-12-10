@@ -35,4 +35,3 @@ desktop.ini
 
 # Per-PC: the JDK that SETUP_SERVER verified (written by setup)
 server/java-path.txt
-tools/tiktok-live/node_modules/
