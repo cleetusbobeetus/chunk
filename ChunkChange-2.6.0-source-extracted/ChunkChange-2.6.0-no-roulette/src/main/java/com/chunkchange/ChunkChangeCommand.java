@@ -329,6 +329,14 @@ public final class ChunkChangeCommand {
     private static int vote(CommandContext<CommandSourceStack> c, int weight) {
         String user = StringArgumentType.getString(c, "username");
         String comment = StringArgumentType.getString(c, "comment");
+        // Every chat comment the launcher sends as a vote also shows on the LIVE chat phone. Saved launcher setups from
+        // before "any chat -> phone chats" existed only send the vote; PhoneChat drops the copy when both routes arrive.
+        try {
+            com.chunkchange.phone.PhoneChat.forward(c.getSource().getServer(),
+                    new com.chunkchange.game.TriggerEngine.LiveEvent("chat", user, "", "", comment, 1, false, false, ""));
+        } catch (RuntimeException e) {
+            ChunkChange.LOG.warn("[ChunkChange] Phone chat line from a vote failed", e);
+        }
         Block b = ChunkChangeManager.vote(user, comment, weight);
         if (b == null) return 0; // silent: chat noise / duplicate / not voting
         return ok(c, user + " voted " + BlockVoteMatcher.displayName(b) + (weight > 1 ? " x" + weight : ""));

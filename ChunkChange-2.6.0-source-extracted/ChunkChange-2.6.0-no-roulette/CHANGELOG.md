@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Every chat comment shows on the LIVE chat phone (2.6.19).** A chat vote from the launcher (`chunkchange vote <viewer> <comment>`) now also puts the comment on the phone. Launcher setups saved before the "any chat → phone chats" trigger existed only sent the vote, so the phone stayed on "Waiting for chat". When both routes arrive, the comment is shown once.
 - **Gifts come only from the launcher now (2.6.18).** The old TikFinity socket client, its settings (`tikfinityEnabled`, `tikfinityUrl`), the "TikFinity offline" phone banner and the dashboard pill are gone. TikTok LIVE gifts reach the game through the LeveL Up Legends launcher over RCON (see docs/GIFT_COMMANDS.md); every command it sends was checked on a server.
 - **Stronghold step switches at 5 m (2.6.17).** Within 5 metres of the stronghold (flat distance) "STRONGHOLD NEARBY" turns straight into "FIND THE PORTAL ROOM" with the metres up/down, instead of waiting until you stand inside its bounds. It stays on that step until you are 40 m away; players within 48 m are updated every 4 ticks instead of every 40.
 - **Nothing stacks over the stronghold tracker any more (2.6.16).** The tracker reports its box each frame; username alerts and a top-centre RNG reel keep clear of it (an RNG reel moved under it shrinks to stay above the crosshair), and boss bars (nuke, Wither Storm, Black Hole, withers) push the tracker down one row per bar instead of being covered.
