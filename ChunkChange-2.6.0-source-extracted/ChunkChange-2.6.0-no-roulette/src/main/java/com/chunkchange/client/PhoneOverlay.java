@@ -135,6 +135,15 @@ public final class PhoneOverlay {
 
     public static boolean visible() { return SHOWN.get() > 0.001f; }
 
+    /**
+     * How far the right (main) hand moves up with the phone, in first-person hand space. The hand is drawn about 0.72
+     * in front of the camera with a 70° field of view, so a share {@code y} of the screen height is 2·0.72·tan(35°)·y.
+     */
+    public static float mainHandLift() {
+        if (!visible()) return 0f;
+        return (float) (-ClientSettings.phoneY() * SHOWN.get() * 2 * 0.72 * Math.tan(Math.toRadians(35)));
+    }
+
     /** On join: the phone comes out as soon as the player exists and the server takes the equip packet. */
     public static void raiseWhenJoined() { raiseOnJoin = ClientSettings.phoneUpOnJoin(); }
 
