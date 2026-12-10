@@ -178,14 +178,22 @@ try {
     Get-ChildItem $mods -Filter 'GokuSummon-Fabric-*.jar' -ErrorAction SilentlyContinue | Remove-Item -Force
     Get-ChildItem $mods -Filter 'WitherStorm-Fabric-*.jar' -ErrorAction SilentlyContinue | Remove-Item -Force
     Copy-Item $chunkInstallStage $mods -Force
-    # build\libs keeps every older Goku build, so take the highest mod version (fabric.mod.json), newest file on a tie.
-    $gokuJar = Get-ChildItem (Join-Path $base 'mods\gokusummon\build\libs') -Filter 'GokuSummon-Fabric-*.jar' |
+    # Prefer a jar built from source here (build\libs keeps older builds, so take the highest mod version). The Goku and
+    # WitherStorm sources are not in git, so a fresh PC uses the prebuilt jars the repo ships (mods\gokusummon\mods, mods\witherstorm).
+    $gokuJar = Get-ChildItem (Join-Path $base 'mods\gokusummon\build\libs') -Filter 'GokuSummon-Fabric-*.jar' -ErrorAction SilentlyContinue |
                Where-Object { $_.Name -notmatch '(sources|dev|javadoc)' } |
                Sort-Object @{ Expression = { Get-FabricModVersion $_.FullName } }, LastWriteTime -Descending | Select-Object -First 1
-    $witherJar = Get-ChildItem (Join-Path $base 'mods\witherstorm\build\libs') -Filter 'WitherStorm-Fabric-*.jar' |
+    if (-not $gokuJar) {
+        $gokuJar = Get-ChildItem (Join-Path $base 'mods\gokusummon\mods') -Filter 'GokuSummon-Fabric-*.jar' -ErrorAction SilentlyContinue |
+                   Sort-Object @{ Expression = { Get-FabricModVersion $_.FullName } }, LastWriteTime -Descending | Select-Object -First 1
+    }
+    $witherJar = Get-ChildItem (Join-Path $base 'mods\witherstorm\build\libs') -Filter 'WitherStorm-Fabric-*.jar' -ErrorAction SilentlyContinue |
                  Where-Object { $_.Name -notmatch '(sources|dev|javadoc)' } | Select-Object -First 1
-    if (-not $gokuJar) { throw 'Built GokuSummon Fabric jar not found.' }
-    if (-not $witherJar) { throw 'Built WitherStorm Fabric jar not found.' }
+    if (-not $witherJar) {
+        $witherJar = Get-ChildItem (Join-Path $base 'mods\witherstorm') -Filter 'witherstorm-fabric-*.jar' -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if (-not $gokuJar) { throw 'GokuSummon Fabric jar not found (no build and no prebuilt jar in mods\gokusummon\mods).' }
+    if (-not $witherJar) { throw 'WitherStorm Fabric jar not found (no build and no prebuilt jar in mods\witherstorm).' }
     Copy-Item $gokuJar.FullName $mods -Force
     Copy-Item $witherJar.FullName $mods -Force
     # WorldRegen: replace any older build so /worldregen is always the one this repo ships.
