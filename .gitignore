@@ -34,3 +34,6 @@ tools/tikfinity-bridge/node_modules/
 node_modules/
 Thumbs.db
 desktop.ini
+
+# Per-PC: the JDK that SETUP_SERVER verified (written by setup)
+server/java-path.txt

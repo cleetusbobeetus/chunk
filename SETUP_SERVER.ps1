@@ -98,7 +98,7 @@ try {
     Write-Host "Using JDK: $jdk (Java $(Get-JavaMajor $javaExe))" -ForegroundColor Green
 
     # ---------------------------------------------------------------- 2. BUILD
-    Step 2 'Building ChunkChange, GokuSummon Fabric and WitherStorm Fabric...'
+    Step 2 'Building ChunkChange, WorldRegen, GokuSummon Fabric and WitherStorm Fabric...'
     Push-Location $base
     try {
         & (Join-Path $base 'gradlew.bat') clean build --no-daemon
@@ -110,11 +110,25 @@ try {
     if (-not $jar) { throw 'Built ChunkChange jar not found in build\libs.' }
     Write-Host "Built: $($jar.Name)" -ForegroundColor Green
 
+    # WorldRegen (/worldregen) is a server-only mod with its own Gradle build.
+    $worldRegenDir = Join-Path $base 'WorldRegen'
+    Push-Location $worldRegenDir
+    try {
+        & (Join-Path $worldRegenDir 'gradlew.bat') clean build --no-daemon
+        if ($LASTEXITCODE -ne 0) { throw "WorldRegen Gradle build failed with exit code $LASTEXITCODE. Scroll up for the first error." }
+    } finally { Pop-Location }
+    $worldJar = Get-ChildItem (Join-Path $worldRegenDir 'build\libs') -Filter 'WorldRegen-*.jar' |
+                Where-Object { $_.Name -notmatch '(sources|dev|javadoc)' } | Select-Object -First 1
+    if (-not $worldJar) { throw 'Built WorldRegen jar not found in WorldRegen\build\libs.' }
+    Write-Host "Built: $($worldJar.Name)" -ForegroundColor Green
+
     # ---------------------------------------------------------------- 3. FABRIC SERVER
     Step 3 "Installing Fabric server for Minecraft $McVersion (loader $LoaderVersion)..."
     New-Item -ItemType Directory -Force -Path $server, $mods | Out-Null
     $launcher = Join-Path $server 'fabric-server-launch.jar'
-    if (-not (Test-Path $launcher)) {
+    # The git repo has the launcher jar but not server.jar or libraries (gitignored), so a fresh clone must run the installer too.
+    $serverReady = (Test-Path (Join-Path $server 'server.jar')) -and (Test-Path (Join-Path $server 'libraries'))
+    if (-not ((Test-Path $launcher) -and $serverReady)) {
         $installers = Invoke-RestMethod -Uri 'https://meta.fabricmc.net/v2/versions/installer' -TimeoutSec 60
         $installer = @($installers | Where-Object { $_.stable }) | Select-Object -First 1
         if (-not $installer) { throw 'No stable Fabric installer found.' }
@@ -174,6 +188,9 @@ try {
     if (-not $witherJar) { throw 'Built WitherStorm Fabric jar not found.' }
     Copy-Item $gokuJar.FullName $mods -Force
     Copy-Item $witherJar.FullName $mods -Force
+    # WorldRegen: replace any older build so /worldregen is always the one this repo ships.
+    Get-ChildItem $mods -Filter 'worldregen-*.jar' -ErrorAction SilentlyContinue | Remove-Item -Force
+    Copy-Item $worldJar.FullName $mods -Force
     # client copy: put BOTH jars from this folder into your 1.21.10 Fabric client's mods folder
     New-Item -ItemType Directory -Force -Path $client | Out-Null
     Get-ChildItem $client -Filter '*.jar' -ErrorAction SilentlyContinue | Remove-Item -Force
@@ -272,18 +289,11 @@ try {
     if (-not (Test-Path $eula)) { Set-Content -Path $eula -Value 'eula=false' -Encoding ASCII }
 
     # ---------------------------------------------------------------- 7. START SCRIPT
-    Step 7 'Writing server\START_SERVER.bat...'
-    $start = @"
-@echo off
-title ChunkChange 1.21.10 Fabric Server
-cd /d "%~dp0"
-findstr /i "eula=true" eula.txt >nul || (echo Read https://aka.ms/MinecraftEULA then set eula=true in eula.txt & pause & exit /b 1)
-"$javaExe" -Xms2G -Xmx4G -jar fabric-server-launch.jar nogui
-echo.
-echo Server stopped. Review any errors above.
-pause
-"@
-    Set-Content -Path (Join-Path $server 'START_SERVER.bat') -Value $start -Encoding ASCII
+    Step 7 'Writing the server start scripts...'
+    # One launcher for every PC: START_SERVER.bat is the auto-restart loop (so /worldregen restart brings the server back).
+    # It finds Java through server\java-path.txt, which is the JDK verified above.
+    Copy-Item (Join-Path $server 'START_SERVER_LOOP.bat') (Join-Path $server 'START_SERVER.bat') -Force
+    Set-Content -Path (Join-Path $server 'java-path.txt') -Value $javaExe -Encoding ASCII
 
     if (Test-Path $log) { Remove-Item $log -Force }
     $rconLine = ($lines | Where-Object { $_ -match '^rcon.password=' }) -replace '^rcon.password=', ''
@@ -292,6 +302,7 @@ pause
     Write-Host ' SETUP COMPLETE' -ForegroundColor Green
     Write-Host '==============================================' -ForegroundColor Green
     Write-Host "ChunkChange  : $(Split-Path $chunkJarToInstall -Leaf)"
+    Write-Host "WorldRegen   : $($worldJar.Name)  (/worldregen)"
     Write-Host "GokuSummon   : $($gokuJar.Name)"
     Write-Host "WitherStorm  : $($witherJar.Name)"
     Write-Host "Goku pack    : $(Split-Path $packZip -Leaf)  (server\resources and CLIENT_RESOURCEPACKS)"
