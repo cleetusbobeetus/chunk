@@ -54,7 +54,23 @@ public final class StrongholdHud {
 
     public static void clear() { state = new StrongholdPayload(0, 0, 0, 0, 0, 0, 0); journeyStart = -1; sampleDist = -1; }
 
+    private static volatile int[] lastRect;
+    private static int boxW, boxH;
+
+    private static int bossBars(Minecraft mc) {
+        try {
+            return ((com.chunkchange.mixin.client.BossHealthOverlayAccessor) mc.gui.getBossOverlay()).chunkchange$events().size();
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** The tracker's box on screen {x, y, w, h} this frame, or null when hidden: other overlays keep clear of it. */
+    public static int[] lastRect() { return lastRect; }
+
     public static void render(GuiGraphics g, DeltaTracker delta) {
+        lastRect = null;
+        boxW = boxH = 0;
         int stage = state.stage();
         if (stage == MissionMath.HIDE) return;   // hidden: no work
         if (!ClientSettings.missionsEnabled() && stage > MissionMath.PORTAL_ROOM) return;
@@ -68,6 +84,10 @@ public final class StrongholdHud {
         float scale = arrowStage ? ClientSettings.trackerScale() : 1f;
         float y = ClientSettings.trackerOffsetY();
         if (stage == MissionMath.CRYSTALS || stage == MissionMath.DRAGON) y = Math.max(y, 0) + 22;
+        // Boss bars (nuke, Wither Storm, Black Hole, a wither...) are drawn at the top centre too: the tracker goes under
+        // them, one 19-pixel row per bar, instead of covering them.
+        int bars = bossBars(mc);
+        if (bars > 0) y = Math.max(y, 3 + 19 * Math.min(bars, 4) + 2);
         if (ClientSettings.milestoneAnimations() && now - stageChangedAt < POP_MS) {   // milestone pop
             float k = (now - stageChangedAt) / (float) POP_MS;
             scale *= 1f + (arrowStage ? 0.18f : 0.08f) * (float) Math.sin(k * Math.PI);
@@ -83,6 +103,8 @@ public final class StrongholdHud {
         } finally {
             g.pose().popMatrix();
         }
+        if (boxW > 0) lastRect = new int[]{(int) Math.floor(g.guiWidth() / 2f - boxW * scale / 2f) - 2, (int) Math.floor(y),
+                (int) Math.ceil(boxW * scale) + 4, (int) Math.ceil(boxH * scale) + 2};
     }
 
     /** Arrow + big distance (+ progress / vertical / eyes). Origin = top centre. */
@@ -129,6 +151,7 @@ public final class StrongholdHud {
         int w = Math.max(150, 24 + 16 + 8 + bigW + 10);
         int h = 30 + (sub != null ? 10 : 0) + (ClientSettings.trackerProgressBar() && stage == MissionMath.LOCATE ? 4 : 0);
         int x0 = -w / 2;
+        boxW = w; boxH = h;
         g.fill(x0, 0, x0 + w, h, 0x9C000000);
         g.fill(x0, 0, x0 + w, 1, 0x40FFFFFF);
         if (eye == null) eye = new ItemStack(Items.ENDER_EYE);
@@ -183,6 +206,7 @@ public final class StrongholdHud {
         int w = Math.max(font.width(head), sub == null ? 0 : font.width(sub)) + 12;
         int h = 12 + (sub != null ? 10 : 0) + (progress >= 0 ? 4 : 0);
         int x0 = -w / 2;
+        boxW = w; boxH = h;
         g.fill(x0, 0, x0 + w, h, 0x80000000);
         int border = shimmer ? 0xFF000000 | MissionMath.lerp(0xFFD34A, 0xFFF6C8, (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 180.0))) : 0x40FFFFFF;
         g.fill(x0, 0, x0 + w, 1, border);
@@ -218,6 +242,7 @@ public final class StrongholdHud {
         int w = Math.max(font.width(head) * 2, sub == null ? 0 : font.width(sub)) + 20;
         int h = 22 + (sub != null ? 11 : 0) + (progress >= 0 ? 5 : 0);
         int x0 = -w / 2;
+        boxW = w; boxH = h;
         g.fill(x0, 0, x0 + w, h, 0x9C000000);
         int border = shimmer ? 0xFF000000 | MissionMath.lerp(0xFFD34A, 0xFFF6C8, (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 180.0))) : 0x40FFFFFF;
         g.fill(x0, 0, x0 + w, 1, border);

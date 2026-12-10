@@ -290,6 +290,22 @@ public final class RngOverlay {
             else x = vote[0] + vote[2] + 4;
         }
 
+        // never over the stronghold tracker (top centre): the reel goes under it
+        int[] tracker = StrongholdHud.lastRect();
+        if (tracker != null && x < tracker[0] + tracker[2] && x + pw > tracker[0] && y < tracker[1] + tracker[3] && y + ph > tracker[1]) {
+            int below = tracker[1] + tracker[3] + 4;
+            // a top reel stays above the crosshair: shrink it to the room between the tracker and the crosshair
+            int room = sh / 2 - 14 - below;
+            if (y < sh / 2 && ph > room && room > 40) {
+                double k = room / (double) ph;
+                scale *= k;
+                int npw = (int) Math.round(panelW * scale), nph = (int) Math.round(panelH * scale);
+                x += (pw - npw) / 2;
+                pw = npw; ph = nph;
+            }
+            if (below + ph <= sh) y = below;
+        }
+
         lastRect = new int[]{x, y, pw, ph};
 
         // ---- animation state ----

@@ -265,7 +265,8 @@ public final class AlertOverlay {
         }
         // keep clear of the RNG reel and the vote panel
         if (b(layout, "avoidRng", true)) {
-            for (int[] r : new int[][]{RngOverlay.lastRect(), ChunkChangeHud.lastPanelRect()}) {
+            // the stronghold tracker first: an alert at the top centre goes under it instead of over it
+            for (int[] r : new int[][]{StrongholdHud.lastRect(), RngOverlay.lastRect(), ChunkChangeHud.lastPanelRect()}) {
                 if (!overlaps(x, y, pw, ph, r)) continue;
                 int below = r[1] + r[3] + 4, above = r[1] - ph - 4;
                 if (!bottom && below + ph <= sh / 2 - 12) y = below;
