@@ -190,6 +190,11 @@ public final class AlertOverlay {
         return r != null && x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1];
     }
 
+    private static boolean overlapsAny(int x, int y, int w, int h, int[][] rs) {
+        for (int[] r : rs) if (overlaps(x, y, w, h, r)) return true;
+        return false;
+    }
+
     public static void render(GuiGraphics g, DeltaTracker delta) {
         long now = System.currentTimeMillis();
         long nano = System.nanoTime();
@@ -263,24 +268,21 @@ public final class AlertOverlay {
             case "BOTTOM_CENTER" -> { x = (sw - pw) / 2 + ox; y = sh - ph - oy - 52; }
             default -> { x = (sw - pw) / 2 + ox; y = oy; }
         }
-        // keep clear of the RNG reel and the vote panel
+        // keep clear of the trackers (stronghold, RNG reel, vote panel). Alerts never move to the side:
+        // a top alert stacks under the trackers, a bottom alert stacks over them, in the same column.
+        int[][] trackers = {StrongholdHud.lastRect(), RngOverlay.lastRect(), ChunkChangeHud.lastPanelRect()};
         if (b(layout, "avoidRng", true)) {
-            // the stronghold tracker first: an alert at the top centre goes under it instead of over it
-            for (int[] r : new int[][]{StrongholdHud.lastRect(), RngOverlay.lastRect(), ChunkChangeHud.lastPanelRect()}) {
-                if (!overlaps(x, y, pw, ph, r)) continue;
-                int below = r[1] + r[3] + 4, above = r[1] - ph - 4;
-                if (!bottom && below + ph <= sh / 2 - 12) y = below;
-                else if (bottom && above >= sh / 2 + 12) y = above;
-                else if (r[0] + r[2] + 4 + pw <= sw) x = r[0] + r[2] + 4;
-                else if (r[0] - pw - 4 >= 0) x = r[0] - pw - 4;
-                else y = bottom ? above : below;
+            for (int pass = 0; pass < 4 && overlapsAny(x, y, pw, ph, trackers); pass++) {
+                for (int[] r : trackers) {
+                    if (overlaps(x, y, pw, ph, r)) y = bottom ? r[1] - ph - 4 : r[1] + r[3] + 4;
+                }
             }
         }
-        // keep clear of the crosshair (centre 24x24)
+        // keep clear of the crosshair (centre 24x24), but only when stepping off it does not land on a tracker
         int cx0 = sw / 2 - 12, cy0 = sh / 2 - 12;
         if (overlaps(x, y, pw, ph, new int[]{cx0, cy0, 24, 24})) {
-            if (!bottom) y = Math.max(0, cy0 - ph - 2);
-            else y = Math.min(sh - ph, cy0 + 26);
+            int ny = !bottom ? Math.max(0, cy0 - ph - 2) : Math.min(sh - ph, cy0 + 26);
+            if (!overlapsAny(x, ny, pw, ph, trackers)) y = ny;
         }
         x = Math.max(0, Math.min(sw - pw, x));
         y = Math.max(0, Math.min(sh - ph, y));
