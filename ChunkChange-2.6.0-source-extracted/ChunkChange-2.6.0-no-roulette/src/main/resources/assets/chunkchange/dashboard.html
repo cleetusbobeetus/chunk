@@ -29,7 +29,7 @@ button.b{background:#162847;border-color:#24427a}button:disabled{opacity:.45;cur
 input[type=text],input[type=number],select,textarea{background:#0c0f16;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font:inherit}
 textarea{width:100%;height:220px;font:12px Consolas,monospace}
 table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:500}
-.maps input,.maps select{width:100%;padding:3px;font-size:11px}#toast{position:fixed;bottom:8px;left:8px;right:8px;background:#222a3d;padding:8px;border-radius:8px;display:none;z-index:9}
+.maps input,.maps select{width:100%;padding:3px;font-size:11px}.ft{text-align:left;padding:7px 8px;font-size:12px;font-weight:700}.ft.danger{border-left:3px solid #e5484d}#toast{position:fixed;bottom:8px;left:8px;right:8px;background:#222a3d;padding:8px;border-radius:8px;display:none;z-index:9}
 .dz{display:flex;justify-content:space-between;gap:6px}.threat{padding:3px 0;border-bottom:1px solid #1a1f2c}.threat.d{color:#ffb3b3}
 details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:1px solid #333b52;border-radius:4px;padding:0 4px;font-size:11px}
 
@@ -71,6 +71,10 @@ details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:
   <span class="muted">Volume</span><input type="range" id="ttsVol" min="0" max="100" step="5" style="flex:1"><b id="ttsVolv">80%</b><button id="ttsTest" title="Hear it now">Test</button></div>
 </section>
 
+
+<section class="card test"><h3><b>TEST FEATURES</b><span class="sp"></span><span class="small muted">one click = runs on you now</span></h3>
+ <div class="grid" id="feat"></div>
+ <div class="small muted" style="margin-top:6px">Every other event is under Events below (tab All).</div></section>
 
 <section class="card rng"><h3><b>LEGENDARY RNG</b> <span id="rngstate" class="pill"></span><span class="sp"></span>
  <label class="ev small"><input type="checkbox" id="rngon"> enabled</label></h3>
@@ -165,10 +169,12 @@ function render(){
  const sv=$('surv');sv.replaceChildren();(S.survival||[]).forEach(p=>{const r=sv.insertRow();[p.name,p.deaths,fmt(p.streak),fmt(p.best),p.survived,p.challenges].forEach(x=>r.insertCell().textContent=x);});
  renderEvents(false);renderFeatures();renderRngState();renderAlertState();
 }
+const FEATURED=["wither_storm","black_hole","goku","nuke","rng_spin","admin_sword","apocalypse","meteor_shower","tnt_rain","lava_chunk","clear_chunk","jail"];
+function renderFeatured(){const b=$('feat');if(!b)return;b.replaceChildren();FEATURED.map(id=>CAT.find(e=>e.id===id)).filter(Boolean).forEach(e=>{const x=el('button','ft'+(e.destructive?' danger':''),e.label.replace(/ \((mythic|mythic fighter)\)$/,''));x.title='Test '+e.id+' now';x.onclick=()=>api('run',{event:e.id});b.append(x);});}
 function renderEvents(force){
  const box=$('evs');if(!force&&box.dataset.cat===cat&&box.childNodes.length){box.querySelectorAll('input').forEach(i=>{if(document.activeElement!==i)i.checked=(S.enabled||{})[i.dataset.id]!==false});return;}
  box.dataset.cat=cat;box.replaceChildren();
- CAT.filter(e=>e.category===cat).forEach(e=>{const w=el('div','ev'+(e.destructive?' danger':''));const cb=el('input');cb.type='checkbox';cb.dataset.id=e.id;cb.checked=(S.enabled||{})[e.id]!==false;
+ CAT.filter(e=>cat==='ALL'||e.category===cat).forEach(e=>{const w=el('div','ev'+(e.destructive?' danger':''));const cb=el('input');cb.type='checkbox';cb.dataset.id=e.id;cb.checked=(S.enabled||{})[e.id]!==false;
   cb.onchange=()=>api('toggle',{event:e.id,enabled:cb.checked});const b=el('button','',e.label);b.title=e.id+' '+JSON.stringify(e.defaults);b.onclick=()=>api('run',{event:e.id});w.append(cb,b);box.append(w);});
 }
 function renderFeatures(){const f=$('features');const F=S.features||{};const names={triggersEnabled:'TikTok triggers',combosEnabled:'Event combos',survivalTracking:'Survival tracking',publicDisasterWarnings:'Public disaster warnings'};
@@ -177,7 +183,7 @@ function renderFeatures(){const f=$('features');const F=S.features||{};const nam
 function renderFeed(lines){const f=$('feed');f.replaceChildren();lines.slice().reverse().forEach(l=>{const t=new Date(l.at).toLocaleTimeString();f.append(el('div','k-'+l.kind,t+'  '+l.text));});}
 
 // ---- tabs
-function tabs(){const c=$('cats');[['CHUNK','Chunk'],['PLAYER','Player'],['DISASTER','Disasters'],['META','Specials']].forEach(([k,n])=>{const b=el('button',k===cat?'on':'',n);b.onclick=()=>{cat=k;c.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderEvents(true);};c.append(b);});}
+function tabs(){const c=$('cats');[['ALL','All'],['CHUNK','Chunk'],['PLAYER','Player'],['DISASTER','Disasters'],['META','Specials']].forEach(([k,n])=>{const b=el('button',k===cat?'on':'',n);b.onclick=()=>{cat=k;c.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderEvents(true);};c.append(b);});}
 
 // ---- mappings editor
 const TYPES=['gift','gift_streak','like','follow','share','chat','command','join','subscribe'];
@@ -439,5 +445,5 @@ function connect(){const es=new EventSource('/events?t='+encodeURIComponent(T));
  es.addEventListener('state',e=>{S=JSON.parse(e.data);render();ttsCheck();$('conn').textContent='live';$('conn').className='pill ok';});
  es.addEventListener('feed',e=>renderFeed(JSON.parse(e.data)));
  es.onerror=()=>{$('conn').textContent='reconnecting';$('conn').className='pill bad';};}
-(async()=>{try{CAT=await get('/catalog');}catch(e){toast('Cannot reach the server')}tabs();hkUI();connect();loadCfg().catch(()=>{});loadRng().catch(()=>{});loadAlerts().catch(()=>{});})();
+(async()=>{try{CAT=await get('/catalog');}catch(e){toast('Cannot reach the server')}tabs();renderFeatured();hkUI();connect();loadCfg().catch(()=>{});loadRng().catch(()=>{});loadAlerts().catch(()=>{});})();
 </script></body></html>
