@@ -22,7 +22,8 @@ public final class ClientSettings {
         float phoneRotation = -1.5f;
         float phoneAnimIntensity = 1.0f;     // 0 = no sway/bob, 1 = default
         boolean phoneVibration = true;
-        boolean phoneUpOnJoin = true;        // the LIVE chat phone is out as soon as you join (the right arrow key puts it away)
+        boolean phoneUpOnJoin = false;       // the LIVE chat phone starts put away; the toggle key pulls it out (owner, 2026-12-10)
+        int phoneJoinFix = 0;               // 1 once phoneUpOnJoin was switched off for an older settings file
         float chatScale = 1.1f;             // comment text size on the phone
         int chatHistory = 50;               // messages kept (10-200)
         // top-centre objective tracker
@@ -49,6 +50,8 @@ public final class ClientSettings {
                 Data d = GSON.fromJson(Files.readString(path(), StandardCharsets.UTF_8), Data.class);
                 if (d != null) data = d;
             }
+            // Settings saved before 2026-12-10 had the phone out on join: put it away once; a later choice stays.
+            if (data.phoneJoinFix < 1) { data.phoneUpOnJoin = false; data.phoneJoinFix = 1; }
         } catch (Exception e) {
             data = new Data();
         }

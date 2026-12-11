@@ -154,7 +154,10 @@ public class WorldRegen implements ModInitializer {
 
         // /l = /worldregen restart (owner, 2026-12-10): one letter for a fresh world, the same on Mob Spawn Legends.
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                dispatcher.register(Commands.literal("l").requires(src -> src.hasPermission(4)).executes(WorldRegen::instant)));
+                {   // commands are case-sensitive: /l and /L both work
+                    dispatcher.register(Commands.literal("l").requires(src -> src.hasPermission(4)).executes(WorldRegen::instant));
+                    dispatcher.register(Commands.literal("L").requires(src -> src.hasPermission(4)).executes(WorldRegen::instant));
+                });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("worldregen")

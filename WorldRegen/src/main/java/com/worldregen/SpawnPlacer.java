@@ -21,7 +21,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Keeps the overworld spawn exactly {@link #DISTANCE} blocks (horizontal, X/Z) from the nearest stronghold.
+ * Keeps the overworld spawn exactly {@link #DISTANCE} blocks (horizontal, X/Z) from the nearest stronghold, on dry land
+ * with at most 15% ocean on the surface walk to it.
  * Runs on every server start. If the spawn already sits exactly that far from its nearest stronghold, nothing changes.
  */
 public final class SpawnPlacer {
@@ -65,6 +66,19 @@ public final class SpawnPlacer {
         return true;
     }
 
+    /**
+     * True when more than 15% of the surface walk from (x, z) to the stronghold is ocean (sampled every 32 blocks from the
+     * biome map: nothing is generated). Digging down to the stronghold is not part of the walk.
+     */
+    static boolean oceanBetween(ServerLevel level, long x, long z, long holdX, long holdZ) {
+        List<long[]> pts = RegenMath.line(x, z, holdX, holdZ, 32);
+        int ocean = 0;
+        for (long[] p : pts) {
+            if (level.getBiome(new BlockPos((int) p[0], level.getSeaLevel(), (int) p[1])).is(net.minecraft.tags.BiomeTags.IS_OCEAN)) ocean++;
+        }
+        return RegenMath.tooMuchOcean(ocean, pts.size());
+    }
+
     public static void apply(MinecraftServer server) {
         ServerLevel level = server.overworld();
         try {
@@ -79,7 +93,8 @@ public final class SpawnPlacer {
                 return;
             }
             BlockPos hold = found.getFirst();
-            if (exactlyAt(spawn.getX(), spawn.getZ(), hold.getX(), hold.getZ()) && supported(level, spawn.getX(), spawn.getY(), spawn.getZ())) {
+            if (exactlyAt(spawn.getX(), spawn.getZ(), hold.getX(), hold.getZ()) && supported(level, spawn.getX(), spawn.getY(), spawn.getZ())
+                    && !oceanBetween(level, spawn.getX(), spawn.getZ(), hold.getX(), hold.getZ())) {
                 WorldRegen.LOG.info("[WorldRegen] spawn already exactly {} blocks from the stronghold at {}", DISTANCE, hold);
                 return;
             }
@@ -93,6 +108,7 @@ public final class SpawnPlacer {
             for (int[] c : candidates) {
                 int x = hold.getX() + c[0];
                 int z = hold.getZ() + c[1];
+                if (oceanBetween(level, x, z, hold.getX(), hold.getZ())) continue;   // no swimming to the portal
                 // Generate the chunk first, otherwise the heightmap is empty and every candidate looks unusable.
                 level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true);
                 int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
@@ -106,7 +122,7 @@ public final class SpawnPlacer {
                         target, DISTANCE, hold);
                 return;
             }
-            WorldRegen.LOG.error("[WorldRegen] no land found exactly {} blocks from the stronghold at {}; spawn left at {}",
+            WorldRegen.LOG.error("[WorldRegen] no land without an ocean on the way, exactly {} blocks from the stronghold at {}; spawn left at {}",
                     DISTANCE, hold, spawn);
         } catch (RuntimeException e) {
             WorldRegen.LOG.error("[WorldRegen] spawn placement failed; spawn left unchanged", e);

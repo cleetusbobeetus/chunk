@@ -282,6 +282,7 @@ public final class InstantRegen {
             int[] c = searchPoints.get(searchIndex++);
             long x = searchHold[0] + c[0], z = searchHold[1] + c[1];
             if (!RegenMath.isNearest(holds, searchHold, x, z)) continue;   // another stronghold would be closer
+            if (SpawnPlacer.oceanBetween(level, x, z, searchHold[0], searchHold[1])) continue;   // >15% ocean on the way
             int bx = (int) x, bz = (int) z;
             long[] hold = searchHold;
             waiting = true;
@@ -296,7 +297,7 @@ public final class InstantRegen {
         }
         // No dry land around this stronghold: skip it and try another.
         skipped.add(searchHold);
-        WorldRegen.LOG.info("[WorldRegen] no dry land {} blocks from the stronghold at {}, {}; trying another",
+        WorldRegen.LOG.info("[WorldRegen] no dry land with a dry way {} blocks from the stronghold at {}, {}; trying another",
                 SpawnPlacer.DISTANCE, searchHold[0], searchHold[1]);
         searchHold = null;
         prepareIn = 1;

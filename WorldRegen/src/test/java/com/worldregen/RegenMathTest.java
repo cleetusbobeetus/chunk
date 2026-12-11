@@ -46,4 +46,13 @@ class RegenMathTest {
         assertTrue(RegenMath.isNearest(holds, p(0, 0), -1000, 0));
         assertFalse(RegenMath.isNearest(holds, p(0, 0), 1000, 0));   // 500 from the other one
     }
+
+    @org.junit.jupiter.api.Test
+    void oceanWalkCheck() {
+        java.util.List<long[]> pts = RegenMath.line(0, 0, 1000, 0, 32);
+        org.junit.jupiter.api.Assertions.assertEquals(33, pts.size(), "every ~32 blocks over 1000, both ends");
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new long[]{1000, 0}, pts.get(pts.size() - 1));
+        org.junit.jupiter.api.Assertions.assertFalse(RegenMath.tooMuchOcean(4, 33), "12% ocean (a lake, a river) is fine");
+        org.junit.jupiter.api.Assertions.assertTrue(RegenMath.tooMuchOcean(5, 33), "15%+ ocean rejects the spot");
+    }
 }

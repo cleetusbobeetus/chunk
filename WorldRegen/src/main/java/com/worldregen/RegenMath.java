@@ -88,4 +88,23 @@ public final class RegenMath {
         }
         return true;
     }
+
+    /** More than this share of ocean on the walk from spawn to the stronghold rejects the spot (owner, 2026-12-10). */
+    public static final double MAX_OCEAN_SHARE = 0.15;
+
+    /** Points (x, z) every {@code step} blocks on the line from a to b, both ends included. */
+    public static List<long[]> line(long ax, long az, long bx, long bz, int step) {
+        int n = Math.max(1, (int) Math.ceil(dist(ax, az, bx, bz) / Math.max(1, step)));
+        List<long[]> out = new ArrayList<>(n + 1);
+        for (int i = 0; i <= n; i++) {
+            double t = i / (double) n;
+            out.add(new long[]{Math.round(ax + (bx - ax) * t), Math.round(az + (bz - az) * t)});
+        }
+        return out;
+    }
+
+    /** True when the share of ocean samples is above {@link #MAX_OCEAN_SHARE}. */
+    public static boolean tooMuchOcean(int oceanSamples, int samples) {
+        return samples > 0 && oceanSamples / (double) samples > MAX_OCEAN_SHARE;
+    }
 }
