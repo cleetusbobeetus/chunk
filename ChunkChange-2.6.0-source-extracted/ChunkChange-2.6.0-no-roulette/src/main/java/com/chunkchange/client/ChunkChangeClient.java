@@ -17,6 +17,8 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.lit
 public class ChunkChangeClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        // GUI scale 2 once on the first join on this PC, so the phone is readable at once (GuiScaleOnce).
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> GuiScaleOnce.onJoin());
         ClientSettings.load();
 
         ClientPlayNetworking.registerGlobalReceiver(HudStatePayload.TYPE,
