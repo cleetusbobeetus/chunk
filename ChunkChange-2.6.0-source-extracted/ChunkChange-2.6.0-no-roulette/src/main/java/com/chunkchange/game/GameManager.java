@@ -875,6 +875,7 @@ public final class GameManager {
                 sound(level, pl.blockPosition(), "minecraft:entity.shulker.shoot", 1.0f, 0.6f);
             }
             case "time_rewind" -> { return timeRewind(pl, i(p, "seconds", 10, 2, 60)); }
+            case "admin_sword" -> AdminSword.give(pl);
             case "diamond_gear" -> {
                 pl.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
                 pl.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));

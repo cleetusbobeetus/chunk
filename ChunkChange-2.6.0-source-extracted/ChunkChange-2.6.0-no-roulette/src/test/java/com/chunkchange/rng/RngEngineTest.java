@@ -43,8 +43,8 @@ class RngEngineTest {
     @Test
     void defaultsAreSeventyThirty() {
         RngConfig c = cfg();
-        double total = 1156 / 0.96;   // everything else weighs 1156; the big four take 4% of the wheel
-        assertEquals(360 / total, c.helpfulShare(), 1e-9);
+        double total = 1156 / 0.959;   // everything else weighs 1156; the big four take 4%, the ADMIN SWORD 0.1%
+        assertEquals(360 / total + 0.001, c.helpfulShare(), 1e-9);
         double sum = 0;
         for (RngConfig.Outcome o : c.outcomes) sum += c.probability(o);
         assertEquals(1.0, sum, 1e-9, "probabilities sum to exactly 100%");
@@ -68,13 +68,30 @@ class RngEngineTest {
         old.find("black_hole").weight = 12; old.find("wither_storm").enabled = false;
         old.find("tnt_rain").weight = 200;
         old.validate(ANY_EVENT);
-        assertEquals(4, old.configVersion);
+        assertEquals(RngConfig.CONFIG_VERSION, old.configVersion);
         assertEquals(200, old.find("tnt_rain").weight, 1e-9, "other weights are kept");
         for (String id : RngConfig.BIG_FOUR) assertEquals(0.01, old.probability(old.find(id)), 1e-12, id);
         // after that the streamer may change them; a later load leaves them alone
         old.find("goku").weight = 50;
         old.validate(ANY_EVENT);
         assertEquals(50, old.find("goku").weight, 1e-9);
+    }
+
+    /** Owner 2026-12-10: the ADMIN SWORD lands on exactly 0.1% of spins; the big four stay at 1% each. */
+    @Test
+    void adminSwordIsOneTenthOfAPercent() {
+        RngConfig c = cfg();
+        assertEquals(0.001, c.probability(c.find(RngConfig.ADMIN_SWORD)), 1e-12);
+        for (String id : RngConfig.BIG_FOUR) assertEquals(0.01, c.probability(c.find(id)), 1e-12, id);
+        // a saved v4 config (no sword yet) gets it once at 0.1%
+        RngConfig old = new RngConfig();
+        old.outcomes.removeIf(o -> RngConfig.ADMIN_SWORD.equals(o.id));
+        old.configVersion = 4;
+        old.find("tnt_rain").weight = 200;
+        old.validate(ANY_EVENT);
+        assertEquals(5, old.configVersion);
+        assertEquals(0.001, old.probability(old.find(RngConfig.ADMIN_SWORD)), 1e-12);
+        for (String id : RngConfig.BIG_FOUR) assertEquals(0.01, old.probability(old.find(id)), 1e-12, id);
     }
 
     @Test
@@ -298,12 +315,12 @@ class RngEngineTest {
         assertEquals(5, r.fired.size());
     }
 
-    /** v2.5: 36 outcomes (21 original + 15 new), still exactly 70% chaos / 30% helpful. */
+    /** v2.5: 36 outcomes (21 original + 15 new) + the ADMIN SWORD (v5), still 70% chaos / 30% helpful. */
     @Test
     void v25OutcomesKeepSeventyThirty() {
         RngConfig c = cfg();
-        assertEquals(36, c.outcomes.size());
-        assertEquals(360 / (1156 / 0.96), c.helpfulShare(), 1e-12);
+        assertEquals(37, c.outcomes.size());
+        assertEquals(360 / (1156 / 0.959) + 0.001, c.helpfulShare(), 1e-12);
         for (String id : new String[]{"delete_9_chunks", "wither_storm", "goku", "black_hole", "meteor_strike", "tornado",
                 "ender_dragon", "floor_is_lava", "creepers_100", "reverse_gravity", "random_teleport", "anvils_50",
                 "super_speed", "god_mode", "time_rewind"}) assertNotNull(c.find(id), id);
@@ -336,15 +353,15 @@ class RngEngineTest {
         old.find("diamond_gear").weight = 5;
         assertEquals(21, old.outcomes.size());
         java.util.List<String> fixes = old.validate(ANY_EVENT);
-        assertEquals(4, old.configVersion);
-        assertEquals(36, old.outcomes.size());
+        assertEquals(RngConfig.CONFIG_VERSION, old.configVersion);
+        assertEquals(37, old.outcomes.size());
         assertEquals(90, old.find("tnt_rain").weight, 1e-9);
         assertEquals("{USER} UNLEASHED A WARDEN!", old.find("warden").message);
         assertTrue(fixes.stream().anyMatch(f -> f.contains("v2")));
         old.configVersion = 2;
-        assertEquals(36, old.outcomes.size(), "second load does not add duplicates");
+        assertEquals(37, old.outcomes.size(), "second load does not add duplicates");
         old.validate(ANY_EVENT);
-        assertEquals(36, old.outcomes.size());
+        assertEquals(37, old.outcomes.size());
     }
 
     @Test

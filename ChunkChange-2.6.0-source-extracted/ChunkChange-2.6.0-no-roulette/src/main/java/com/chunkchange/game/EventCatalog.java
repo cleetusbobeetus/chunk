@@ -72,6 +72,7 @@ public final class EventCatalog {
         add("regeneration", Category.PLAYER, "Regeneration", false, false, "who", "target", "seconds", "20", "level", "1");
         add("protection", Category.PLAYER, "Protection", false, false, "who", "target", "seconds", "30");
         add("diamond_gear", Category.PLAYER, "Diamond Gear", false, false, "who", "target");
+        add("admin_sword", Category.PLAYER, "Admin Sword (Sharpness 1000)", false, false, "who", "target");
         add("clear_mobs", Category.PLAYER, "Clear Hostile Mobs", false, false, "radius", "48");
         add("god_mode", Category.PLAYER, "God Mode", false, false, "who", "target", "seconds", "20");
         add("reverse_gravity", Category.PLAYER, "Reverse Gravity", false, false, "who", "target", "seconds", "6", "level", "2");

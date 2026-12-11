@@ -19,7 +19,7 @@ public final class RngConfig {
 
     /** CS:GO-style rarity tiers, lowest to highest. */
     public static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "LEGENDARY", "MYTHIC");
-    public static final int CONFIG_VERSION = 4;
+    public static final int CONFIG_VERSION = 5;
 
     /** The four big events (owner, 2026-12-09): 4% of spins together, exactly 1% each. */
     public static final List<String> BIG_FOUR = List.of("nuke", "wither_storm", "black_hole", "goku");
@@ -31,10 +31,18 @@ public final class RngConfig {
      */
     public static void pinBigFour(List<Outcome> list) {
         double others = 0;
-        for (Outcome o : list) if (o != null && o.enabled && !BIG_FOUR.contains(o.id)) others += o.weight;
-        double w = others * BIG_FOUR_CHANCE / (1 - BIG_FOUR.size() * BIG_FOUR_CHANCE);
-        for (Outcome o : list) if (o != null && BIG_FOUR.contains(o.id)) { o.enabled = true; o.weight = w; }
+        for (Outcome o : list) if (o != null && o.enabled && !BIG_FOUR.contains(o.id) && !ADMIN_SWORD.equals(o.id)) others += o.weight;
+        boolean sword = false;
+        for (Outcome o : list) if (o != null && ADMIN_SWORD.equals(o.id)) sword = true;
+        // total = others / (1 - 4% - 0.1%): each big one is 1% of it, the ADMIN SWORD 0.1%
+        double total = others / (1 - BIG_FOUR.size() * BIG_FOUR_CHANCE - (sword ? ADMIN_SWORD_CHANCE : 0));
+        for (Outcome o : list) if (o != null && BIG_FOUR.contains(o.id)) { o.enabled = true; o.weight = total * BIG_FOUR_CHANCE; }
+        for (Outcome o : list) if (o != null && ADMIN_SWORD.equals(o.id)) { o.enabled = true; o.weight = total * ADMIN_SWORD_CHANCE; }
     }
+
+    /** The ADMIN SWORD (Sharpness 1000) on the wheel: exactly 0.1% of spins (owner, 2026-12-10). */
+    public static final String ADMIN_SWORD = "admin_sword";
+    public static final double ADMIN_SWORD_CHANCE = 0.001;
 
     /** One possible outcome on the reel. */
     public static final class Outcome {
@@ -163,6 +171,7 @@ public final class RngConfig {
         l.add(new Outcome("full_heal", "FULL HEAL", Kind.HELPFUL, true, "minecraft:glistering_melon_slice", "heal", 50).r("", "{USER} HEALED YOU!"));
         l.add(new Outcome("golden_apples", "GOLDEN APPLES x8", Kind.HELPFUL, true, "minecraft:golden_apple", "give_item", 40, "item", "minecraft:golden_apple", "count", "8").r("", "{USER} GAVE YOU 8 GOLDEN APPLES!"));
         l.add(new Outcome("totem", "TOTEM", Kind.HELPFUL, true, "minecraft:totem_of_undying", "give_item", 30, "item", "minecraft:totem_of_undying", "count", "1").r("", "{USER} GAVE YOU A TOTEM!"));
+        l.add(new Outcome(ADMIN_SWORD, "ADMIN SWORD", Kind.RARE, true, "minecraft:diamond_sword", "admin_sword", 0.1).r("MYTHIC", "{USER} GAVE YOU THE ADMIN SWORD!"));
         l.add(new Outcome("clear_mobs", "MOBS CLEARED", Kind.HELPFUL, true, "minecraft:diamond_sword", "clear_mobs", 30, "radius", "48").r("", "{USER} CLEARED THE MOBS!"));
         l.add(new Outcome("regeneration", "REGENERATION", Kind.HELPFUL, true, "minecraft:ghast_tear", "regeneration", 20, "seconds", "20", "level", "1").r("", "{USER} GAVE YOU REGENERATION!"));
         l.add(new Outcome("protection", "PROTECTION", Kind.HELPFUL, true, "minecraft:shield", "protection", 20, "seconds", "30").r("", "{USER} PROTECTED YOU!"));
@@ -337,6 +346,15 @@ public final class RngConfig {
             pinBigFour(outcomes);
             fixes.add("upgraded RNG config to v4: nuke, wither storm, black hole and goku at 1% each (4% together)");
             configVersion = 4;
+        }
+        if (configVersion < 5) {
+            // v5: the ADMIN SWORD at 0.1% (owner, 2026-12-10)
+            boolean have = false;
+            for (Outcome o : outcomes) if (o != null && ADMIN_SWORD.equalsIgnoreCase(o.id)) { have = true; break; }
+            if (!have) for (Outcome d : defaultOutcomes()) if (ADMIN_SWORD.equals(d.id)) outcomes.add(d);
+            pinBigFour(outcomes);
+            fixes.add("upgraded RNG config to v5: the ADMIN SWORD at 0.1%");
+            configVersion = 5;
         }
         if (outcomes.size() > 100) { outcomes = new ArrayList<>(outcomes.subList(0, 100)); fixes.add("outcomes capped at 100"); }
         Set<String> ids = new LinkedHashSet<>();

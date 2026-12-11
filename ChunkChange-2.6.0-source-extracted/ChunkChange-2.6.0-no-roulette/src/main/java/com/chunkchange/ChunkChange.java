@@ -50,6 +50,7 @@ public class ChunkChange implements ModInitializer {
 
         CommandRegistrationCallback.EVENT.register(ChunkChangeCommand::register);
         CommandRegistrationCallback.EVENT.register(RngCommand::register);
+        CommandRegistrationCallback.EVENT.register((d, r, e) -> com.chunkchange.game.AdminSword.register(d));
         net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register(
                 (oldPlayer, newPlayer, alive) -> com.chunkchange.game.GameManager.onRespawn(newPlayer));
         CommandRegistrationCallback.EVENT.register(com.chunkchange.effects.nuke.NukeCommand::register);
