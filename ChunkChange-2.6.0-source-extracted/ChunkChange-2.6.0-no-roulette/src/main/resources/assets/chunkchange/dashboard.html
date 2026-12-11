@@ -53,7 +53,7 @@ details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:
 <span class="pill" id="tps">TPS -</span><span class="pill" id="pl">0 players</span><span class="pill" id="conn">connecting</span></header>
 <main>
 <button id="panic" title="Shift+Esc">EMERGENCY STOP</button>
-<button id="regen" title="/worldregen restart: kicks everyone, deletes this world and starts a new one">RESTART WITH A FRESH WORLD</button>
+<button id="regen" title="/worldregen restart: kicks everyone, deletes this world and starts a new one">RESTART: NEW RUN</button>
 
 <section class="card"><h3>Chunk vote <span id="vphase" class="pill"></span></h3>
  <div class="dz"><div><div class="big" id="timer">--</div><div class="lead" id="lead">&nbsp;</div></div>
@@ -207,7 +207,7 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>api(b.dataset.a))
 $('dur').oninput=()=>$('durv').textContent=$('dur').value+'s';$('dur').onchange=()=>api('duration',{seconds:+$('dur').value});
 $('manual').onclick=()=>api('manual',{block:$('block').value});
 $('panic').onclick=()=>S.stopped?api('resumeevents'):api('stopall');
-$('regen').onclick=()=>{if(!confirm('Restart the server with a FRESH world?\n\nEveryone is kicked, this world (overworld, nether, end) is deleted with no backup, and a new one is made. Back in about 15 seconds.'))return;api('worldregen');};
+$('regen').onclick=()=>{if(!confirm('Restart the server for a NEW RUN?\n\nEveryone is kicked, this world (overworld, nether, end) is deleted with no backup, and a new one is made. Back in about 15 seconds.'))return;api('worldregen');};
 $('qpause').onclick=()=>api('queuepause',{paused:!S.queuePaused});
 
 // ---- hotkeys (persisted in this browser)

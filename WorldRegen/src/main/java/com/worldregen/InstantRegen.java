@@ -62,11 +62,6 @@ public final class InstantRegen {
     private static int round;
     /** Rounds that only fixed a bad start spawn: not a run of their own (the RUN # title skips them). */
     private static int uncounted;
-    /** Mob Spawn shows "RUN #N" on each fresh world (owner, 2026-12-10); AnyChunk keeps "FRESH WORLD". */
-    static boolean runTitles() {
-        try { return net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("mobspawnlegends"); }
-        catch (RuntimeException | LinkageError e) { return false; }
-    }
     private static final List<long[]> used = new ArrayList<>();
     private static final List<long[]> skipped = new ArrayList<>();
 
@@ -190,7 +185,7 @@ public final class InstantRegen {
 
         // Everyone online: fresh player at the new spawn.
         String tag = TAG_PREFIX + round;
-        String title = runTitles() ? "RUN #" + runNumber() : "FRESH WORLD";
+        String title = "RUN #" + runNumber();   // never "fresh/new world": it loses viewers (owner, 2026-12-10)
         for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
             resetPlayer(p, level, spawn);
             retag(p, tag);

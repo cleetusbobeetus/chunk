@@ -77,8 +77,8 @@ public class WorldRegen implements ModInitializer {
         String by = ctx.getSource().getTextName();
         boolean now = freshWorld(ctx.getSource().getServer(), by);
         ctx.getSource().sendSuccess(() -> Component.literal(now
-                ? "Fresh world! Everyone starts over at a new spawn."
-                : "Fresh world starting in a few seconds (the new area is still loading)."), true);
+                ? "RUN #" + InstantRegen.runNumber() + "! Everyone starts over."
+                : "RUN #" + (InstantRegen.runNumber() + 1) + " starts in a few seconds."), true);
         return 1;
     }
 
@@ -171,7 +171,7 @@ public class WorldRegen implements ModInitializer {
                         .then(Commands.literal("status").executes(ctx -> {
                             boolean keepNext = Files.exists(ResetCore.keepMarkerPath(gameDir));
                             ctx.getSource().sendSuccess(() -> Component.literal(
-                                    "WorldRegen: /worldregen restart gives everyone a fresh world instantly; every server start is a new seed"
+                                    "WorldRegen: /l or /worldregen restart starts the next run instantly (RUN #" + InstantRegen.runNumber() + " now); every server start is a new seed"
                                     + (keepNext ? " (the next start keeps the world: /worldregen restart keep)" : "")),
                                     false);
                             return 1;

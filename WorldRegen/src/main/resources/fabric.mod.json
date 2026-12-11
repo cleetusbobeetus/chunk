@@ -3,7 +3,7 @@
   "id": "worldregen",
   "version": "${version}",
   "name": "WorldRegen",
-  "description": "Fresh worlds for AnyChunk: every server start begins on a new world, and /worldregen restart gives everyone a fresh world instantly, without restarting the server.",
+  "description": "Runs for AnyChunk and Mob Spawn: every server start is a new seed, and /l (/worldregen restart) starts the next run instantly, without restarting the server.",
   "authors": [
     "Legendary Ups"
   ],
