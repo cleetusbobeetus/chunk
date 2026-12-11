@@ -1241,7 +1241,7 @@ public final class GameManager {
         ServerPlayer t = target();
         if (t == null) return fail("no living target player");
         ServerLevel level = (ServerLevel) t.level();
-        int count = i(p, "count", 1, 1, 50);
+        int count = i(p, "count", 1, 1, id.equals("spawn_ghasts") ? 250 : 50);
         int radius = i(p, "radius", 6, 2, 32);
         EntityType<? extends Mob>[] pool;
         String type;
@@ -1256,6 +1256,10 @@ public final class GameManager {
                 pool = new EntityType[]{EntityType.WITHER};
                 type = "wither";
                 count = Math.min(count, Math.max(0, cfg.maxWithers - countType(type)));
+            }
+            case "spawn_ghasts" -> {
+                pool = new EntityType[]{EntityType.GHAST};
+                type = "ghast";
             }
             default -> {
                 pool = new EntityType[]{EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER, EntityType.CREEPER, EntityType.HUSK};

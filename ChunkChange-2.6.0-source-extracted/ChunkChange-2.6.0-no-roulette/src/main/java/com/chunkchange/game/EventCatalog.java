@@ -63,6 +63,7 @@ public final class EventCatalog {
         add("kill_player", Category.PLAYER, "Kill Player", false, false, "who", "target");
         add("spawn_hostiles", Category.PLAYER, "Spawn Hostile Mobs", false, false, "count", "5", "radius", "6");
         add("spawn_wardens", Category.PLAYER, "Spawn Wardens", false, false, "count", "1", "radius", "6");
+        add("spawn_ghasts", Category.PLAYER, "Spawn Ghasts", false, false, "count", "250", "radius", "16");
         add("spawn_withers", Category.PLAYER, "Spawn Withers", true, false, "count", "1", "radius", "8");
         // ---- helpful player events (RNG rewards; usable anywhere) ----
         add("heal", Category.PLAYER, "Full Heal", false, false, "who", "target");
