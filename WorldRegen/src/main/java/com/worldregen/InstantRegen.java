@@ -60,6 +60,13 @@ public final class InstantRegen {
 
     // Round state (loaded at server start).
     private static int round;
+    /** Rounds that only fixed a bad start spawn: not a run of their own (the RUN # title skips them). */
+    private static int uncounted;
+    /** Mob Spawn shows "RUN #N" on each fresh world (owner, 2026-12-10); AnyChunk keeps "FRESH WORLD". */
+    static boolean runTitles() {
+        try { return net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("mobspawnlegends"); }
+        catch (RuntimeException | LinkageError e) { return false; }
+    }
     private static final List<long[]> used = new ArrayList<>();
     private static final List<long[]> skipped = new ArrayList<>();
 
@@ -87,6 +94,7 @@ public final class InstantRegen {
     /** After the server started and SpawnPlacer placed the spawn: load the round state and plan the next round. */
     public static void onServerStarted(MinecraftServer server) {
         round = 0;
+        uncounted = 0;
         used.clear();
         skipped.clear();
         readySpawn = null;
@@ -171,6 +179,7 @@ public final class InstantRegen {
         readyHold = null;
 
         round++;
+        if ("server start".equals(by)) uncounted++;
         used.add(hold);
         saveState(server);
 
@@ -181,11 +190,12 @@ public final class InstantRegen {
 
         // Everyone online: fresh player at the new spawn.
         String tag = TAG_PREFIX + round;
+        String title = runTitles() ? "RUN #" + runNumber() : "FRESH WORLD";
         for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
             resetPlayer(p, level, spawn);
             retag(p, tag);
             p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 50, 15));
-            p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("FRESH WORLD")));
+            p.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
             p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("Find the stronghold!")));
         }
 
@@ -206,6 +216,9 @@ public final class InstantRegen {
         WorldRegen.LOG.warn("[WorldRegen] fresh round {} started by {}: spawn {} ({} blocks from the stronghold at {}, {})",
                 round, by, spawn, SpawnPlacer.DISTANCE, hold[0], hold[1]);
     }
+
+    /** The run players are on: the first world of a seed is run 1, every fresh round after it one more. */
+    public static int runNumber() { return Math.max(1, round + 1 - uncounted); }
 
     static void resetPlayer(ServerPlayer p, ServerLevel level, BlockPos spawn) {
         MinecraftServer server = level.getServer();
