@@ -79,7 +79,8 @@ public final class SpawnPlacer {
         return RegenMath.tooMuchOcean(ocean, pts.size());
     }
 
-    public static void apply(MinecraftServer server) {
+    /** Returns false when the spawn could not be put on good land at the right distance (it was left where it was). */
+    public static boolean apply(MinecraftServer server) {
         ServerLevel level = server.overworld();
         try {
             BlockPos spawn = level.getRespawnData().pos();
@@ -90,13 +91,13 @@ public final class SpawnPlacer {
                     level, HolderSet.direct(stronghold), spawn, SEARCH_CHUNKS, false);
             if (found == null) {
                 WorldRegen.LOG.error("[WorldRegen] no stronghold found near spawn; spawn left at {}", spawn);
-                return;
+                return false;
             }
             BlockPos hold = found.getFirst();
             if (exactlyAt(spawn.getX(), spawn.getZ(), hold.getX(), hold.getZ()) && supported(level, spawn.getX(), spawn.getY(), spawn.getZ())
                     && !oceanBetween(level, spawn.getX(), spawn.getZ(), hold.getX(), hold.getZ())) {
                 WorldRegen.LOG.info("[WorldRegen] spawn already exactly {} blocks from the stronghold at {}", DISTANCE, hold);
-                return;
+                return true;
             }
 
             // Pick the exact 1000-block point that is solid land and closest to the current spawn.
@@ -120,12 +121,14 @@ public final class SpawnPlacer {
                 level.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, target, 0.0F, 0.0F));
                 WorldRegen.LOG.info("[WorldRegen] spawn set to {} (exactly {} blocks from the stronghold at {})",
                         target, DISTANCE, hold);
-                return;
+                return true;
             }
             WorldRegen.LOG.error("[WorldRegen] no land without an ocean on the way, exactly {} blocks from the stronghold at {}; spawn left at {}",
                     DISTANCE, hold, spawn);
+            return false;
         } catch (RuntimeException e) {
             WorldRegen.LOG.error("[WorldRegen] spawn placement failed; spawn left unchanged", e);
+            return false;
         }
     }
 }

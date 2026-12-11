@@ -130,9 +130,15 @@ public class WorldRegen implements ModInitializer {
 
         // Every start: spawn exactly SpawnPlacer.DISTANCE blocks from the stronghold, then prepare the next fresh area.
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            SpawnPlacer.apply(server);
+            boolean placed = SpawnPlacer.apply(server);
             try {
                 InstantRegen.onServerStarted(server);
+                // No good land 1000 blocks from this stronghold: never leave players at the old spawn (it can be
+                // 2000+ blocks away). Start a fresh round as soon as the next area is ready; it moves everyone there.
+                if (!placed) {
+                    LOG.warn("[WorldRegen] start spawn is not 1000 blocks from a stronghold; moving to the next fresh area as soon as it is ready");
+                    InstantRegen.request(server, "server start", null);
+                }
             } catch (RuntimeException e) {
                 LOG.error("[WorldRegen] instant fresh worlds unavailable this session", e);
             }

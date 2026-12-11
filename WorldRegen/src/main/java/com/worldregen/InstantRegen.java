@@ -122,7 +122,7 @@ public final class InstantRegen {
                 String by = requestedBy;
                 requestedBy = null;
                 start(server, by);
-            } else if (++requestedTicks >= WAIT_LIMIT) {
+            } else if (fallback != null && ++requestedTicks >= WAIT_LIMIT) {   // no fallback (server start): keep waiting
                 WorldRegen.LOG.warn("[WorldRegen] no fresh area was ready in time; restarting the server for a fresh world instead");
                 requestedBy = null;
                 if (fallback != null) fallback.run();
