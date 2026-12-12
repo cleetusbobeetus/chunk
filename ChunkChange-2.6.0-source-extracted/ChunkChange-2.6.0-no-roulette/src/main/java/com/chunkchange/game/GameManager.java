@@ -1026,7 +1026,7 @@ public final class GameManager {
                 enchanted(pl, new ItemStack(Items.NETHERITE_HELMET), Enchantments.PROTECTION, 1),
                 enchanted(pl, new ItemStack(Items.NETHERITE_CHESTPLATE), Enchantments.PROTECTION, 1),
                 enchanted(pl, new ItemStack(Items.NETHERITE_LEGGINGS), Enchantments.PROTECTION, 1),
-                enchanted(pl, new ItemStack(Items.NETHERITE_BOOTS), Enchantments.PROTECTION, 1)};
+                enchanted(pl, enchanted(pl, new ItemStack(Items.NETHERITE_BOOTS), Enchantments.PROTECTION, 1), Enchantments.FEATHER_FALLING, 3)};  // owner, 2026-12-12: Feather Falling 3
             items.add(enchanted(pl, enchanted(pl, new ItemStack(Items.NETHERITE_SWORD), Enchantments.SHARPNESS, 1), Enchantments.UNBREAKING, 3));
             items.add(tool(pl, new ItemStack(Items.NETHERITE_PICKAXE)));
             items.add(tool(pl, new ItemStack(Items.NETHERITE_SHOVEL)));
@@ -1036,7 +1036,6 @@ public final class GameManager {
             items.add(new ItemStack(Items.ENDER_PEARL, 16));
             items.add(new ItemStack(Items.ENDER_EYE, 16));
             items.add(new ItemStack(Items.GOLDEN_APPLE, 16));
-            items.add(new ItemStack(Items.TOTEM_OF_UNDYING));
             items.add(new ItemStack(Items.COOKED_BEEF, 32));
             items.add(new ItemStack(Items.OBSIDIAN, 64));   // max stack size is 64; 128 broke the save codec
             items.add(new ItemStack(Items.WATER_BUCKET));
@@ -1047,7 +1046,7 @@ public final class GameManager {
                 new ItemStack(Items.DIAMOND_HELMET),
                 new ItemStack(Items.DIAMOND_CHESTPLATE),
                 new ItemStack(Items.DIAMOND_LEGGINGS),
-                new ItemStack(Items.DIAMOND_BOOTS)};
+                enchanted(pl, new ItemStack(Items.DIAMOND_BOOTS), Enchantments.FEATHER_FALLING, 3)};  // owner, 2026-12-12: Feather Falling 3
             items.add(enchanted(pl, enchanted(pl, new ItemStack(Items.DIAMOND_SWORD), Enchantments.SHARPNESS, 1), Enchantments.UNBREAKING, 3));
             items.add(tool(pl, new ItemStack(Items.DIAMOND_SHOVEL)));
             items.add(tool(pl, new ItemStack(Items.DIAMOND_AXE)));
@@ -1061,6 +1060,19 @@ public final class GameManager {
             items.add(enchanted(pl, new ItemStack(Items.DIAMOND_PICKAXE), Enchantments.EFFICIENCY, 5));
             items.add(new ItemStack(Items.TNT, 64));
             items.add(new ItemStack(Items.FLINT_AND_STEEL));
+        }
+
+        if (tier == KIT_GOD) {
+            // owner, 2026-12-12: the God kit heals to full and puts its totem straight into the off hand.
+            pl.setHealth(pl.getMaxHealth());
+            ItemStack totem = new ItemStack(Items.TOTEM_OF_UNDYING);
+            ItemStack off = pl.getItemBySlot(EquipmentSlot.OFFHAND);
+            if (off.is(Items.TOTEM_OF_UNDYING)) {
+                items.add(totem);                       // already holds one: the spare goes with the kit
+            } else {
+                if (!off.isEmpty()) give(pl, off.copy());
+                pl.setItemSlot(EquipmentSlot.OFFHAND, totem);
+            }
         }
 
         int worn = wornKit(pl);
