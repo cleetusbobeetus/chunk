@@ -34,7 +34,10 @@ public class WorldRegen implements ModInitializer {
      * @return true when the fresh round started right away
      */
     public static boolean freshWorld(MinecraftServer server, String by) {
-        return InstantRegen.request(server, by, () -> classicRestart(server, by, true));
+        // A new End needs a new seed (the End is generated from it), and the old black holes live in memory until the
+        // server stops. So every fresh world is a full restart with a new seed (owner, 2026-12-11: /L gave the same End).
+        classicRestart(server, by, true);
+        return false;
     }
 
     /** Restarts the server. reset=true: new seed, old world deleted; reset=false: the world is kept. */
@@ -76,9 +79,7 @@ public class WorldRegen implements ModInitializer {
     private static int instant(CommandContext<CommandSourceStack> ctx) {
         String by = ctx.getSource().getTextName();
         boolean now = freshWorld(ctx.getSource().getServer(), by);
-        ctx.getSource().sendSuccess(() -> Component.literal(now
-                ? "RUN #" + InstantRegen.runNumber() + "! Everyone starts over."
-                : "RUN #" + (InstantRegen.runNumber() + 1) + " starts in a few seconds."), true);
+        ctx.getSource().sendSuccess(() -> Component.literal("Restarting with a brand-new world and a new End. Back in about 15 seconds."), true);
         return 1;
     }
 
