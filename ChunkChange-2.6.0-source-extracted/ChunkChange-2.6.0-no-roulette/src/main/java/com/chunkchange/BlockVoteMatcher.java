@@ -141,6 +141,8 @@ public final class BlockVoteMatcher {
         if (path.equals("ice")) return false;                  // melts into water when broken
         if (state.hasBlockEntity()) return false;              // heads, chests, furnaces, hoppers...
         if (path.contains("chain") || path.contains("pot")) return false;
+        // Never votable (owner, 2026-12-12): glass panes and fences. The "bad" picks are magma, water and sponge.
+        if (isPaneOrFence(path)) return false;
         for (String bad : BAD_PATH_PARTS) {
             if (path.contains(bad)) return false;
         }
@@ -162,10 +164,14 @@ public final class BlockVoteMatcher {
         if (path.startsWith("wall_") || path.contains("_wall_")) return false;
         return path.endsWith("_wall")
                 || path.equals("iron_bars") || path.endsWith("copper_bars")
-                || path.equals("glass_pane") || path.endsWith("_glass_pane")
                 || path.endsWith("lightning_rod")
-                || path.endsWith("_fence") || path.endsWith("_fence_gate")
                 || path.endsWith("_trapdoor");
+    }
+
+    /** Glass panes (every colour) and fences and fence gates (every wood, nether brick). */
+    static boolean isPaneOrFence(String path) {
+        return path.equals("glass_pane") || path.endsWith("_pane")
+                || path.endsWith("_fence") || path.endsWith("_fence_gate");
     }
     public static boolean isInPool(Block block) {
         init();

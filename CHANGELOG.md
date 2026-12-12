@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **WorldRegen 1.1.7: instant new world again, now with a brand-new End.** `/l`, `/L`, the new-world gift and the End exit portal start the next round instantly with no server restart (1.1.6 had turned them into a full restart, which also broke the exit portal). Each round regenerates the End island, builds new pillar heights and cages, starts a new dragon fight (no lit exit portal or egg) and removes all black holes. The exit portal still starts the next run instead of the credits.
 - **Removed Disaster Roulette** entirely: the `roulette` event, its feature switch, weights, auto-spin timer, alert card, the Galaxy gift mapping and the RNG "RANDOM DISASTER" outcome.
 - **Removed the chaos meter** entirely: the meter, its feature switch, all `chaos*` settings, per-mapping `chaos` points, the `chunkchange chaos add|reset` command, the dashboard meter, reset button and warning, and the `chaosMeterAlerts` alert option. Nothing fires in its place.
 

@@ -199,8 +199,9 @@ public final class InstantRegen {
         ServerLevel nether = server.getLevel(Level.NETHER);
         if (nether != null) clearLeftovers(nether, null);
 
-        // The End gets a fresh dragon fight in the background.
-        EndReset.begin(server);
+        // Old black holes go (they live in memory, not in the world), and the End gets a brand-new island and dragon.
+        clearBlackHoles(server);
+        EndReset.begin(server, round);
 
         // The ready area stays loaded a little longer, then the next round is prepared.
         releaseForced.addAll(readyForced);
@@ -214,6 +215,24 @@ public final class InstantRegen {
 
     /** The run players are on: the first world of a seed is run 1, every fresh round after it one more. */
     public static int runNumber() { return Math.max(1, round + 1 - uncounted); }
+
+    /** A player still in the End while it is rebuilt goes to the overworld spawn (nothing else about them changes). */
+    static void sendHome(ServerPlayer p, MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        BlockPos spawn = level.getRespawnData().pos();
+        p.stopRiding();
+        p.teleportTo(level, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, Set.of(), 0.0F, 0.0F, false);
+    }
+
+    /** Removes every black hole (Black Hole mod, when it is installed) with its own /blackhole kill, without chat spam. */
+    static void clearBlackHoles(MinecraftServer server) {
+        try {
+            if (server.getCommands().getDispatcher().getRoot().getChild("blackhole") == null) return;
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "blackhole kill");
+        } catch (RuntimeException e) {
+            WorldRegen.LOG.warn("[WorldRegen] black holes could not be cleared", e);
+        }
+    }
 
     static void resetPlayer(ServerPlayer p, ServerLevel level, BlockPos spawn) {
         MinecraftServer server = level.getServer();

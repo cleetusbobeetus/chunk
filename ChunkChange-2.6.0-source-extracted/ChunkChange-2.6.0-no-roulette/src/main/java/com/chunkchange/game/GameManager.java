@@ -1040,6 +1040,8 @@ public final class GameManager {
             items.add(new ItemStack(Items.COOKED_BEEF, 32));
             items.add(new ItemStack(Items.OBSIDIAN, 64));   // max stack size is 64; 128 broke the save codec
             items.add(new ItemStack(Items.WATER_BUCKET));
+            items.add(new ItemStack(Items.TNT, 64));          // owner, 2026-12-12: a stack of TNT and a lighter in both kits
+            items.add(new ItemStack(Items.FLINT_AND_STEEL));
         } else {
             armor = new ItemStack[]{
                 new ItemStack(Items.DIAMOND_HELMET),
@@ -1057,6 +1059,8 @@ public final class GameManager {
             items.add(new ItemStack(Items.BOW));
             items.add(new ItemStack(Items.ARROW, 64));
             items.add(enchanted(pl, new ItemStack(Items.DIAMOND_PICKAXE), Enchantments.EFFICIENCY, 5));
+            items.add(new ItemStack(Items.TNT, 64));
+            items.add(new ItemStack(Items.FLINT_AND_STEEL));
         }
 
         int worn = wornKit(pl);
