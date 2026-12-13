@@ -369,6 +369,21 @@ public final class GameManager {
         return "Emergency stop done. Events are blocked until you press Resume events.";
     }
 
+    /**
+     * WorldRegen started a new run (/l): called before anyone is moved. Ends what belongs to the old run (disasters,
+     * cinematics and their saved views, event mobs, work in the old area) so none of it pulls a player back or blocks the
+     * next gifts. Queued gifts stay queued: viewers paid for them, so they play in the new run.
+     */
+    public static void onFreshRun(String by) {
+        endAllDisasters();
+        int[] fx = com.chunkchange.effects.EffectEngine.cancelAll("new run by " + by);
+        int views = com.chunkchange.effects.EffectEngine.cameras().forgetAll();
+        int temps = removeAllTemps();
+        ChunkChangeManager.onFreshRun();
+        feed("system", "New run by " + by + ": " + fx[0] + " effects ended, " + temps + " event mobs removed");
+        ChunkChange.LOG.info("[ChunkChange] new run by {}: {} effects and {} camera views ended, {} event mobs removed", by, fx[0], views, temps);
+    }
+
     public static String resumeAll(String by) {
         stopped = false;
         QUEUE.setPaused(false);

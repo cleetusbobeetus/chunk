@@ -27,6 +27,10 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
+import java.util.function.Consumer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -98,6 +102,8 @@ public final class InstantRegen {
         releaseForced.clear();
         searchHold = null;
         requestedBy = null;
+        movePending = null;
+        moveIn = -1;
         loadState(server);
         // The stronghold of the current round counts as used.
         ServerLevel level = server.overworld();
@@ -112,6 +118,11 @@ public final class InstantRegen {
     }
 
     public static void tick(MinecraftServer server) {
+        if (moveIn > 0 && --moveIn == 0 && movePending != null) {
+            PendingMove m = movePending;
+            movePending = null;
+            finishStart(server, m);
+        }
         EndReset.tick(server);
         if (prepareIn > 0 && --prepareIn == 0) startSearch(server);
         if (searchHold != null && !waiting) tryNextPoint(server);
@@ -121,7 +132,7 @@ public final class InstantRegen {
             releaseForced.clear();
         }
         if (requestedBy != null) {
-            if (readySpawn != null) {
+            if (readySpawn != null && movePending == null) {
                 String by = requestedBy;
                 requestedBy = null;
                 start(server, by);
@@ -138,7 +149,7 @@ public final class InstantRegen {
      * if it never gets ready). Returns true when the round started right away.
      */
     public static boolean request(MinecraftServer server, String by, Runnable fallbackRestart) {
-        if (readySpawn != null) {
+        if (readySpawn != null && movePending == null) {
             start(server, by);
             return true;
         }
@@ -183,6 +194,32 @@ public final class InstantRegen {
         level.setDayTime(0);
         level.setWeatherParameters(12000, 0, false, false);
 
+        // Game mods first (ChunkChange, Mob Spawn): they end their cinematics, disasters and event mobs and forget saved
+        // camera views, so a nuke camera that ends after the reset cannot teleport a player back into the old run.
+        notifyGames(server);
+        // Boss mods next (Goku, Wither Storm, black holes): their fights live in the mods, not only in the entities, so
+        // removing the entities alone let Goku rebuild next to the player and kept the player in his cutscene camera.
+        clearBosses(server);
+
+        // Players move SETTLE_TICKS later: ending a cutscene puts its player back where it began on the next tick (the
+        // Wither Storm does), which used to undo the move to the new spawn and leave the player in the old run.
+        movePending = new PendingMove(spawn, hold, by);
+        moveIn = SETTLE_TICKS;
+    }
+
+    /** Ticks between ending the old run (games, bosses) and moving everyone to the new spawn. */
+    static final int SETTLE_TICKS = 10;
+    private record PendingMove(BlockPos spawn, long[] hold, String by) {}
+    private static PendingMove movePending;
+    private static int moveIn = -1;
+
+    /** The second half of a round: everyone to the new spawn, leftovers cleared, a new End. */
+    private static void finishStart(MinecraftServer server, PendingMove m) {
+        ServerLevel level = server.overworld();
+        BlockPos spawn = m.spawn();
+        long[] hold = m.hold();
+        String by = m.by();
+
         // Everyone online: fresh player at the new spawn.
         String tag = TAG_PREFIX + round;
         String title = "RUN #" + runNumber();   // never "fresh/new world": it loses viewers (owner, 2026-12-10)
@@ -199,8 +236,7 @@ public final class InstantRegen {
         ServerLevel nether = server.getLevel(Level.NETHER);
         if (nether != null) clearLeftovers(nether, null);
 
-        // Old black holes go (they live in memory, not in the world), and the End gets a brand-new island and dragon.
-        clearBlackHoles(server);
+        // The End gets a brand-new island and dragon.
         EndReset.begin(server, round);
 
         // The ready area stays loaded a little longer, then the next round is prepared.
@@ -224,13 +260,33 @@ public final class InstantRegen {
         p.teleportTo(level, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, Set.of(), 0.0F, 0.0F, false);
     }
 
-    /** Removes every black hole (Black Hole mod, when it is installed) with its own /blackhole kill, without chat spam. */
-    static void clearBlackHoles(MinecraftServer server) {
-        try {
-            if (server.getCommands().getDispatcher().getRoot().getChild("blackhole") == null) return;
-            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "blackhole kill");
-        } catch (RuntimeException e) {
-            WorldRegen.LOG.warn("[WorldRegen] black holes could not be cleared", e);
+    /** Fabric entrypoint other mods declare to hear about a new run: a {@code Consumer<MinecraftServer>}. */
+    static final String FRESH_RUN_ENTRYPOINT = "worldregen_fresh_run";
+
+    /** Tells every mod with a "worldregen_fresh_run" entrypoint that a new run starts (one failing mod never stops it). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static void notifyGames(MinecraftServer server) {
+        for (EntrypointContainer<Consumer> c : FabricLoader.getInstance().getEntrypointContainers(FRESH_RUN_ENTRYPOINT, Consumer.class)) {
+            try {
+                c.getEntrypoint().accept(server);
+            } catch (RuntimeException | LinkageError e) {
+                WorldRegen.LOG.error("[WorldRegen] {} failed to reset for the new run", c.getProvider().getMetadata().getId(), e);
+            }
+        }
+    }
+
+    /** Each boss mod's own "remove them all" command (run only when that mod is installed). */
+    static final String[][] BOSS_CLEAR = {{"blackhole", "blackhole kill"}, {"goku", "goku stop"}, {"witherstorm", "witherstorm kill"}};
+
+    /** Ends every running boss (Black Hole, Goku, Wither Storm) with the mod's own command, without chat spam. */
+    static void clearBosses(MinecraftServer server) {
+        for (String[] b : BOSS_CLEAR) {
+            try {
+                if (server.getCommands().getDispatcher().getRoot().getChild(b[0]) == null) continue;
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), b[1]);
+            } catch (RuntimeException e) {
+                WorldRegen.LOG.warn("[WorldRegen] {} could not be cleared", b[0], e);
+            }
         }
     }
 
@@ -238,6 +294,14 @@ public final class InstantRegen {
         MinecraftServer server = level.getServer();
         p.stopRiding();
         p.ejectPassengers();
+        // A cutscene camera, spectator mode, a launch or no-gravity from the old run must not follow the player: gifts
+        // skip a target in spectator mode, and a launched player fell out of the world at the new spawn.
+        p.setCamera(p);
+        p.setGameMode(server.getDefaultGameType());
+        p.setNoGravity(false);
+        p.setInvulnerable(false);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.hurtMarked = true;
         if (!p.isDeadOrDying()) {
             p.teleportTo(level, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, Set.of(), 0.0F, 0.0F, false);
         }
@@ -331,11 +395,9 @@ public final class InstantRegen {
     }
 
     private static void checkLand(MinecraftServer server, ChunkAccess chunk, int x, int z) {
-        int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);   // the top block (not the air above it)
-        for (int k = 0; k < 8; k++) {
-            BlockState s = chunk.getBlockState(new BlockPos(x, top - k, z));
-            if (s.isAir() || !s.getFluidState().isEmpty()) return;      // water, lava or a drop: keep looking
-        }
+        // The top solid block, ignoring leaves (WORLD_SURFACE counted leaves and plants: a spawn on a tree top).
+        int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        if (!SpawnPlacer.standable(chunk, x, top, z)) return;          // water, lava, a tree or no headroom: keep looking
         readySpawn = new BlockPos(x, top + 1, z);
         readyHold = searchHold;
         searchHold = null;

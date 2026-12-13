@@ -11,6 +11,7 @@
   "mixins": [{ "config": "chunkchange.client.mixins.json", "environment": "client" }],
   "entrypoints": {
     "main": ["com.chunkchange.ChunkChange"],
+    "worldregen_fresh_run": ["com.chunkchange.FreshRun"],
     "client": ["com.chunkchange.client.ChunkChangeClient"]
   },
   "depends": {

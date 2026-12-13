@@ -15,6 +15,8 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.BlockGetter;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -57,11 +59,18 @@ public final class SpawnPlacer {
         return dx * dx + dz * dz == (long) DISTANCE * DISTANCE;
     }
 
-    /** True when the column under (x, y, z) is solid for 8 blocks: no air, water or lava that you would fall into. */
-    static boolean supported(ServerLevel level, int x, int y, int z) {
-        for (int k = 1; k <= 8; k++) {
-            BlockState st = level.getBlockState(new BlockPos(x, y - k, z));
-            if (st.isAir() || !st.getFluidState().isEmpty()) return false;
+    /**
+     * True when a player can stand on the block at (x, top, z): it and the 7 blocks under it are solid ground (no air,
+     * water, lava, leaves or logs, so not a tree top or a cave roof over a drop), and the 2 blocks above are free.
+     */
+    static boolean standable(BlockGetter level, int x, int top, int z) {
+        for (int k = 0; k < 8; k++) {
+            BlockState st = level.getBlockState(new BlockPos(x, top - k, z));
+            if (st.isAir() || !st.getFluidState().isEmpty() || st.is(BlockTags.LEAVES) || st.is(BlockTags.LOGS)) return false;
+        }
+        for (int k = 1; k <= 2; k++) {
+            BlockState st = level.getBlockState(new BlockPos(x, top + k, z));
+            if (st.blocksMotion() || !st.getFluidState().isEmpty()) return false;
         }
         return true;
     }
@@ -94,7 +103,7 @@ public final class SpawnPlacer {
                 return false;
             }
             BlockPos hold = found.getFirst();
-            if (exactlyAt(spawn.getX(), spawn.getZ(), hold.getX(), hold.getZ()) && supported(level, spawn.getX(), spawn.getY(), spawn.getZ())
+            if (exactlyAt(spawn.getX(), spawn.getZ(), hold.getX(), hold.getZ()) && standable(level, spawn.getX(), spawn.getY() - 1, spawn.getZ())
                     && !oceanBetween(level, spawn.getX(), spawn.getZ(), hold.getX(), hold.getZ())) {
                 WorldRegen.LOG.info("[WorldRegen] spawn already exactly {} blocks from the stronghold at {}", DISTANCE, hold);
                 return true;
@@ -112,11 +121,8 @@ public final class SpawnPlacer {
                 if (oceanBetween(level, x, z, hold.getX(), hold.getZ())) continue;   // no swimming to the portal
                 // Generate the chunk first, otherwise the heightmap is empty and every candidate looks unusable.
                 level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true);
-                int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-                BlockPos ground = new BlockPos(x, y - 1, z);
-                BlockState below = level.getBlockState(ground);
-                if (!below.getFluidState().isEmpty() || below.isAir()) continue;
-                if (!supported(level, x, y, z)) continue;
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);   // first free block above the ground
+                if (!standable(level, x, y - 1, z)) continue;
                 BlockPos target = new BlockPos(x, y, z);
                 level.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, target, 0.0F, 0.0F));
                 WorldRegen.LOG.info("[WorldRegen] spawn set to {} (exactly {} blocks from the stronghold at {})",

@@ -237,6 +237,19 @@ public final class CameraDirector {
         return n;
     }
 
+    /**
+     * A new run (WorldRegen /l): ends every cinematic now and forgets every saved view, also of players who are offline,
+     * so nobody is put back into the old run later (a nuke camera ending after /l used to teleport the player back to the
+     * old crater, in the saved game mode). @return sessions ended
+     */
+    public int forgetAll() {
+        int n = endAll();
+        journal.clear();
+        pending.clear();
+        saveJournal();
+        return n;
+    }
+
     public int activeSessions() { return sessions.size(); }
 
     public boolean inCinematic(ServerPlayer p) { return sessions.containsKey(p.getUUID()); }

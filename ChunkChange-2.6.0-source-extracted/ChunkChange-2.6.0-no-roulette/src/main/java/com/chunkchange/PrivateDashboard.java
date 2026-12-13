@@ -233,11 +233,11 @@ public final class PrivateDashboard {
             }
             case "stopall": return GameManager.emergencyStop(by);
             case "worldregen": {
-                // Same as an op typing /worldregen restart: kicks everyone, new world at the next start (the launcher restarts it).
+                // Same as an op typing /l: WorldRegen starts the next run instantly (no restart, nobody is kicked).
                 if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("worldregen")) return "WorldRegen is not on this server";
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "worldregen restart");
-                GameManager.feed("warn", "Server restart: new run (dashboard)");
-                return "Restarting for a new run. Back in about 15 seconds.";
+                GameManager.feed("warn", "New run (dashboard)");
+                return "New run: everyone starts over.";
             }
             case "resumeevents": return GameManager.resumeAll(by);
             case "queuepause": GameManager.setQueuePaused(b.get("paused").getAsBoolean()); return "OK";

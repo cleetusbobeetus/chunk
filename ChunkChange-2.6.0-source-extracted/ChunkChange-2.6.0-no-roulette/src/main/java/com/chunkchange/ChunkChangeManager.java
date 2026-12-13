@@ -910,6 +910,20 @@ public final class ChunkChangeManager {
     // =====================================================================
 
     /** Emergency reset: stop voting, cancel all queued chunk jobs, free all jails, clear cooldowns. */
+    /** A new run: chunk jobs and jails of the old area go; voting keeps running (unlike reset). */
+    public static void onFreshRun() {
+        jobs.clear();
+        clearGuards.clear();
+        for (Jail j : jails.values()) releaseJail(j);
+        jails.clear();
+        for (Jail pr : prisons) releaseJail(pr);
+        prisons.clear();
+        jailProtected.clear();
+        flashTicks = 0;
+        flashName = "";
+        dirty = true;
+    }
+
     public static Outcome reset(String by) {
         int jobCount = jobs.size(), jailCount = jails.size();
         round.stop();

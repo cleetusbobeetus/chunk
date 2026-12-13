@@ -43,11 +43,11 @@ public class WorldRegen implements ModInitializer {
     /** Restarts the server. reset=true: new seed, old world deleted; reset=false: the world is kept. */
     static boolean classicRestart(MinecraftServer server, String by, boolean reset) {
         try {
+            Path keep = ResetCore.keepMarkerPath(gameDir);
             if (reset) {
-                ResetCore.schedule(gameDir, by);
+                Files.deleteIfExists(keep);   // a "hard" after a "keep" is a new seed, not a kept world
             } else {
                 // "keep": the next start keeps the world (every other start begins on a fresh world).
-                Path keep = ResetCore.keepMarkerPath(gameDir);
                 Files.createDirectories(keep.getParent());
                 Files.writeString(keep, "keep " + LocalDateTime.now() + "\n");
             }
@@ -59,21 +59,32 @@ public class WorldRegen implements ModInitializer {
         }
         LOG.warn("[WorldRegen] server restart requested by {} ({})", by, reset ? "new seed" : "world kept");
         server.execute(() -> {
-            // Kick everyone first so they see a clear message instead of a dropped connection.
-            for (ServerPlayer p : server.getPlayerList().getPlayers()) p.connection.disconnect(KICK);
             // Stop a moment later: stopping in the same tick can close a connection before its kick message is
-            // written (a busy server), and the player sees "Connection Lost" without the message.
+            // written (a busy server), and the player sees "Connection Lost" without the message. The stopper starts
+            // before the kicks, so a failing kick can never leave the server running after restart.flag was written.
             Thread stopper = new Thread(() -> {
                 try { Thread.sleep(STOP_DELAY_MS); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
                 server.execute(() -> {
-                    for (ServerPlayer p : server.getPlayerList().getPlayers()) p.connection.disconnect(KICK);
+                    kickAll(server);
                     server.halt(false);
                 });
             }, "worldregen-restart");
             stopper.setDaemon(true);
             stopper.start();
+            // Kick everyone first so they see a clear message instead of a dropped connection.
+            kickAll(server);
         });
         return true;
+    }
+
+    /**
+     * Kicks everyone with the restart message. Loops over a copy: a kick can remove the player from the live list at
+     * once, and iterating the live list then threw ConcurrentModificationException, so the server never stopped.
+     */
+    private static void kickAll(MinecraftServer server) {
+        for (ServerPlayer p : new java.util.ArrayList<>(server.getPlayerList().getPlayers())) {
+            try { p.connection.disconnect(KICK); } catch (RuntimeException e) { LOG.warn("[WorldRegen] could not kick {}", p.getGameProfile().name(), e); }
+        }
     }
 
     private static int instant(CommandContext<CommandSourceStack> ctx) {
@@ -99,19 +110,6 @@ public class WorldRegen implements ModInitializer {
     @Override
     public void onInitialize() {
         gameDir = FabricLoader.getInstance().getGameDir();
-
-        // Older restarts left this marker: clear saved player positions before anyone joins.
-        try {
-            Path freshMarker = ResetCore.freshSpawnMarker(gameDir);
-            if (Files.exists(freshMarker)) {
-                String level = ResetCore.property(gameDir.resolve("server.properties"), "level-name", "world");
-                int n = ResetCore.clearPlayerData(gameDir, level);
-                Files.deleteIfExists(freshMarker);
-                LOG.info("[WorldRegen] fresh spawn: cleared {} saved player file(s); players start at world spawn", n);
-            }
-        } catch (Exception e) {
-            LOG.error("[WorldRegen] could not clear saved player data", e);
-        }
 
         // Every server start begins on a brand-new world, with no command needed (players just join and play).
         // The only exception is a start requested by /worldregen restart keep, which keeps the world.
@@ -179,32 +177,9 @@ public class WorldRegen implements ModInitializer {
                                     false);
                             return 1;
                         }))
-                        .then(Commands.literal("schedule")
-                                .then(Commands.literal("confirm").executes(ctx -> {
-                                    try {
-                                        ResetCore.schedule(gameDir, ctx.getSource().getTextName());
-                                        ctx.getSource().sendSuccess(() -> Component.literal(
-                                                "The next server start is a brand-new seed (every start already is)."), true);
-                                        return 1;
-                                    } catch (Exception e) {
-                                        ctx.getSource().sendFailure(Component.literal("Could not schedule: " + e.getMessage()));
-                                        return 0;
-                                    }
-                                })))
                         .then(Commands.literal("restart").executes(WorldRegen::instant)
                                 .then(Commands.literal("keep").executes(ctx -> restart(ctx, false)))
                                 .then(Commands.literal("hard").executes(ctx -> restart(ctx, true))))
-                        .then(Commands.literal("cancel").executes(ctx -> {
-                            try {
-                                boolean removed = ResetCore.cancel(gameDir);
-                                ctx.getSource().sendSuccess(() -> Component.literal(
-                                        removed ? "WorldRegen cancelled." : "No reset was scheduled."), true);
-                                return 1;
-                            } catch (Exception e) {
-                                ctx.getSource().sendFailure(Component.literal("Could not cancel: " + e.getMessage()));
-                                return 0;
-                            }
-                        }))
                 ));
     }
 }

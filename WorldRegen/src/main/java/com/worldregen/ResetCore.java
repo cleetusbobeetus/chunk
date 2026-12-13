@@ -1,72 +1,39 @@
 package com.worldregen;
 
 import java.io.IOException;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.stream.Stream;
 
 /**
- * Pure file logic for the world reset. It has no Minecraft dependencies so it can be unit tested.
+ * Pure file logic for the fresh world at server start. It has no Minecraft dependencies so it can be unit tested.
  *
- * Reset order: roll a new level-seed, delete the old world, clear the marker.
- *
- * Failures are caught: the marker is cleared so a bad reset never retries on every start.
+ * Order: move the old world aside in one rename, roll a new level-seed, then delete the moved folder. A failed rename
+ * changes nothing (the server loads the old world, whole); a failed delete leaves the moved folder for the next start
+ * to clear. The live world folder is never left half-deleted.
  */
 public final class ResetCore {
-    public static final String MARKER_NAME = "worldregen-pending.txt";
     public static final String KEEP_MARKER_NAME = "worldregen-keep.txt";
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    /** Old worlds wait here to be deleted (same drive as the server, so moving them is a rename). */
+    static final String TRASH_DIR = ".worldregen-old-worlds";
+    /** Marker files of WorldRegen 1.0/1.1 (and Mob Spawn's old copy): nothing reads them any more. */
+    private static final String[] RETIRED_MARKERS = {"worldregen-pending.txt", "worldregen-fresh-spawn.txt"};
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private ResetCore() {}
 
-    public record Result(boolean ok, String message, Path backup, long files, long bytes) {}
-
-    /** Relative path -> size for every file in a tree. Two trees match when these maps are equal. */
-    record Tree(Map<String, Long> files) {
-        long bytes() {
-            return files.values().stream().mapToLong(Long::longValue).sum();
-        }
-    }
-
-    public static Path markerPath(Path gameDir) {
-        return gameDir.resolve("config").resolve(MARKER_NAME);
-    }
+    public record Result(boolean ok, String message) {}
 
     /** Marker written by /worldregen restart keep: the next start keeps the world instead of starting fresh. */
     public static Path keepMarkerPath(Path gameDir) {
         return gameDir.resolve("config").resolve(KEEP_MARKER_NAME);
-    }
-
-    public static boolean isPending(Path gameDir) {
-        return Files.exists(markerPath(gameDir));
-    }
-
-    public static void schedule(Path gameDir, String by) throws IOException {
-        Path marker = markerPath(gameDir);
-        Files.createDirectories(marker.getParent());
-        Files.writeString(marker, "scheduled " + LocalDateTime.now() + " by " + by + "\n");
-    }
-
-    public static boolean cancel(Path gameDir) throws IOException {
-        return Files.deleteIfExists(markerPath(gameDir));
-    }
-
-    /** Returns null when no reset is pending. Called at server start, before any world loads. */
-    public static Result runIfPending(Path gameDir, String levelName) {
-        if (!isPending(gameDir)) return null;
-        return reset(gameDir, levelName);
     }
 
     /** Reads one key from server.properties, or returns the default when missing. */
@@ -83,49 +50,41 @@ public final class ResetCore {
         return fallback;
     }
 
+    /** A brand-new world at this start: called during mod loading, before the server opens the world folder. */
     public static Result reset(Path gameDir, String levelName) {
-        Path world = gameDir.resolve(levelName);
-        Path marker = markerPath(gameDir);
+        Path world = gameDir.resolve(levelName).normalize();
+        if (!world.getParent().equals(gameDir.normalize())) {
+            return new Result(false, "level-name \"" + levelName + "\" is not a folder inside the server; the world was not changed");
+        }
+        String leftover = purgeTrash(gameDir);
         try {
+            for (String m : RETIRED_MARKERS) Files.deleteIfExists(gameDir.resolve("config").resolve(m));
             if (!Files.isDirectory(world)) {
-                Files.deleteIfExists(marker);
-                return new Result(true, "no world folder at " + world + "; nothing to reset", null, 0, 0);
+                // The launcher's Play already moved the world to legendary-ups-backups/last-world and rolled the seed.
+                return new Result(true, "no world folder at " + world + "; nothing to reset" + leftover);
             }
-
+            Path trash = gameDir.resolve(TRASH_DIR).resolve(levelName + "-" + LocalDateTime.now().format(STAMP));
+            Files.createDirectories(trash.getParent());
+            try {
+                Files.move(world, trash, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                // A file in the world is locked (another program has it open): keep the whole world, never half of it.
+                return new Result(false, "could not move the old world aside (" + e + "); the world was kept as it is");
+            }
             String seed = rollSeed(gameDir.resolve("server.properties"));
-            Tree before = scan(world);
-            deleteTree(world);
-            Files.deleteIfExists(marker);
-            return new Result(true,
-                    "world reset with new level-seed " + seed + ". Old world deleted (no backup).",
-                    null, before.files().size(), before.bytes());
+            boolean gone = deleteQuietly(trash);
+            return new Result(true, "world reset with new level-seed " + seed + ". Old world deleted"
+                    + (gone ? "" : " (some files were locked; they are removed at the next start)") + "." + leftover);
         } catch (IOException | RuntimeException e) {
-            // Clear the marker so a bad reset does not retry, and maybe delete again, on every start.
-            try { Files.deleteIfExists(marker); } catch (IOException ignored) { }
-            return new Result(false, "reset failed: " + e.getMessage(), null, 0, 0);
+            return new Result(false, "reset failed: " + e + "; the world folder was not touched");
         }
     }
 
-    /** Marker written by /worldregen restart: the next start clears saved player data so everyone spawns fresh. */
-    public static Path freshSpawnMarker(Path gameDir) {
-        return gameDir.resolve("config").resolve("worldregen-fresh-spawn.txt");
-    }
-
-    /** Deletes saved player data (inventory and position) for a level. Advancements and stats are kept. */
-    public static int clearPlayerData(Path gameDir, String levelName) throws IOException {
-        Path dir = gameDir.resolve(levelName).resolve("playerdata");
-        if (!Files.isDirectory(dir)) return 0;
-        int n = 0;
-        try (Stream<Path> files = Files.list(dir)) {
-            for (Path p : files.toList()) {
-                String name = p.getFileName().toString();
-                if (name.endsWith(".dat") || name.endsWith(".dat_old")) {
-                    Files.delete(p);
-                    n++;
-                }
-            }
-        }
-        return n;
+    /** Deletes old worlds a locked file kept at an earlier start. Returns a note for the log ("" when nothing was left). */
+    static String purgeTrash(Path gameDir) {
+        Path trash = gameDir.resolve(TRASH_DIR);
+        if (!Files.isDirectory(trash)) return "";
+        return deleteQuietly(trash) ? " (cleared old worlds left by an earlier start)" : " (old worlds in " + TRASH_DIR + " are still locked)";
     }
 
     /** Writes a fresh random level-seed into server.properties (keeps every other line as it is). */
@@ -149,41 +108,16 @@ public final class ResetCore {
         return seed;
     }
 
-    static Tree scan(Path root) throws IOException {
-        Map<String, Long> files = new TreeMap<>();
-        Files.walkFileTree(root, new SimpleFileVisitor<>() {
-            @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                if (attrs.isRegularFile()) {
-                    files.put(root.relativize(file).toString().replace('\\', '/'), attrs.size());
-                }
-                return FileVisitResult.CONTINUE;
-            }
-        });
-        return new Tree(files);
-    }
-
-    static void copyTree(Path from, Path to) throws IOException {
-        Files.walkFileTree(from, new SimpleFileVisitor<>() {
-            @Override
-            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
-                Files.createDirectories(to.resolve(from.relativize(dir)));
-                return FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                Files.copy(file, to.resolve(from.relativize(file)), StandardCopyOption.COPY_ATTRIBUTES);
-                return FileVisitResult.CONTINUE;
-            }
-        });
-    }
-
-    static void deleteTree(Path root) throws IOException {
+    /** Deletes a folder tree; returns false (keeping what could not be deleted) instead of throwing. */
+    static boolean deleteQuietly(Path root) {
+        boolean all = true;
         try (Stream<Path> walk = Files.walk(root)) {
             for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(p);
+                try { Files.delete(p); } catch (IOException e) { all = false; }
             }
+        } catch (IOException e) {
+            return false;
         }
+        return all;
     }
 }

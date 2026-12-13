@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **A new run (/l) ends the old run's effects (2.6.30).** WorldRegen 1.1.8 calls ChunkChange before anyone is moved: running disasters and cinematics end, saved camera views are forgotten (also for offline players), event mobs go, and chunk jobs and jails of the old area are cancelled. Voting keeps running and queued gifts stay queued. Before, a nuke camera that ended after /l teleported the player back to the old crater in spectator mode, and every gift after that was skipped.
+- **The dashboard NEW RUN button says what it does (2.6.30).** It starts the next run instantly (`/l`): the old text said it kicks everyone and restarts the server for 15 seconds, which it has not done since WorldRegen 1.1.
 - **God kit heals and equips its totem; Feather Falling boots (2.6.29).** The God kit now heals you to full health and puts its Totem of Undying straight into your off hand (an off-hand item moves to your inventory; if you already hold a totem the spare goes in with the kit). God kit and Heart Me kit boots now have Feather Falling III.
 - **TNT and a lighter in the kits (2.6.28).** The God kit and the Heart Me kit now also give a stack of TNT (64) and a flint and steel.
 - **Glass panes and fences are never votable (2.6.28).** Every glass pane, fence and fence gate is left out of the chat vote pool automatically. The "worst blocks" (magma, water, sponge) stay votable.

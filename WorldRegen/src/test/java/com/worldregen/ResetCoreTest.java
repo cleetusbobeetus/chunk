@@ -1,11 +1,14 @@
 package com.worldregen;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.RandomAccessFile;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,38 +29,79 @@ class ResetCoreTest {
 
     private static void writeProps(Path gameDir) throws Exception {
         Files.writeString(gameDir.resolve("server.properties"),
-                "#Minecraft server properties\nlevel-name=world\nlevel-seed=\nserver-port=25567\n");
+                "#Minecraft server properties\nlevel-name=world\nlevel-seed=123\nserver-port=25567\n");
+    }
+
+    private static String seed(Path gameDir) throws Exception {
+        return ResetCore.property(gameDir.resolve("server.properties"), "level-seed", "");
     }
 
     @Test
-    void noMarkerMeansNoChange(@TempDir Path gameDir) throws Exception {
+    void resetDeletesTheWorldAndRollsTheSeed(@TempDir Path gameDir) throws Exception {
         writeWorld(gameDir);
         writeProps(gameDir);
-        assertNull(ResetCore.runIfPending(gameDir, "world"));
-        assertTrue(Files.isRegularFile(gameDir.resolve("world/level.dat")));
-    }
-
-    @Test
-    void scheduledResetReplacesWorldAndSeed(@TempDir Path gameDir) throws Exception {
-        writeWorld(gameDir);
-        writeProps(gameDir);
-        ResetCore.schedule(gameDir, "tester");
-        assertTrue(ResetCore.isPending(gameDir));
-
-        ResetCore.Result r = ResetCore.runIfPending(gameDir, "world");
-        assertNotNull(r);
+        ResetCore.Result r = ResetCore.reset(gameDir, "world");
         assertTrue(r.ok(), r.message());
-        assertEquals(5, r.files());
-        assertEquals(3 + 4 + 2 + 1 + 2, r.bytes());
-
-        // Old world is gone and the marker is cleared (no backup is kept).
         assertFalse(Files.exists(gameDir.resolve("world")));
-        assertFalse(ResetCore.isPending(gameDir));
-
-        // New seed was written, other properties kept.
-        String seed = ResetCore.property(gameDir.resolve("server.properties"), "level-seed", "");
-        assertFalse(seed.isEmpty());
+        assertFalse(Files.exists(gameDir.resolve(ResetCore.TRASH_DIR)) && Files.list(gameDir.resolve(ResetCore.TRASH_DIR)).findAny().isPresent(),
+                "the moved old world is deleted");
+        assertNotEquals("123", seed(gameDir));
         assertEquals("25567", ResetCore.property(gameDir.resolve("server.properties"), "server-port", ""));
+    }
+
+    @Test
+    void missingWorldFolderChangesNothing(@TempDir Path gameDir) throws Exception {
+        writeProps(gameDir);
+        ResetCore.Result r = ResetCore.reset(gameDir, "world");
+        assertTrue(r.ok(), r.message());
+        assertEquals("123", seed(gameDir), "the launcher already rolled the seed when it moved the world");
+    }
+
+    @Test
+    void aLockedWorldIsKeptWholeNeverHalfDeleted(@TempDir Path gameDir) throws Exception {
+        Assumptions.assumeTrue(System.getProperty("os.name", "").toLowerCase().contains("win"),
+                "only Windows refuses to move a folder with an open file");
+        writeWorld(gameDir);
+        writeProps(gameDir);
+        Path region = gameDir.resolve("world/region/r.0.0.mca");
+        try (RandomAccessFile f = new RandomAccessFile(region.toFile(), "rw"); FileChannel ch = f.getChannel(); FileLock lock = ch.lock()) {
+            ResetCore.Result r = ResetCore.reset(gameDir, "world");
+            assertFalse(r.ok(), r.message());
+        }
+        assertTrue(Files.isRegularFile(gameDir.resolve("world/level.dat")));
+        assertTrue(Files.isRegularFile(gameDir.resolve("world/playerdata/abc.dat")));
+        assertTrue(Files.isRegularFile(gameDir.resolve("world/DIM1/region/r.0.0.mca")));
+        assertEquals(4, Files.size(region));
+        assertEquals("123", seed(gameDir), "no new seed for a world that was kept");
+    }
+
+    @Test
+    void oldWorldsLeftByAnEarlierStartAreCleared(@TempDir Path gameDir) throws Exception {
+        writeProps(gameDir);
+        Path left = gameDir.resolve(ResetCore.TRASH_DIR).resolve("world-old/region/r.0.0.mca");
+        Files.createDirectories(left.getParent());
+        Files.write(left, new byte[]{1});
+        assertTrue(ResetCore.reset(gameDir, "world").ok());
+        assertFalse(Files.exists(gameDir.resolve(ResetCore.TRASH_DIR)));
+    }
+
+    @Test
+    void retiredMarkersAreRemoved(@TempDir Path gameDir) throws Exception {
+        writeProps(gameDir);
+        Files.createDirectories(gameDir.resolve("config"));
+        Files.writeString(gameDir.resolve("config/worldregen-pending.txt"), "x");
+        Files.writeString(gameDir.resolve("config/worldregen-fresh-spawn.txt"), "x");
+        assertTrue(ResetCore.reset(gameDir, "world").ok());
+        assertFalse(Files.exists(gameDir.resolve("config/worldregen-pending.txt")));
+        assertFalse(Files.exists(gameDir.resolve("config/worldregen-fresh-spawn.txt")));
+    }
+
+    @Test
+    void levelNameOutsideTheServerIsRefused(@TempDir Path gameDir) throws Exception {
+        writeProps(gameDir);
+        Path outside = gameDir.resolve("../outside-world");
+        assertFalse(ResetCore.reset(gameDir, "../outside-world").ok());
+        assertFalse(Files.exists(outside.resolve("level.dat")));
     }
 
     @Test
@@ -66,23 +110,7 @@ class ResetCoreTest {
         String a = ResetCore.rollSeed(gameDir.resolve("server.properties"));
         String b = ResetCore.rollSeed(gameDir.resolve("server.properties"));
         assertNotEquals(a, b);
-        assertEquals(b, ResetCore.property(gameDir.resolve("server.properties"), "level-seed", ""));
-    }
-
-    @Test
-    void missingWorldFolderIsHarmlessAndClearsMarker(@TempDir Path gameDir) throws Exception {
-        ResetCore.schedule(gameDir, "tester");
-        ResetCore.Result r = ResetCore.runIfPending(gameDir, "world");
-        assertTrue(r.ok());
-        assertFalse(ResetCore.isPending(gameDir));
-    }
-
-    @Test
-    void cancelRemovesMarker(@TempDir Path gameDir) throws Exception {
-        ResetCore.schedule(gameDir, "tester");
-        assertTrue(ResetCore.cancel(gameDir));
-        assertFalse(ResetCore.isPending(gameDir));
-        assertFalse(ResetCore.cancel(gameDir));
+        assertEquals(b, seed(gameDir));
     }
 
     @Test
