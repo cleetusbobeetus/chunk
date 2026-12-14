@@ -532,6 +532,8 @@ public final class ChunkChangeManager {
         String g = gate(ConfigData.EVENT_MANUAL);
         if (g != null) return Outcome.fail(g);
         if (state.isAir()) return Outcome.fail("Refusing to swap a chunk to air - use clear9 for clearing");
+        if (!BlockVoteMatcher.canSpawn(state.getBlock()))
+            return Outcome.fail(ChunkChangeConfig.idOf(state.getBlock()) + " is blacklisted and cannot be spawned");
         ServerPlayer p = usableTarget(server);
         if (p == null) return Outcome.fail(targetProblem(server));
         Outcome o = queueChunkSwap(p, withChestFix(state), "manual by " + by);

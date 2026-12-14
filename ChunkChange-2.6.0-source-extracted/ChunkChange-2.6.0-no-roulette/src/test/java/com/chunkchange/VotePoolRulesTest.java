@@ -16,8 +16,20 @@ class VotePoolRulesTest {
 
     @Test
     void badButAllowedBlocksStayIn() {
-        for (String p : new String[]{"magma_block", "water", "sponge", "wet_sponge", "glass", "oak_planks", "iron_bars"}) {
-            assertFalse(BlockVoteMatcher.isPaneOrFence(p), p);
+        for (String p : new String[]{"magma_block", "water", "sponge", "wet_sponge", "glass", "oak_planks", "oak_trapdoor", "oak_slab", "stone_stairs"}) {
+            assertFalse(BlockVoteMatcher.isNeverSpawnable(p), p);
+        }
+    }
+
+    /** Owner's blacklist (2026-12-13): nobody can type these into a chunk, whatever the server config says. */
+    @Test
+    void ownerBlacklistIsNeverSpawnable() {
+        for (String id : ConfigData.DEFAULT_BLACKLIST) {
+            assertTrue(BlockVoteMatcher.isNeverSpawnable(id.substring("minecraft:".length())), id);
+        }
+        for (String p : new String[]{"tuff_wall", "mud_brick_wall", "blackstone_wall", "waxed_oxidized_copper_bars",
+                "weathered_lightning_rod", "lime_stained_glass_pane"}) {
+            assertTrue(BlockVoteMatcher.isNeverSpawnable(p), p);
         }
     }
 }

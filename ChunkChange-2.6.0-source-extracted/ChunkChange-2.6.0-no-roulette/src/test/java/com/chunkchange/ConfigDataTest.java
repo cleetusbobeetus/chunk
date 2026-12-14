@@ -30,7 +30,7 @@ class ConfigDataTest {
         old.configVersion = 2; old.voteDuration = 15;
         assertFalse(old.validate().isEmpty());
         assertEquals(4, old.voteDuration);
-        assertEquals(3, old.configVersion);
+        assertEquals(4, old.configVersion);
         old.voteDuration = 15;   // chosen again after the move: kept
         old.validate();
         assertEquals(15, old.voteDuration);
@@ -38,6 +38,20 @@ class ConfigDataTest {
         chosen.configVersion = 2; chosen.voteDuration = 10;
         chosen.validate();
         assertEquals(10, chosen.voteDuration, "a length the streamer picked is kept");
+    }
+
+    @Test
+    void ownerBlacklistReachesOldConfigsOnce() {
+        ConfigData old = new ConfigData();
+        old.configVersion = 3;
+        old.blacklist = new java.util.ArrayList<>(List.of("minecraft:lava", "minecraft:magma_block"));
+        old.validate();
+        assertTrue(old.blacklist.containsAll(ConfigData.DEFAULT_BLACKLIST), "every owner block merged in");
+        assertTrue(old.blacklist.contains("minecraft:magma_block"), "streamer's own entry kept");
+        assertTrue(ConfigData.DEFAULT_BLACKLIST.size() >= 72);
+        old.blacklist.remove("minecraft:tnt");   // removed after the merge: stays removed
+        old.validate();
+        assertFalse(old.blacklist.contains("minecraft:tnt"));
     }
 
     @Test

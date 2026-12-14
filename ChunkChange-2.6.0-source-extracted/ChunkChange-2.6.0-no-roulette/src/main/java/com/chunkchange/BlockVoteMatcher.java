@@ -141,8 +141,8 @@ public final class BlockVoteMatcher {
         if (path.equals("ice")) return false;                  // melts into water when broken
         if (state.hasBlockEntity()) return false;              // heads, chests, furnaces, hoppers...
         if (path.contains("chain") || path.contains("pot")) return false;
-        // Never votable (owner, 2026-12-12): glass panes and fences. The "bad" picks are magma, water and sponge.
-        if (isPaneOrFence(path)) return false;
+        // Never votable (owner, 2026-12-12/13): panes, fences, walls, bars, lightning rods and the hard list below.
+        if (isNeverSpawnable(path)) return false;
         for (String bad : BAD_PATH_PARTS) {
             if (path.contains(bad)) return false;
         }
@@ -161,11 +161,23 @@ public final class BlockVoteMatcher {
 
     /** Thin blocks you can still stand on / catch yourself on. */
     private static boolean isThinButSolid(String path) {
-        if (path.startsWith("wall_") || path.contains("_wall_")) return false;
-        return path.endsWith("_wall")
-                || path.equals("iron_bars") || path.endsWith("copper_bars")
-                || path.endsWith("lightning_rod")
-                || path.endsWith("_trapdoor");
+        return path.endsWith("_trapdoor");
+    }
+
+    /**
+     * Blocks no one can ever spawn by typing (chat votes, manual swaps, the dashboard, swap_chunk), whatever the
+     * server's blacklist says (owner, 2026-12-13). Mirrors the default blacklist in ConfigData.
+     */
+    private static final Set<String> NEVER = Set.of(
+            "air", "cave_air", "void_air", "lava", "cobweb", "barrier", "end_portal", "nether_portal",
+            "powder_snow", "chorus_flower", "chorus_plant", "tnt", "kelp", "kelp_plant", "vine",
+            "glow_lichen", "sculk_vein", "bedrock");
+
+    static boolean isNeverSpawnable(String path) {
+        return NEVER.contains(path) || isPaneOrFence(path)
+                || path.endsWith("_wall")                                   // every wall
+                || path.equals("iron_bars") || path.endsWith("copper_bars")   // bars, every copper stage + waxed
+                || path.endsWith("lightning_rod");                           // every copper stage + waxed
     }
 
     /** Glass panes (every colour) and fences and fence gates (every wood, nether brick). */
@@ -173,6 +185,11 @@ public final class BlockVoteMatcher {
         return path.equals("glass_pane") || path.endsWith("_pane")
                 || path.endsWith("_fence") || path.endsWith("_fence_gate");
     }
+    /** True only for a pool block that is not on the server blacklist: the one check every typed block passes. */
+    public static boolean canSpawn(Block block) {
+        return isInPool(block) && !ChunkChangeConfig.isBlacklisted(block);
+    }
+
     public static boolean isInPool(Block block) {
         init();
         return BY_BLOCK.containsKey(block);

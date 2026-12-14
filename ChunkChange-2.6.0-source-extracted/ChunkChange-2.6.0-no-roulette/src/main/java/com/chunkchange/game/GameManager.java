@@ -1506,7 +1506,7 @@ public final class GameManager {
             Block b = Blocks.MAGMA_BLOCK;
             net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(p.getOrDefault("block", "minecraft:magma_block"));
             if (rl != null) b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(rl).orElse(Blocks.MAGMA_BLOCK);
-            if (b == Blocks.AIR || b == Blocks.LAVA) b = Blocks.MAGMA_BLOCK;     // never spreading fluids
+            if (b != Blocks.MAGMA_BLOCK && !BlockVoteMatcher.canSpawn(b)) b = Blocks.MAGMA_BLOCK;     // never blacklisted blocks
             BlockPos c = t.blockPosition();
             for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
                 if (dx * dx + dz * dz > radius * radius) continue;

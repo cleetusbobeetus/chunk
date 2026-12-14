@@ -33,11 +33,32 @@ public final class ConfigData {
     public static final String EVENT_CLEAR9 = "clear9";
     public static final List<String> EVENTS = List.of(EVENT_VOTE, EVENT_MANUAL, EVENT_JAIL, EVENT_CLEAR9);
 
+    /** Owner's live blacklist (2026-12-13): every new server and every older config gets all of these. */
     public static final List<String> DEFAULT_BLACKLIST = List.of(
-            "minecraft:air", "minecraft:cave_air", "minecraft:void_air",
-            "minecraft:lava", "minecraft:cobweb",
-            "minecraft:bedrock", "minecraft:barrier",
-            "minecraft:end_portal", "minecraft:nether_portal");
+            "minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:lava", "minecraft:cobweb",
+            "minecraft:barrier", "minecraft:end_portal", "minecraft:nether_portal", "minecraft:powder_snow",
+            "minecraft:chorus_flower", "minecraft:chorus_plant", "minecraft:tnt", "minecraft:kelp",
+            "minecraft:kelp_plant", "minecraft:vine", "minecraft:glow_lichen", "minecraft:sculk_vein",
+            "minecraft:bedrock", "minecraft:oak_fence", "minecraft:oak_fence_gate", "minecraft:birch_fence",
+            "minecraft:birch_fence_gate", "minecraft:acacia_fence", "minecraft:acacia_fence_gate",
+            "minecraft:dark_oak_fence", "minecraft:dark_oak_fence_gate", "minecraft:jungle_fence",
+            "minecraft:jungle_fence_gate", "minecraft:spruce_fence", "minecraft:spruce_fence_gate",
+            "minecraft:pale_oak_fence", "minecraft:pale_oak_fence_gate", "minecraft:cherry_fence",
+            "minecraft:cherry_fence_gate", "minecraft:bamboo_fence", "minecraft:bamboo_fence_gate",
+            "minecraft:warped_fence", "minecraft:warped_fence_gate", "minecraft:crimson_fence",
+            "minecraft:crimson_fence_gate", "minecraft:mangrove_fence", "minecraft:mangrove_fence_gate",
+            "minecraft:nether_brick_fence", "minecraft:iron_bars", "minecraft:glass_pane", "minecraft:copper_bars",
+            "minecraft:waxed_copper_bars", "minecraft:exposed_copper_bars", "minecraft:waxed_exposed_copper_bars",
+            "minecraft:weathered_copper_bars", "minecraft:waxed_weathered_copper_bars",
+            "minecraft:oxidized_copper_bars", "minecraft:waxed_oxidized_copper_bars", "minecraft:lightning_rod",
+            "minecraft:waxed_lightning_rod", "minecraft:exposed_lightning_rod",
+            "minecraft:waxed_exposed_lightning_rod", "minecraft:weathered_lightning_rod",
+            "minecraft:waxed_weathered_lightning_rod", "minecraft:oxidized_lightning_rod",
+            "minecraft:waxed_oxidized_lightning_rod", "minecraft:sandstone_wall", "minecraft:cobblestone_wall",
+            "minecraft:brick_wall", "minecraft:deepslate_tile_wall", "minecraft:diorite_wall",
+            "minecraft:andesite_wall", "minecraft:polished_blackstone_brick_wall", "minecraft:red_nether_brick_wall",
+            "minecraft:nether_brick_wall", "minecraft:polished_blackstone_wall", "minecraft:mossy_stone_brick_wall",
+            "minecraft:stone_brick_wall");
 
     public static final List<String> DEFAULT_DIMENSIONS = List.of(
             "minecraft:overworld", "minecraft:the_nether", "minecraft:the_end");
@@ -45,7 +66,7 @@ public final class ConfigData {
     public enum PanelMode { STREAMER_ONLY, EVERYONE, OFF }
 
     // ================= fields (names = JSON keys) =================
-    public int configVersion = 3;
+    public int configVersion = 4;
 
     /** Player whose chunk is changed. Empty = first online player. */
     public String target = "";
@@ -264,7 +285,13 @@ public final class ConfigData {
             if (!normalized.contains(id)) normalized.add(id);
         }
         blacklist = normalized;
-        configVersion = 3;
+        // v4: the owner's full blacklist reaches every older config once (anything a streamer added stays).
+        if (configVersion < 4) {
+            int added = 0;
+            for (String id : DEFAULT_BLACKLIST) if (!blacklist.contains(id)) { blacklist.add(id); added++; }
+            if (added > 0) fixes.add("blacklist +" + added + " (new default blocks)");
+        }
+        configVersion = 4;
         return fixes;
     }
 
