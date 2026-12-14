@@ -1,8 +1,15 @@
 package com.worldregen;
 
+import com.worldregen.mixin.ChunkMapAccessor;
 import com.worldregen.mixin.EndDragonFightAccessor;
+import com.worldregen.mixin.EntityManagerAccessor;
+import com.worldregen.mixin.EntityStorageAccessor;
+import com.worldregen.mixin.ServerLevelAccessor;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -19,14 +26,22 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.chunk.storage.EntityStorage;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.end.EndDragonFight;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.SpikeFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.SpikeConfiguration;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -42,7 +57,11 @@ import java.util.concurrent.CompletableFuture;
  *       broken blocks, placed blocks, beds, the lit exit portal, gateways and the egg are all gone;</li>
  *   <li>new obsidian pillars are built: heights, widths and cages change every round (the pillar circle stays where
  *       the dragon fight expects it);</li>
- *   <li>a fight that has never been won replaces the old one (a new dragon when the first player arrives).</li>
+ *   <li>a fight that has never been won replaces the old one (a new dragon when the first player arrives);</li>
+ *   <li>the rest of the End (outer islands, End cities, ships, exit gateways, anything built or broken out there) is
+ *       deleted from the save chunk by chunk as soon as each chunk is unloaded, so it generates untouched again the
+ *       next time someone goes there: new loot, elytra, shulkers, chorus (owner, 2026-12-13: "the end world isnt a new
+ *       one when u instant reset /L").</li>
  * </ol>
  * Runs on the server thread only.
  */
@@ -60,13 +79,20 @@ public final class EndReset {
     /** setBlock flags: tell clients, no neighbour updates, no drops (a whole island is replaced at once). */
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
-    private enum Phase { IDLE, LOADING, COPYING, HOLDING }
+    /** Outer End chunks deleted per tick (each is one queued write of nothing). */
+    static final int WIPES_PER_TICK = 512;
+    /** Outer chunks still loaded after this many ticks (a player flew out there) keep their blocks this round. */
+    static final int WIPE_LIMIT = 6000;
+
+    private enum Phase { IDLE, LOADING, COPYING, HOLDING, WIPING }
 
     private static Phase phase = Phase.IDLE;
     private static int ticks;
     private static long round;
     private static final Deque<Pending> pending = new ArrayDeque<>();
     private static int copied, changed;
+    private static final LongOpenHashSet wipe = new LongOpenHashSet();
+    private static int wiped;
 
     private record Pending(ChunkPos pos, CompletableFuture<ChunkAccess> fresh) {}
 
@@ -77,6 +103,7 @@ public final class EndReset {
         ServerLevel end = server.getLevel(Level.END);
         if (end == null) return;
         pending.clear();
+        wipe.clear();
         force(end, true);
         round = newRound;
         phase = Phase.LOADING;
@@ -119,6 +146,16 @@ public final class EndReset {
                 case HOLDING -> {
                     if (--ticks > 0) return;
                     force(end, false);
+                    startWipe(end);
+                    phase = Phase.WIPING;
+                    ticks = WIPE_LIMIT;
+                }
+                case WIPING -> {
+                    wipeSome(end);
+                    if (!wipe.isEmpty() && --ticks > 0) return;
+                    WorldRegen.LOG.info("[WorldRegen] outer End reset for round {}: {} chunks deleted (they generate fresh){}",
+                            round, wiped, wipe.isEmpty() ? "" : ", " + wipe.size() + " still in use kept theirs");
+                    wipe.clear();
                     phase = Phase.IDLE;
                 }
                 default -> { }
@@ -126,9 +163,85 @@ public final class EndReset {
         } catch (RuntimeException e) {
             WorldRegen.LOG.error("[WorldRegen] End reset failed; the End keeps what it had", e);
             pending.clear();
+            wipe.clear();
             force(end, false);
             phase = Phase.IDLE;
         }
+    }
+
+    /** Same packing as ChunkPos.asLong (kept here so it can be tested without starting Minecraft). */
+    static long pack(int cx, int cz) { return (cx & 0xFFFFFFFFL) | ((cz & 0xFFFFFFFFL) << 32); }
+    static int x(long c) { return (int) c; }
+    static int z(long c) { return (int) (c >>> 32); }
+
+    static boolean inArena(int cx, int cz) { return Math.abs(cx) <= ARENA_CHUNKS && Math.abs(cz) <= ARENA_CHUNKS; }
+
+    /** Every outer End chunk that is saved or in memory now; each is deleted from the save once it is unloaded. */
+    private static void startWipe(ServerLevel end) {
+        wipe.clear();
+        wiped = 0;
+        Path root = DimensionType.getStorageFolder(Level.END, end.getServer().getWorldPath(LevelResource.ROOT));
+        for (String folder : new String[] {"region", "entities"}) {
+            for (long c : savedChunks(root.resolve(folder))) {
+                if (!inArena(x(c), z(c))) wipe.add(c);
+            }
+        }
+        ChunkMapAccessor map = (ChunkMapAccessor) end.getChunkSource().chunkMap;
+        for (var keys : List.of(map.worldregen$updating().keySet(), map.worldregen$visible().keySet(), map.worldregen$pendingUnloads().keySet())) {
+            for (long c : keys) if (!inArena(x(c), z(c))) wipe.add(c);
+        }
+    }
+
+    private static boolean inUse(ServerLevel end, long c) {
+        ChunkMapAccessor map = (ChunkMapAccessor) end.getChunkSource().chunkMap;
+        if (map.worldregen$updating().containsKey(c) || map.worldregen$visible().containsKey(c) || map.worldregen$pendingUnloads().containsKey(c)) return true;
+        return ((EntityManagerAccessor) ((ServerLevelAccessor) end).worldregen$entityManager()).worldregen$loadStatuses().containsKey(c);
+    }
+
+    /**
+     * Deletes unloaded outer chunks (blocks and entities). The delete is queued behind the chunk's own unload save on
+     * the same storage worker, so it always wins; a chunk read later finds nothing and is generated from scratch.
+     */
+    private static void wipeSome(ServerLevel end) {
+        ChunkMap chunks = end.getChunkSource().chunkMap;
+        var entities = ((EntityManagerAccessor) ((ServerLevelAccessor) end).worldregen$entityManager()).worldregen$storage();
+        int n = 0;
+        for (LongIterator it = wipe.iterator(); it.hasNext() && n < WIPES_PER_TICK; ) {
+            long c = it.nextLong();
+            if (inUse(end, c)) continue;
+            ChunkPos pos = new ChunkPos(c);
+            chunks.write(pos, () -> null);
+            if (entities instanceof EntityStorage es) ((EntityStorageAccessor) es).worldregen$regions().write(pos, null);
+            it.remove();
+            wiped++;
+            n++;
+        }
+    }
+
+    /** Chunk positions present in the region files (.mca) of a folder: a non-zero entry in each file's location table. */
+    static List<Long> savedChunks(Path folder) {
+        List<Long> out = new ArrayList<>();
+        if (!Files.isDirectory(folder)) return out;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(folder, "r.*.*.mca")) {
+            for (Path file : files) {
+                String[] parts = file.getFileName().toString().split("\\.");
+                int rx, rz;
+                try { rx = Integer.parseInt(parts[1]); rz = Integer.parseInt(parts[2]); } catch (RuntimeException e) { continue; }
+                byte[] head = new byte[4096];
+                int read = 0;
+                try (InputStream in = Files.newInputStream(file)) {
+                    for (int r; read < head.length && (r = in.read(head, read, head.length - read)) > 0; ) read += r;
+                } catch (IOException e) { continue; }
+                for (int i = 0; i + 4 <= read; i += 4) {
+                    if (head[i] == 0 && head[i + 1] == 0 && head[i + 2] == 0 && head[i + 3] == 0) continue;
+                    int index = i / 4;
+                    out.add(pack(rx * 32 + (index & 31), rz * 32 + (index >> 5)));
+                }
+            }
+        } catch (IOException e) {
+            WorldRegen.LOG.warn("[WorldRegen] could not list the End's saved chunks in {}", folder, e);
+        }
+        return out;
     }
 
     private static void force(ServerLevel end, boolean on) {

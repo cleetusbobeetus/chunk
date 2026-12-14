@@ -4,8 +4,12 @@
   "package": "com.worldregen.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ChunkMapAccessor",
     "EndDragonFightAccessor",
+    "EntityManagerAccessor",
+    "EntityStorageAccessor",
     "EndPortalBlockMixin",
+    "ServerLevelAccessor",
     "StatsCounterAccessor"
   ],
   "injectors": {
