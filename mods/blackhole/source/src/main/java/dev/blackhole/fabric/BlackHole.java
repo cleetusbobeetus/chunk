@@ -31,14 +31,25 @@ public class BlackHole {
    public boolean rearmed;
    public boolean awaitRespawn;
    public int eatCursor;
+   public int dormantAge;
    private int deathsAtStart = -1;
 
    public BlackHole(int id) {
       this.id = id;
    }
 
+   /** True once a fed (or orphaned) hole has outlived Config.dormantSeconds: BlackHoleManager removes it. */
+   public boolean expired() {
+      int secs = Config.cache.dormantSeconds;
+      return secs > 0 && this.dormantAge >= secs * 20;
+   }
+
    public void tick(ServerLevel level) {
       Config c = Config.cache;
+      if (this.fed || this.awaitRespawn) {
+         this.dormantAge++;
+      }
+
       if (this.countdown > 0) {
          this.countdown--;
          if (!this.fed && c.pull) {
@@ -68,7 +79,15 @@ public class BlackHole {
       }
    }
 
+   public void clampSize() {
+      int cap = Config.cache.sizeCap();
+      if (cap > 0 && !(this.size <= cap)) {
+         this.size = cap;
+      }
+   }
+
    private void tickSize(ServerLevel level, Config c) {
+      this.clampSize();
       if (c.grow) {
          int deadline = c.killWithinSeconds * 20;
          boolean hunting = !this.fed && !this.waiting && !this.rearmed && !this.awaitRespawn && this.huntAge < deadline;
@@ -89,9 +108,7 @@ public class BlackHole {
          }
 
          this.size = (float)(this.size * (1.0 + speed));
-         if (c.limit > 0) {
-            this.size = Math.min((float)c.limit, this.size);
-         }
+         this.clampSize();
       }
    }
 

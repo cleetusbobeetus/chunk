@@ -1,4 +1,4 @@
-BLACK HOLE 2.1.1 - Fabric 1.21.10 mod
+BLACK HOLE 2.1.2 - Fabric 1.21.10 mod
 ================================
 
 IMPORTANT: this mod goes on the SERVER *and* in EVERY PLAYER'S GAME.
@@ -8,7 +8,7 @@ and draws the black hole. A player without it won't be pulled or see it properly
 INSTALL ON THE SERVER
 1. Stop the server.
 2. Put both files from "mods" in the server's mods folder:
-     blackhole-fabric-2.1.1+1.21.10.jar
+     blackhole-fabric-2.1.2+1.21.10.jar
      fabric-api-0.138.4+1.21.10.jar   (skip it if the server already has Fabric API for 1.21.10)
 3. Put "config/blackhole.json" in the server's config folder (replace the old one if there is one).
 4. Start the server.
@@ -44,6 +44,8 @@ COMMANDS (ops / console, e.g. the launcher)
 
 THE CONFIG (config/blackhole.json) - the tuned one
   killWithinSeconds: 15   it hunts its target down and kills them within about 15 seconds
+  maxSize: 96             the biggest a hole can get (radius in blocks) when "limit" is 0 (2.1.2)
+  dormantSeconds: 900     a hole that has fed (or lost its target) collapses after 15 minutes (2.1.2)
   grow / growSpeed        it slowly grows after a kill
   pull / pullSpeed        the pull towards it
   damage                  whether it hurts players

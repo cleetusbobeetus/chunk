@@ -31,6 +31,16 @@ public class Config {
    public double huntPullStart = 0.35;
    public double huntPullRamp = 1.6;
    public double huntPullMaxSpeed = 3.0;
+   // Safety caps (2.1.2). "limit": 0 used to mean "grow forever": an idle hole doubled every ~6 minutes and after a few
+   // hours covered its whole dimension, killing anyone the moment they arrived (e.g. teleporting into the End).
+   // maxSize caps the radius whenever limit is 0; dormantSeconds removes a hole that has fed (or lost its target)
+   // after that long. 0 turns either cap off.
+   public int maxSize = 96;
+   public int dormantSeconds = 900;
+
+   public int sizeCap() {
+      return this.limit > 0 ? this.limit : Math.max(0, this.maxSize);
+   }
 
    public static void load() {
       try {

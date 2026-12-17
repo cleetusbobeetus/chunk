@@ -3,7 +3,7 @@
   "follow": false,
   "followSpeed": 0.05,
   "grow": true,
-  "growSpeed": 1.00595E-4,
+  "growSpeed": 0.000100595,
   "pull": true,
   "pullSpeed": 0.375,
   "damage": true,
@@ -16,5 +16,7 @@
   "huntPullMax": 0.0,
   "huntPullStart": 0.35,
   "huntPullRamp": 1.6,
-  "huntPullMaxSpeed": 3.0
+  "huntPullMaxSpeed": 3.0,
+  "maxSize": 96,
+  "dormantSeconds": 900
 }

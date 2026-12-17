@@ -51,6 +51,8 @@ public class BlackHoleManager {
             for (BlackHole h : new ArrayList<>(list)) {
                h.tick(level);
             }
+
+            list.removeIf(BlackHole::expired);
          }
 
          sync(level);
@@ -112,6 +114,7 @@ public class BlackHoleManager {
                o.addProperty("Waiting", h.waiting);
                o.addProperty("Rearmed", h.rearmed);
                o.addProperty("AwaitRespawn", h.awaitRespawn);
+               o.addProperty("DormantAge", h.dormantAge);
                arr.add(o);
             }
 
@@ -160,6 +163,8 @@ public class BlackHoleManager {
                h.waiting = o.has("Waiting") && o.get("Waiting").getAsBoolean();
                h.rearmed = o.has("Rearmed") && o.get("Rearmed").getAsBoolean();
                h.awaitRespawn = o.has("AwaitRespawn") && o.get("AwaitRespawn").getAsBoolean();
+               h.dormantAge = o.has("DormantAge") ? o.get("DormantAge").getAsInt() : 0;
+               h.clampSize();
                list.add(h);
             }
          }
