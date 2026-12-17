@@ -16,28 +16,28 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.Map.Entry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.class_1937;
+import net.minecraft.class_243;
+import net.minecraft.class_2960;
+import net.minecraft.class_3218;
+import net.minecraft.class_3222;
+import net.minecraft.class_5218;
+import net.minecraft.class_5321;
+import net.minecraft.class_7924;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.phys.Vec3;
 
 public class BlackHoleManager {
-   private static final Map<ResourceKey<Level>, List<BlackHole>> HOLES = new HashMap<>();
-   private static final Map<ResourceKey<Level>, Integer> LAST_ID = new HashMap<>();
-   private static final Set<ResourceKey<Level>> SYNCED_NON_EMPTY = new HashSet<>();
+   private static final Map<class_5321<class_1937>, List<BlackHole>> HOLES = new HashMap<>();
+   private static final Map<class_5321<class_1937>, Integer> LAST_ID = new HashMap<>();
+   private static final Set<class_5321<class_1937>> SYNCED_NON_EMPTY = new HashSet<>();
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-   public static List<BlackHole> get(ServerLevel level) {
-      return HOLES.computeIfAbsent(level.dimension(), k -> new ArrayList<>());
+   public static List<BlackHole> get(class_3218 level) {
+      return HOLES.computeIfAbsent(level.method_27983(), k -> new ArrayList<>());
    }
 
-   public static BlackHole create(ServerLevel level, Vec3 pos) {
-      int id = LAST_ID.merge(level.dimension(), 1, Integer::sum);
+   public static BlackHole create(class_3218 level, class_243 pos) {
+      int id = LAST_ID.merge(level.method_27983(), 1, Integer::sum);
       BlackHole h = new BlackHole(id);
       h.pos = pos;
       get(level).add(h);
@@ -45,8 +45,10 @@ public class BlackHoleManager {
    }
 
    public static void tick(MinecraftServer server) {
-      for (ServerLevel level : server.getAllLevels()) {
-         List<BlackHole> list = HOLES.get(level.dimension());
+      BlackHoleDestroyer.startTick();
+
+      for (class_3218 level : server.method_3738()) {
+         List<BlackHole> list = HOLES.get(level.method_27983());
          if (list != null) {
             for (BlackHole h : new ArrayList<>(list)) {
                h.tick(level);
@@ -57,14 +59,16 @@ public class BlackHoleManager {
 
          sync(level);
       }
+
+      BlackHoleBits.tick(server);
    }
 
-   public static void sync(ServerLevel level) {
-      List<BlackHole> list = HOLES.get(level.dimension());
+   public static void sync(class_3218 level) {
+      List<BlackHole> list = HOLES.get(level.method_27983());
       boolean any = list != null && !list.isEmpty();
-      if (any || SYNCED_NON_EMPTY.remove(level.dimension())) {
+      if (any || SYNCED_NON_EMPTY.remove(level.method_27983())) {
          if (any) {
-            SYNCED_NON_EMPTY.add(level.dimension());
+            SYNCED_NON_EMPTY.add(level.method_27983());
          }
 
          Config c = Config.cache;
@@ -77,7 +81,7 @@ public class BlackHoleManager {
 
          SyncPayload payload = new SyncPayload(c.pull, c.pullSpeed, c.damage, data);
 
-         for (ServerPlayer p : level.players()) {
+         for (class_3222 p : level.method_18456()) {
             if (ServerPlayNetworking.canSend(p, SyncPayload.TYPE)) {
                ServerPlayNetworking.send(p, payload);
             }
@@ -86,22 +90,22 @@ public class BlackHoleManager {
    }
 
    private static Path file(MinecraftServer server) {
-      return server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("blackhole.json");
+      return server.method_27050(class_5218.field_24188).resolve("data").resolve("blackhole.json");
    }
 
    public static void save(MinecraftServer server) {
       try {
          JsonObject root = new JsonObject();
 
-         for (Entry<ResourceKey<Level>, List<BlackHole>> e : HOLES.entrySet()) {
+         for (Entry<class_5321<class_1937>, List<BlackHole>> e : HOLES.entrySet()) {
             JsonObject w = new JsonObject();
             JsonArray arr = new JsonArray();
 
             for (BlackHole h : e.getValue()) {
                JsonObject o = new JsonObject();
-               o.addProperty("X", h.pos.x);
-               o.addProperty("Y", h.pos.y);
-               o.addProperty("Z", h.pos.z);
+               o.addProperty("X", h.pos.field_1352);
+               o.addProperty("Y", h.pos.field_1351);
+               o.addProperty("Z", h.pos.field_1350);
                o.addProperty("Size", h.size);
                o.addProperty("Countdown", h.countdown);
                o.addProperty("Id", h.id);
@@ -120,7 +124,7 @@ public class BlackHoleManager {
 
             w.add("BlackHoles", arr);
             w.addProperty("LastId", LAST_ID.getOrDefault(e.getKey(), 0));
-            root.add(e.getKey().location().toString(), w);
+            root.add(e.getKey().method_29177().toString(), w);
          }
 
          Files.createDirectories(file(server).getParent());
@@ -143,7 +147,7 @@ public class BlackHoleManager {
          JsonObject root = (JsonObject)GSON.fromJson(Files.readString(file(server)), JsonObject.class);
 
          for (String dim : root.keySet()) {
-            ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dim));
+            class_5321<class_1937> key = class_5321.method_29179(class_7924.field_41223, class_2960.method_60654(dim));
             JsonObject w = root.getAsJsonObject(dim);
             LAST_ID.put(key, w.get("LastId").getAsInt());
             List<BlackHole> list = HOLES.computeIfAbsent(key, k -> new ArrayList<>());
@@ -151,7 +155,7 @@ public class BlackHoleManager {
             for (JsonElement el : w.getAsJsonArray("BlackHoles")) {
                JsonObject o = el.getAsJsonObject();
                BlackHole h = new BlackHole(o.get("Id").getAsInt());
-               h.pos = new Vec3(o.get("X").getAsDouble(), o.get("Y").getAsDouble(), o.get("Z").getAsDouble());
+               h.pos = new class_243(o.get("X").getAsDouble(), o.get("Y").getAsDouble(), o.get("Z").getAsDouble());
                h.size = o.get("Size").getAsFloat();
                h.countdown = o.get("Countdown").getAsInt();
                h.fed = o.has("Dormant") && o.get("Dormant").getAsBoolean();

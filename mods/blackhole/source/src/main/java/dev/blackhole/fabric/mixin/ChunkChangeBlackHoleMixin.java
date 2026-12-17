@@ -3,9 +3,9 @@ package dev.blackhole.fabric.mixin;
 import dev.blackhole.fabric.BlackHole;
 import dev.blackhole.fabric.BlackHoleManager;
 import java.util.Map;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.class_243;
+import net.minecraft.class_3218;
+import net.minecraft.class_3222;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,11 +23,11 @@ public class ChunkChangeBlackHoleMixin {
       at = {@At("RETURN")},
       remap = false
    )
-   private void blackhole$spawn(ServerPlayer player, Map<String, String> params, CallbackInfo ci) {
-      ServerLevel level = player.level();
-      BlackHole h = BlackHoleManager.create(level, Vec3.atCenterOf(player.blockPosition().above(6)));
-      h.huntTarget = player.getUUID();
-      h.awaitRespawn = !player.isAlive();
+   private void blackhole$spawn(class_3222 player, Map<String, String> params, CallbackInfo ci) {
+      class_3218 level = player.method_51469();
+      BlackHole h = BlackHoleManager.create(level, class_243.method_24953(player.method_24515().method_10086(6)));
+      h.huntTarget = player.method_5667();
+      h.awaitRespawn = !player.method_5805();
    }
 
    @Inject(

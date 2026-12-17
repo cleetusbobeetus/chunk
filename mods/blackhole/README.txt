@@ -1,4 +1,4 @@
-BLACK HOLE 2.1.2 - Fabric 1.21.10 mod
+BLACK HOLE 2.2.0 - Fabric 1.21.10 mod
 ================================
 
 IMPORTANT: this mod goes on the SERVER *and* in EVERY PLAYER'S GAME.
@@ -8,7 +8,7 @@ and draws the black hole. A player without it won't be pulled or see it properly
 INSTALL ON THE SERVER
 1. Stop the server.
 2. Put both files from "mods" in the server's mods folder:
-     blackhole-fabric-2.1.2+1.21.10.jar
+     blackhole-fabric-2.2.0+1.21.10.jar
      fabric-api-0.138.4+1.21.10.jar   (skip it if the server already has Fabric API for 1.21.10)
 3. Put "config/blackhole.json" in the server's config folder (replace the old one if there is one).
 4. Start the server.
@@ -20,6 +20,13 @@ INSTALL IN EACH PLAYER'S GAME (and for singleplayer)
 3. Put "config/blackhole.json" in that profile's config folder (keeps the game and server settings the same).
 
 Needs Minecraft 1.21.10 with the Fabric loader (0.16 or newer) and Fabric API.
+
+WHAT CHANGED IN 2.2.0
+  The new Black Hole build (owner, 2026-12-17): blocks are torn off the world around the hole in a time-budgeted
+  pass (BlackHoleBits), the pull beats sneaking at a ledge (PlayerEdgeMixin), and pull/eat bookkeeping per section.
+  Our safety caps from 2.1.2 are kept (maxSize 96, dormantSeconds 900) and so is the tuned config.
+  Source: mods/blackhole/source (decompiled from the owner's 2.0.0 build with Vineflower, intermediary names, so it
+  builds with "mappings net.fabricmc:intermediary"). "gradlew build" (JDK 21) gives the shipped JAR byte for byte.
 
 WHAT CHANGED IN 2.1.x
   The blocks you see flying into the hole are the real ones: the server takes each block out of the world the

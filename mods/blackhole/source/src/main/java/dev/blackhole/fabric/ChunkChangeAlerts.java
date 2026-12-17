@@ -6,13 +6,13 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.class_2168;
 
 final class ChunkChangeAlerts {
    private ChunkChangeAlerts() {
    }
 
-   static void announce(CommandContext<CommandSourceStack> c, String viewer, int seconds) {
+   static void announce(CommandContext<class_2168> c, String viewer, int seconds) {
       if (FabricLoader.getInstance().isModLoaded("chunkchange")) {
          ClassLoader cl = ChunkChangeAlerts.class.getClassLoader();
 

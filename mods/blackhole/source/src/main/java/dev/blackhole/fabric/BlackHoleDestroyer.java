@@ -1,145 +1,283 @@
 package dev.blackhole.fabric;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
+import it.unimi.dsi.fastutil.shorts.ShortSet;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
-import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.Heightmap.Types;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.class_1923;
+import net.minecraft.class_2246;
+import net.minecraft.class_2248;
+import net.minecraft.class_2338;
+import net.minecraft.class_2404;
+import net.minecraft.class_243;
+import net.minecraft.class_2637;
+import net.minecraft.class_2680;
+import net.minecraft.class_2818;
+import net.minecraft.class_2826;
+import net.minecraft.class_3218;
+import net.minecraft.class_3222;
+import net.minecraft.class_3227;
+import net.minecraft.class_4076;
+import net.minecraft.class_2338.class_2339;
 
 public final class BlackHoleDestroyer {
-   private static final BlockState AIR = Blocks.AIR.defaultBlockState();
-   private static final int SECTION_BUDGET = 16;
+   private static final class_2680 AIR = class_2246.field_10124.method_9564();
+   public static final double MARGIN = 0.75;
+   private static final long TICK_TIME_BUDGET_NANOS = 9000000L;
+   private static final int MAX_SECTIONS_PER_TICK = 12;
+   private static final int MAX_FLYING_PER_TICK = 512;
    private static final int MAX_CHUNK_RADIUS = 40;
+   private static long deadline;
+   private static int sectionsLeft;
+   private static int flyingLeft;
+   public static int sectionsEaten;
 
-   public static void destroy(BlackHole hole, ServerLevel level, int x, int y, int z, int size) {
-      int r = Math.max(1, (int)(size * 1.5F));
-      long r2 = (long)r * r;
-      int ccx = x >> 4;
-      int ccz = z >> 4;
-      int chunks = Math.min(40, (r >> 4) + 1);
-      List<BlackHoleDestroyer.Section> candidates = new ArrayList<>();
+   private BlackHoleDestroyer() {
+   }
 
-      for (int cx = ccx - chunks; cx <= ccx + chunks; cx++) {
-         for (int cz = ccz - chunks; cz <= ccz + chunks; cz++) {
-            LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-            if (chunk != null) {
-               boolean near = Math.abs(cx - ccx) <= 1 && Math.abs(cz - ccz) <= 1;
-               long dxMin = axisGap(x, cx * 16);
-               long dzMin = axisGap(z, cz * 16);
-               if (near || dxMin * dxMin + dzMin * dzMin <= r2) {
-                  LevelChunkSection[] sections = chunk.getSections();
+   public static void startTick() {
+      deadline = System.nanoTime() + 9000000L;
+      sectionsLeft = 12;
+      flyingLeft = 512;
+   }
+
+   public static double clearRadius(BlackHole h) {
+      return Math.max((double)h.size, h.clearRadius);
+   }
+
+   public static void destroy(BlackHole hole, class_3218 level) {
+      if (sectionsLeft > 0 && System.nanoTime() <= deadline) {
+         double size = hole.size;
+         double step = Math.max(1L, Math.min(12L, Math.round(size / 50.0)));
+         double line = Math.floor(size * 1.75 / step) * step;
+         if (line > hole.clearRadius) {
+            hole.clearRadius = line;
+         }
+
+         double f = clearRadius(hole);
+         double f2 = f * f;
+         double s2 = size * size;
+         class_243 c = hole.pos;
+         LongOpenHashSet chunks = new LongOpenHashSet();
+         int view = level.method_8503().method_3760().method_14568() + 1;
+
+         for (class_3222 p : level.method_18456()) {
+            for (int dx = -view; dx <= view; dx++) {
+               for (int dz = -view; dz <= view; dz++) {
+                  chunks.add(class_1923.method_8331((p.method_31477() >> 4) + dx, (p.method_31479() >> 4) + dz));
+               }
+            }
+         }
+
+         int around = Math.min(40, (int)(f / 16.0) + 1);
+         int ccx = (int)Math.floor(c.field_1352) >> 4;
+         int ccz = (int)Math.floor(c.field_1350) >> 4;
+
+         for (int dx = -around; dx <= around; dx++) {
+            for (int dz = -around; dz <= around; dz++) {
+               chunks.add(class_1923.method_8331(ccx + dx, ccz + dz));
+            }
+         }
+
+         List<BlackHoleDestroyer.Section> todo = new ArrayList<>();
+         it.unimi.dsi.fastutil.longs.LongIterator keys = chunks.iterator();
+
+         while (keys.hasNext()) {
+            long key = keys.nextLong();
+            int cx = class_1923.method_8325(key);
+            int cz = class_1923.method_8332(key);
+            double gx = gap(c.field_1352, cx * 16);
+            double gz = gap(c.field_1350, cz * 16);
+            if (!(gx * gx + gz * gz > f2)) {
+               class_2818 chunk = level.method_14178().method_21730(cx, cz);
+               if (chunk != null) {
+                  class_2826[] sections = chunk.method_12006();
 
                   for (int si = 0; si < sections.length; si++) {
-                     LevelChunkSection section = sections[si];
-                     if (section != null && !section.hasOnlyAir()) {
-                        int sy = chunk.getSectionYFromSectionIndex(si);
-                        long dyMin = axisGap(y, sy * 16);
-                        boolean inside = near && sy == y >> 4;
-                        if (inside || dxMin * dxMin + dzMin * dzMin + dyMin * dyMin <= r2) {
-                           candidates.add(new BlackHoleDestroyer.Section(chunk, si, sy));
+                     class_2826 section = sections[si];
+                     if (section != null && !section.method_38292()) {
+                        int sy = chunk.method_31604(si);
+                        double gy = gap(c.field_1351, sy * 16);
+                        double d2 = gx * gx + gy * gy + gz * gz;
+                        if (!(d2 > f2) && !(hole.eatenTo.get(class_4076.method_18685(cx, sy, cz)) >= f)) {
+                           todo.add(new BlackHoleDestroyer.Section(chunk, si, sy, d2));
                         }
                      }
                   }
                }
             }
          }
+
+         if (!todo.isEmpty()) {
+            todo.sort(Comparator.comparingDouble(BlackHoleDestroyer.Section::near));
+            List<BitsPayload.Bit> out = new ArrayList<>();
+
+            for (BlackHoleDestroyer.Section s : todo) {
+               if (sectionsLeft <= 0 || System.nanoTime() > deadline) {
+                  break;
+               }
+
+               if (eat(hole, level, s, f2, s2, out)) {
+                  sectionsLeft--;
+                  sectionsEaten++;
+               }
+
+               hole.eatenTo
+                  .put(
+                     class_4076.method_18685(s.chunk().method_12004().field_9181, s.sy(), s.chunk().method_12004().field_9180),
+                     wholeInside(c, s, f2) ? Float.MAX_VALUE : (float)f
+                  );
+            }
+
+            if (!out.isEmpty()) {
+               BitsPayload payload = new BitsPayload(out);
+
+               for (class_3222 p : level.method_18456()) {
+                  if (ServerPlayNetworking.canSend(p, BitsPayload.TYPE)) {
+                     ServerPlayNetworking.send(p, payload);
+                  }
+               }
+            }
+         }
       }
+   }
 
-      if (!candidates.isEmpty()) {
-         Set<LevelChunk> changed = new LinkedHashSet<>();
-         int n = candidates.size();
-         int start = Math.floorMod(hole.eatCursor, n);
-         int count = Math.min(16, n);
+   private static boolean eat(BlackHole hole, class_3218 level, BlackHoleDestroyer.Section s, double f2, double s2, List<BitsPayload.Bit> out) {
+      class_2818 chunk = s.chunk();
+      class_2826 section = chunk.method_12006()[s.index()];
+      int bx0 = chunk.method_12004().field_9181 * 16;
+      int by0 = s.sy() * 16;
+      int bz0 = chunk.method_12004().field_9180 * 16;
+      class_243 c = hole.pos;
+      class_2339 mp = new class_2339();
+      List<int[]> gone = new ArrayList<>();
+      List<int[]> top = new ArrayList<>();
+      List<int[]> side = new ArrayList<>();
 
-         for (int c = 0; c < count; c++) {
-            BlackHoleDestroyer.Section s = candidates.get((start + c) % n);
-            LevelChunkSection section = s.chunk().getSections()[s.index()];
-            int cx = s.chunk().getPos().x;
-            int czx = s.chunk().getPos().z;
-
-            for (int i = 0; i < 16; i++) {
-               for (int j = 0; j < 16; j++) {
-                  for (int k = 0; k < 16; k++) {
-                     int bx = cx * 16 + i;
-                     int by = s.sy() * 16 + j;
-                     int bz = czx * 16 + k;
-                     long d = (long)(bx - x) * (bx - x) + (long)(by - y) * (by - y) + (long)(bz - z) * (bz - z);
-                     if (d <= r2) {
-                        BlockState old = section.getBlockState(i, j, k);
-                        if (!old.isAir()) {
-                           section.setBlockState(i, j, k, AIR);
-                           if (old.hasBlockEntity()) {
-                              s.chunk().removeBlockEntity(new BlockPos(bx, by, bz));
+      for (int i = 0; i < 16; i++) {
+         for (int j = 0; j < 16; j++) {
+            for (int k = 0; k < 16; k++) {
+               double rx = bx0 + i + 0.5 - c.field_1352;
+               double ry = by0 + j + 0.5 - c.field_1351;
+               double rz = bz0 + k + 0.5 - c.field_1350;
+               double d2 = rx * rx + ry * ry + rz * rz;
+               if (!(d2 > f2)) {
+                  class_2680 st = section.method_12254(i, j, k);
+                  if (!st.method_26215()) {
+                     boolean outside = d2 > s2;
+                     if (!outside || !(st.method_26214(level, mp.method_10103(bx0 + i, by0 + j, bz0 + k)) < 0.0F)) {
+                        int[] b = new int[]{i, j, k};
+                        gone.add(b);
+                        if (outside) {
+                           if (open(level, section, mp, bx0, by0, bz0, i, j + 1, k)) {
+                              top.add(b);
+                           } else if (open(level, section, mp, bx0, by0, bz0, i + 1, j, k)
+                              || open(level, section, mp, bx0, by0, bz0, i - 1, j, k)
+                              || open(level, section, mp, bx0, by0, bz0, i, j, k + 1)
+                              || open(level, section, mp, bx0, by0, bz0, i, j, k - 1)
+                              || open(level, section, mp, bx0, by0, bz0, i, j - 1, k)) {
+                              side.add(b);
                            }
-
-                           changed.add(s.chunk());
                         }
                      }
                   }
                }
             }
          }
+      }
 
-         hole.eatCursor = start + count;
+      if (gone.isEmpty()) {
+         return false;
+      } else {
+         for (List<int[]> list : List.of(top, side)) {
+            for (int[] b : list) {
+               if (flyingLeft <= 0) {
+                  break;
+               }
 
-         for (LevelChunk chunk : changed) {
-            chunk.markUnsaved();
-            ClientboundLevelChunkWithLightPacket pkt = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
-
-            for (ServerPlayer p : level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false)) {
-               p.connection.send(pkt);
+               class_2680 st = section.method_12254(b[0], b[1], b[2]);
+               out.add(new BitsPayload.Bit(hole.id, bx0 + b[0], by0 + b[1], bz0 + b[2], class_2248.method_9507(st)));
+               flyingLeft--;
             }
+         }
+
+         ShortSet changed = new ShortOpenHashSet();
+
+         for (int[] b : gone) {
+            class_2680 old = section.method_12254(b[0], b[1], b[2]);
+            if (old.method_31709()) {
+               class_2338 bpos = new class_2338(bx0 + b[0], by0 + b[1], bz0 + b[2]);
+               chunk.method_8321(bpos);
+               chunk.method_12041(bpos);
+            }
+
+            section.method_16675(b[0], b[1], b[2], AIR);
+            changed.add((short)(b[0] << 8 | b[2] << 4 | b[1]));
+         }
+
+         class_3227 light = level.method_14178().method_17293();
+
+         for (List<int[]> list : List.of(top, side)) {
+            for (int[] b : list) {
+               light.method_15513(new class_2338(bx0 + b[0], by0 + b[1], bz0 + b[2]));
+            }
+         }
+
+         if (section.method_38292()) {
+            light.method_15551(class_4076.method_18676(chunk.method_12004().field_9181, s.sy(), chunk.method_12004().field_9180), true);
+         }
+
+         chunk.method_65063();
+         class_2637 pkt = new class_2637(class_4076.method_18676(chunk.method_12004().field_9181, s.sy(), chunk.method_12004().field_9180), changed, section);
+
+         for (class_3222 p : level.method_14178().field_17254.method_17210(chunk.method_12004(), false)) {
+            p.field_13987.method_14364(pkt);
+         }
+
+         return true;
+      }
+   }
+
+   private static boolean open(class_3218 level, class_2826 section, class_2339 mp, int bx0, int by0, int bz0, int i, int j, int k) {
+      if ((i | j | k) >= 0 && i < 16 && j < 16 && k < 16) {
+         return isOpen(section.method_12254(i, j, k));
+      } else {
+         mp.method_10103(bx0 + i, by0 + j, bz0 + k);
+         if (mp.method_10264() >= level.method_31607() && mp.method_10264() <= level.method_31600()) {
+            class_2818 chunk = level.method_14178().method_21730(mp.method_10263() >> 4, mp.method_10260() >> 4);
+            return chunk != null && isOpen(chunk.method_8320(mp));
+         } else {
+            return true;
          }
       }
    }
 
-   /** Surface blocks pulled per tick, shared by every hole in the level (the client used to fake 8 per tick). */
-   private static final int PULL_PER_TICK = 8;
-
-   /**
-    * Pulls surface blocks toward the hole: each picked block is removed from the world NOW and sent to the players'
-    * games, which fly that exact block into the hole. (2.0.0 flew client-side copies while the real block stayed.)
-    */
-   public static List<BitsPayload.Bit> pullSurface(BlackHole hole, ServerLevel level, int holes) {
-      int perTick = Math.max(1, PULL_PER_TICK / Math.max(1, holes));
-      double reach = Math.max(6.0, hole.size * 2.5);
-      List<BitsPayload.Bit> bits = new ArrayList<>();
-      for (int attempt = 0; attempt < perTick * 4 && bits.size() < perTick; attempt++) {
-         double ang = level.random.nextDouble() * Math.PI * 2.0;
-         double r = reach * Math.sqrt(level.random.nextDouble());
-         int bx = (int)Math.floor(hole.pos.x + Math.cos(ang) * r);
-         int bz = (int)Math.floor(hole.pos.z + Math.sin(ang) * r);
-         LevelChunk chunk = level.getChunkSource().getChunkNow(bx >> 4, bz >> 4);
-         if (chunk == null) continue;
-         int topY = chunk.getHeight(Types.MOTION_BLOCKING, bx & 15, bz & 15);
-         if (topY < level.getMinY()) continue;
-         BlockPos top = new BlockPos(bx, topY, bz);
-         BlockState st = chunk.getBlockState(top);
-         if (st.isAir() || st.getBlock() instanceof LiquidBlock || st.getDestroySpeed(level, top) < 0.0F) continue;
-         level.setBlock(top, AIR, 3);
-         bits.add(new BitsPayload.Bit(bx, topY, bz, Block.getId(st)));
-      }
-      return bits;
+   private static boolean isOpen(class_2680 st) {
+      return st.method_26215() || st.method_26204() instanceof class_2404;
    }
 
-   private static long axisGap(int v, int lo) {
+   private static boolean wholeInside(class_243 c, BlackHoleDestroyer.Section s, double f2) {
+      double fx = far(c.field_1352, s.chunk().method_12004().field_9181 * 16);
+      double fy = far(c.field_1351, s.sy() * 16);
+      double fz = far(c.field_1350, s.chunk().method_12004().field_9180 * 16);
+      return fx * fx + fy * fy + fz * fz <= f2;
+   }
+
+   private static double gap(double v, int lo) {
       if (v < lo) {
          return lo - v;
       } else {
-         return v > lo + 15 ? v - (lo + 15) : 0L;
+         return v > lo + 16 ? v - (lo + 16) : 0.0;
       }
    }
 
-   private record Section(LevelChunk chunk, int index, int sy) {
+   private static double far(double v, int lo) {
+      return Math.max(Math.abs(v - lo), Math.abs(v - (lo + 16)));
+   }
+
+   private record Section(class_2818 chunk, int index, int sy, double near) {
    }
 }

@@ -1,9 +1,9 @@
 package dev.blackhole.fabric.client;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.class_4588;
+import net.minecraft.class_4587.class_4665;
 
 @Environment(EnvType.CLIENT)
 public final class SphereModel {
@@ -47,9 +47,9 @@ public final class SphereModel {
       return this.quads.length / 12;
    }
 
-   public void emit(Pose pose, VertexConsumer vc) {
+   public void emit(class_4665 pose, class_4588 vc) {
       for (int i = 0; i < this.quads.length; i += 3) {
-         vc.addVertex(pose, this.quads[i], this.quads[i + 1], this.quads[i + 2]).setColor(0, 0, 0, 255);
+         vc.method_56824(pose, this.quads[i], this.quads[i + 1], this.quads[i + 2]).method_1336(0, 0, 0, 255);
       }
    }
 }

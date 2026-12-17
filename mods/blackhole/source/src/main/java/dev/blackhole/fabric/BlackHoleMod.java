@@ -17,15 +17,15 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.BeforeSa
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.ServerStarted;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.ChatFormatting;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.core.GlobalPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.class_124;
+import net.minecraft.class_2168;
+import net.minecraft.class_2170;
+import net.minecraft.class_2186;
+import net.minecraft.class_243;
+import net.minecraft.class_2561;
+import net.minecraft.class_3218;
+import net.minecraft.class_3222;
+import net.minecraft.class_4208;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,28 +63,67 @@ public class BlackHoleMod implements ModInitializer {
       }
    }
 
-   private static void register(CommandDispatcher<CommandSourceStack> d) {
+   private static void register(CommandDispatcher<class_2168> d) {
       d.register(
-         (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)Commands.literal(
-                                    "blackhole"
-                                 )
+         (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)class_2170.method_9247(
+                                       "blackhole"
+                                    )
+                                    .then(
+                                       ((LiteralArgumentBuilder)((LiteralArgumentBuilder)class_2170.method_9247("spawn").requires(class_2170.method_71774(2)))
+                                             .executes(c -> spawn(c, ((class_2168)c.getSource()).method_9207(), null)))
+                                          .then(
+                                             ((RequiredArgumentBuilder)class_2170.method_9244("player", class_2186.method_9305())
+                                                   .executes(c -> spawn(c, class_2186.method_9315(c, "player"), null)))
+                                                .then(
+                                                   class_2170.method_9244("username", StringArgumentType.greedyString())
+                                                      .executes(c -> spawn(c, class_2186.method_9315(c, "player"), StringArgumentType.getString(c, "username")))
+                                                )
+                                          )
+                                    ))
                                  .then(
-                                    ((LiteralArgumentBuilder)((LiteralArgumentBuilder)Commands.literal("spawn").requires(Commands.hasPermission(2)))
-                                          .executes(c -> spawn(c, ((CommandSourceStack)c.getSource()).getPlayerOrException(), null)))
-                                       .then(
-                                          ((RequiredArgumentBuilder)Commands.argument("player", EntityArgument.player())
-                                                .executes(c -> spawn(c, EntityArgument.getPlayer(c, "player"), null)))
-                                             .then(
-                                                Commands.argument("username", StringArgumentType.greedyString())
-                                                   .executes(c -> spawn(c, EntityArgument.getPlayer(c, "player"), StringArgumentType.getString(c, "username")))
-                                             )
-                                       )
+                                    ((LiteralArgumentBuilder)class_2170.method_9247("kill").requires(class_2170.method_71774(2))).executes(BlackHoleMod::kill)
                                  ))
-                              .then(((LiteralArgumentBuilder)Commands.literal("kill").requires(Commands.hasPermission(2))).executes(BlackHoleMod::kill)))
+                              .then(
+                                 ((LiteralArgumentBuilder)class_2170.method_9247("size").requires(class_2170.method_71774(2)))
+                                    .then(
+                                       class_2170.method_9244("blocks", IntegerArgumentType.integer(1, 100000))
+                                          .executes(
+                                             c -> {
+                                                List<BlackHole> list = BlackHoleManager.get(((class_2168)c.getSource()).method_9225());
+                                                if (list.isEmpty()) {
+                                                   return say(
+                                                      c,
+                                                      class_2561.method_48321("text.command.blackhole.kill.failure", "There are no black holes in this world"),
+                                                      false
+                                                   );
+                                                } else {
+                                                   int size = IntegerArgumentType.getInteger(c, "blocks");
+
+                                                   for (BlackHole h : list) {
+                                                      h.size = size;
+                                                   }
+
+                                                   BlackHoleManager.sync(((class_2168)c.getSource()).method_9225());
+                                                   return say(
+                                                      c,
+                                                      class_2561.method_43470(
+                                                         "Set "
+                                                            + (list.size() == 1 ? "the black hole" : "all " + list.size() + " black holes")
+                                                            + " to size "
+                                                            + size
+                                                            + " (it keeps growing from there)"
+                                                      ),
+                                                      true
+                                                   );
+                                                }
+                                             }
+                                          )
+                                    )
+                              ))
                            .then(
-                              ((LiteralArgumentBuilder)Commands.literal("pull").requires(Commands.hasPermission(2)))
+                              ((LiteralArgumentBuilder)class_2170.method_9247("pull").requires(class_2170.method_71774(2)))
                                  .then(
-                                    Commands.argument("pullSpeed", IntegerArgumentType.integer())
+                                    class_2170.method_9244("pullSpeed", IntegerArgumentType.integer())
                                        .executes(
                                           c -> {
                                              float old = Config.cache.pullSpeed;
@@ -92,10 +131,8 @@ public class BlackHoleMod implements ModInitializer {
                                              Config.save();
                                              return say(
                                                 c,
-                                                Component.translatableWithFallback(
-                                                   "text.command.blackhole.pullSpeed",
-                                                   "Changed pull speed from %s to %s",
-                                                   new Object[]{old, Config.cache.pullSpeed}
+                                                class_2561.method_48322(
+                                                   "text.command.blackhole.pullSpeed", "Changed pull speed from %s to %s", old, Config.cache.pullSpeed
                                                 ),
                                                 true
                                              );
@@ -104,9 +141,9 @@ public class BlackHoleMod implements ModInitializer {
                                  )
                            ))
                         .then(
-                           ((LiteralArgumentBuilder)Commands.literal("grow").requires(Commands.hasPermission(2)))
+                           ((LiteralArgumentBuilder)class_2170.method_9247("grow").requires(class_2170.method_71774(2)))
                               .then(
-                                 Commands.argument("growSpeed", IntegerArgumentType.integer())
+                                 class_2170.method_9244("growSpeed", IntegerArgumentType.integer())
                                     .executes(
                                        c -> {
                                           float old = Config.cache.growSpeed;
@@ -114,10 +151,8 @@ public class BlackHoleMod implements ModInitializer {
                                           Config.save();
                                           return say(
                                              c,
-                                             Component.translatableWithFallback(
-                                                "text.command.blackhole.growSpeed",
-                                                "Changed grow speed from %s to %s",
-                                                new Object[]{old, Config.cache.growSpeed}
+                                             class_2561.method_48322(
+                                                "text.command.blackhole.growSpeed", "Changed grow speed from %s to %s", old, Config.cache.growSpeed
                                              ),
                                              true
                                           );
@@ -126,9 +161,9 @@ public class BlackHoleMod implements ModInitializer {
                               )
                         ))
                      .then(
-                        ((LiteralArgumentBuilder)Commands.literal("follow").requires(Commands.hasPermission(2)))
+                        ((LiteralArgumentBuilder)class_2170.method_9247("follow").requires(class_2170.method_71774(2)))
                            .then(
-                              Commands.argument("followSpeed", IntegerArgumentType.integer())
+                              class_2170.method_9244("followSpeed", IntegerArgumentType.integer())
                                  .executes(
                                     c -> {
                                        float old = Config.cache.followSpeed;
@@ -136,10 +171,8 @@ public class BlackHoleMod implements ModInitializer {
                                        Config.save();
                                        return say(
                                           c,
-                                          Component.translatableWithFallback(
-                                             "text.command.blackhole.followSpeed",
-                                             "Changed following speed from %s to %s",
-                                             new Object[]{old, Config.cache.followSpeed}
+                                          class_2561.method_48322(
+                                             "text.command.blackhole.followSpeed", "Changed following speed from %s to %s", old, Config.cache.followSpeed
                                           ),
                                           true
                                        );
@@ -148,9 +181,9 @@ public class BlackHoleMod implements ModInitializer {
                            )
                      ))
                   .then(
-                     ((LiteralArgumentBuilder)Commands.literal("damage").requires(Commands.hasPermission(2)))
+                     ((LiteralArgumentBuilder)class_2170.method_9247("damage").requires(class_2170.method_71774(2)))
                         .then(
-                           Commands.argument("damage", BoolArgumentType.bool())
+                           class_2170.method_9244("damage", BoolArgumentType.bool())
                               .executes(
                                  c -> {
                                     Config.cache.damage = BoolArgumentType.getBool(c, "damage");
@@ -158,87 +191,89 @@ public class BlackHoleMod implements ModInitializer {
                                     return say(
                                        c,
                                        Config.cache.damage
-                                          ? Component.translatableWithFallback("text.command.blackhole.damage.enable", "Enabled damage")
-                                          : Component.translatableWithFallback("text.command.blackhole.damage.disable", "Disabled damage"),
+                                          ? class_2561.method_48321("text.command.blackhole.damage.enable", "Enabled damage")
+                                          : class_2561.method_48321("text.command.blackhole.damage.disable", "Disabled damage"),
                                        true
                                     );
                                  }
                               )
                         )
                   ))
-               .then(((LiteralArgumentBuilder)Commands.literal("pause").requires(Commands.hasPermission(2))).executes(c -> setActive(c, false))))
-            .then(((LiteralArgumentBuilder)Commands.literal("resume").requires(Commands.hasPermission(2))).executes(c -> setActive(c, true)))
+               .then(((LiteralArgumentBuilder)class_2170.method_9247("pause").requires(class_2170.method_71774(2))).executes(c -> setActive(c, false))))
+            .then(((LiteralArgumentBuilder)class_2170.method_9247("resume").requires(class_2170.method_71774(2))).executes(c -> setActive(c, true)))
       );
    }
 
-   private static int say(CommandContext<CommandSourceStack> c, Component text, boolean ok) {
-      ((CommandSourceStack)c.getSource()).sendSystemMessage(text.copy().withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED));
+   private static int say(CommandContext<class_2168> c, class_2561 text, boolean ok) {
+      ((class_2168)c.getSource()).method_45068(text.method_27661().method_27692(ok ? class_124.field_1060 : class_124.field_1061));
       return ok ? 1 : 0;
    }
 
-   private static int spawn(CommandContext<CommandSourceStack> c, ServerPlayer player, String username) {
+   private static int spawn(CommandContext<class_2168> c, class_3222 player, String username) {
       String viewer = username == null ? "" : username.trim().replaceAll("\\s+", "_").replace("=", "");
       if (viewer.isEmpty()) {
-         viewer = player.getName().getString();
+         viewer = player.method_5477().getString();
       }
 
-      ServerLevel level = player.level();
-      Vec3 at = player.position();
-      boolean dead = !player.isAlive();
+      class_3218 level = player.method_51469();
+      class_243 at = player.method_73189();
+      boolean dead = !player.method_5805();
       if (!dead && FabricLoader.getInstance().isModLoaded("chunkchange")) {
          try {
-            CommandSourceStack src = player.createCommandSourceStack().withPermission(4);
-            int r = ((CommandSourceStack)c.getSource()).getServer().getCommands().getDispatcher().execute("chunkchange run black_hole " + viewer, src);
+            class_2168 src = player.method_64396().method_9206(4);
+            int r = ((class_2168)c.getSource()).method_9211().method_3734().method_9235().execute("chunkchange run black_hole " + viewer, src);
             if (r > 0) {
-               return say(c, Component.literal("Ran ChunkChange black_hole on " + player.getName().getString()), true);
+               return say(c, class_2561.method_43470("Ran ChunkChange black_hole on " + player.method_5477().getString()), true);
             }
          } catch (Exception var9) {
             LOGGER.warn("[BlackHole] chunkchange run black_hole failed, spawning directly: " + var9.getMessage());
          }
 
-         at = Vec3.atCenterOf(player.blockPosition().above(6));
+         at = class_243.method_24953(player.method_24515().method_10086(6));
       }
 
-      if (dead && player.getLastDeathLocation().isPresent()) {
-         GlobalPos gp = (GlobalPos)player.getLastDeathLocation().get();
-         ServerLevel deathLevel = ((CommandSourceStack)c.getSource()).getServer().getLevel(gp.dimension());
+      if (dead && player.method_43122().isPresent()) {
+         class_4208 gp = player.method_43122().get();
+         class_3218 deathLevel = ((class_2168)c.getSource()).method_9211().method_3847(gp.comp_2207());
          if (deathLevel != null) {
             level = deathLevel;
-            at = Vec3.atCenterOf(gp.pos());
+            at = class_243.method_24953(gp.comp_2208());
          }
       }
 
       BlackHole h = BlackHoleManager.create(level, at);
-      h.huntTarget = player.getUUID();
+      h.huntTarget = player.method_5667();
       h.awaitRespawn = dead;
       if (dead) {
          ChunkChangeAlerts.announce(c, viewer, Config.cache.killWithinSeconds);
       }
 
-      return say(c, Component.literal(dead ? "Created new black hole where " + player.getName().getString() + " died" : "Created new black hole"), true);
+      return say(
+         c, class_2561.method_43470(dead ? "Created new black hole where " + player.method_5477().getString() + " died" : "Created new black hole"), true
+      );
    }
 
-   private static int kill(CommandContext<CommandSourceStack> c) {
-      List<BlackHole> list = BlackHoleManager.get(((CommandSourceStack)c.getSource()).getLevel());
+   private static int kill(CommandContext<class_2168> c) {
+      List<BlackHole> list = BlackHoleManager.get(((class_2168)c.getSource()).method_9225());
       if (list.isEmpty()) {
-         return say(c, Component.translatableWithFallback("text.command.blackhole.kill.failure", "There are no black holes in this world"), false);
+         return say(c, class_2561.method_48321("text.command.blackhole.kill.failure", "There are no black holes in this world"), false);
       } else {
          int n = list.size();
          list.clear();
-         BlackHoleManager.sync(((CommandSourceStack)c.getSource()).getLevel());
-         return say(c, Component.literal(n == 1 ? "Eliminated the black hole in this world" : "Eliminated all " + n + " black holes in this world"), true);
+         BlackHoleManager.sync(((class_2168)c.getSource()).method_9225());
+         return say(c, class_2561.method_43470(n == 1 ? "Eliminated the black hole in this world" : "Eliminated all " + n + " black holes in this world"), true);
       }
    }
 
-   private static int setActive(CommandContext<CommandSourceStack> c, boolean on) {
+   private static int setActive(CommandContext<class_2168> c, boolean on) {
       Config cf = Config.cache;
       cf.pull = cf.grow = cf.follow = cf.damage = on;
       Config.save();
       return say(
          c,
          on
-            ? Component.translatableWithFallback("text.command.blackhole.resume", "Resumed the black hole")
-            : Component.translatableWithFallback("text.command.blackhole.pause", "Paused the black hole"),
+            ? class_2561.method_48321("text.command.blackhole.resume", "Resumed the black hole")
+            : class_2561.method_48321("text.command.blackhole.pause", "Paused the black hole"),
          true
       );
    }

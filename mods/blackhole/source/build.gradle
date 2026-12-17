@@ -8,7 +8,7 @@ base { archivesName = 'blackhole-fabric' }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
+    mappings "net.fabricmc:intermediary:${project.minecraft_version}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     // The ChunkChange wheel hook mixes into ChunkChange's black_hole event: compile against its jar, never bundle it.

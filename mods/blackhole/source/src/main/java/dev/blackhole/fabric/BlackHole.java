@@ -1,40 +1,47 @@
 package dev.blackhole.fabric;
 
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.stats.Stats;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.class_1297;
+import net.minecraft.class_1657;
+import net.minecraft.class_1937;
+import net.minecraft.class_2246;
+import net.minecraft.class_2338;
+import net.minecraft.class_238;
+import net.minecraft.class_243;
+import net.minecraft.class_2680;
+import net.minecraft.class_3218;
+import net.minecraft.class_3222;
+import net.minecraft.class_3468;
+import net.minecraft.class_3532;
 
 public class BlackHole {
-   public Vec3 pos = new Vec3(0.0, 64.0, 0.0);
+   public class_243 pos = new class_243(0.0, 64.0, 0.0);
    public float size = 1.0F;
    public int countdown = 100;
    public int id;
    public boolean fed;
    public int huntAge;
    private boolean active;
-   private Player target;
+   private class_1657 target;
    public UUID huntTarget;
    public boolean waiting;
    public boolean rearmed;
    public boolean awaitRespawn;
-   public int eatCursor;
    public int dormantAge;
-   private int deathsAtStart = -1;
+   public double clearRadius;
+   public final Long2FloatOpenHashMap eatenTo = new Long2FloatOpenHashMap();
+   public boolean topBlocked;
+   public long nextTopCheck;
+   private int deathsAtStart;
+   public static final double MAX_PULL_SPEED = Math.sqrt(3.0);
 
    public BlackHole(int id) {
+      this.eatenTo.defaultReturnValue(-1.0F);
+      this.topBlocked = true;
+      this.deathsAtStart = -1;
       this.id = id;
    }
 
@@ -44,7 +51,14 @@ public class BlackHole {
       return secs > 0 && this.dormantAge >= secs * 20;
    }
 
-   public void tick(ServerLevel level) {
+   public void clampSize() {
+      int cap = Config.cache.sizeCap();
+      if (cap > 0 && !(this.size <= cap)) {
+         this.size = cap;
+      }
+   }
+
+   public void tick(class_3218 level) {
       Config c = Config.cache;
       if (this.fed || this.awaitRespawn) {
          this.dormantAge++;
@@ -79,14 +93,7 @@ public class BlackHole {
       }
    }
 
-   public void clampSize() {
-      int cap = Config.cache.sizeCap();
-      if (cap > 0 && !(this.size <= cap)) {
-         this.size = cap;
-      }
-   }
-
-   private void tickSize(ServerLevel level, Config c) {
+   private void tickSize(class_3218 level, Config c) {
       this.clampSize();
       if (c.grow) {
          int deadline = c.killWithinSeconds * 20;
@@ -96,8 +103,8 @@ public class BlackHole {
             int ticksLeft = Math.max(1, deadline - this.huntAge);
             double reach = 0.0;
 
-            for (ServerPlayer p : this.huntedPlayers(level, c)) {
-               if (p.level() == level) {
+            for (class_3222 p : this.huntedPlayers(level, c)) {
+               if (p.method_51469() == level) {
                   reach = Math.max(reach, this.edgeDistance(p));
                }
             }
@@ -112,68 +119,62 @@ public class BlackHole {
       }
    }
 
-   private double edgeDistance(Player p) {
-      AABB b = p.getBoundingBox();
-      double dx = Math.max(b.minX, Math.min(this.pos.x, b.maxX)) - this.pos.x;
-      double dy = Math.max(b.minY, Math.min(this.pos.y, b.maxY)) - this.pos.y;
-      double dz = Math.max(b.minZ, Math.min(this.pos.z, b.maxZ)) - this.pos.z;
+   private double edgeDistance(class_1657 p) {
+      class_238 b = p.method_5829();
+      double dx = Math.max(b.field_1323, Math.min(this.pos.field_1352, b.field_1320)) - this.pos.field_1352;
+      double dy = Math.max(b.field_1322, Math.min(this.pos.field_1351, b.field_1325)) - this.pos.field_1351;
+      double dz = Math.max(b.field_1321, Math.min(this.pos.field_1350, b.field_1324)) - this.pos.field_1350;
       return Math.sqrt(dx * dx + dy * dy + dz * dz);
    }
 
-   private void tickDestruction(ServerLevel level) {
+   private void tickDestruction(class_3218 level) {
       if (Config.cache.damage) {
-         BlackHoleDestroyer.destroy(this, level, (int)this.pos.x, (int)this.pos.y, (int)this.pos.z, (int)this.size);
-         List<BitsPayload.Bit> bits = BlackHoleDestroyer.pullSurface(this, level, BlackHoleManager.get(level).size());
-         if (!bits.isEmpty()) {
-            BitsPayload payload = new BitsPayload(this.id, bits);
-            double view = level.getServer().getPlayerList().getViewDistance() * 16.0;
-            for (ServerPlayer p : level.players()) {
-               if (p.position().distanceTo(this.pos) - this.size <= view && ServerPlayNetworking.canSend(p, BitsPayload.TYPE)) {
-                  ServerPlayNetworking.send(p, payload);
-               }
-            }
-         }
+         BlackHoleDestroyer.destroy(this, level);
       }
    }
 
-   private boolean touches(Player p) {
-      AABB b = p.getBoundingBox();
-      double cx = Math.max(b.minX, Math.min(this.pos.x, b.maxX));
-      double cy = Math.max(b.minY, Math.min(this.pos.y, b.maxY));
-      double cz = Math.max(b.minZ, Math.min(this.pos.z, b.maxZ));
-      double dx = cx - this.pos.x;
-      double dy = cy - this.pos.y;
-      double dz = cz - this.pos.z;
+   private boolean touches(class_1657 p) {
+      class_238 b = p.method_5829();
+      double cx = Math.max(b.field_1323, Math.min(this.pos.field_1352, b.field_1320));
+      double cy = Math.max(b.field_1322, Math.min(this.pos.field_1351, b.field_1325));
+      double cz = Math.max(b.field_1321, Math.min(this.pos.field_1350, b.field_1324));
+      double dx = cx - this.pos.field_1352;
+      double dy = cy - this.pos.field_1351;
+      double dz = cz - this.pos.field_1350;
       return dx * dx + dy * dy + dz * dz <= (double)this.size * this.size;
    }
 
-   public static Vec3 middle(Player p) {
-      return p.position().add(0.0, p.getBbHeight() / 2.0F, 0.0);
+   public static class_243 middle(class_1657 p) {
+      return p.method_73189().method_1031(0.0, p.method_17682() / 2.0F, 0.0);
    }
 
-   private boolean tickPlayerPull(ServerLevel level) {
+   private boolean tickPlayerPull(class_3218 level) {
       Config c = Config.cache;
       boolean killed = false;
       if (c.pull && this.countdown <= 0) {
          int deadline = c.killWithinSeconds * 20;
-         List<ServerPlayer> hunted = this.fed ? List.of() : this.huntedPlayers(level, c);
+         List<class_3222> hunted = this.fed ? List.of() : this.huntedPlayers(level, c);
 
-         for (ServerPlayer p : new ArrayList<>(level.players())) {
-            if (!p.isSpectator() && !p.isCreative() && p.isAlive()) {
-               Vec3 to = this.pos.subtract(middle(p));
-               double dist = to.length();
+         for (class_3222 p : new ArrayList<>(level.method_18456())) {
+            if (!p.method_7325() && !p.method_68878() && p.method_5805()) {
+               class_243 to = this.pos.method_1020(middle(p));
+               double dist = to.method_1033();
                if (this.touches(p)) {
-                  p.kill(level);
+                  p.method_5768(level);
                   killed = true;
                } else if (hunted.contains(p) && this.huntAge >= deadline && dist > 0.001) {
                   double secs = (this.huntAge - deadline) / 20.0;
-                  double speed = Math.min(c.huntPullMaxSpeed, c.huntPullStart * Math.pow(c.huntPullRamp, secs));
-                  Vec3 pull = to.scale(Math.min(speed, dist) / dist);
-                  Vec3 v = p.getDeltaMovement().scale(Math.max(0.0, 1.0 - speed)).add(pull);
+                  double top = Math.min(c.huntPullMaxSpeed, c.huntPullStart * Math.pow(c.huntPullRamp, secs));
+                  class_243 v = p.method_18798().method_1021(0.91).method_1019(to.method_1021(top * 0.09 / dist));
+                  if (v.method_1033() > c.huntPullMaxSpeed) {
+                     v = v.method_1029().method_1021(c.huntPullMaxSpeed);
+                  }
+
                   eatPath(level, p, v);
-                  p.setDeltaMovement(v);
-                  p.hurtMarked = true;
-                  p.fallDistance = 0.0;
+                  p.method_18799(v);
+                  p.field_6037 = true;
+                  p.field_6017 = 0.0;
+                  PullState.mark(p);
                }
             }
          }
@@ -184,26 +185,26 @@ public class BlackHole {
       }
    }
 
-   private void tickHuntClock(ServerLevel level, Config c) {
+   private void tickHuntClock(class_3218 level, Config c) {
       if (!this.waiting && !this.rearmed) {
-         ServerPlayer t = this.huntTarget == null ? null : level.getServer().getPlayerList().getPlayer(this.huntTarget);
+         class_3222 t = this.huntTarget == null ? null : level.method_8503().method_3760().method_14602(this.huntTarget);
          if (this.awaitRespawn) {
-            if (t != null && t.isAlive()) {
+            if (t != null && t.method_5805()) {
                this.awaitRespawn = false;
-               this.deathsAtStart = t.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS));
+               this.deathsAtStart = t.method_14248().method_15025(class_3468.field_15419.method_14956(class_3468.field_15421));
                this.huntAge = 0;
-               if (t.level() != level || this.edgeDistance(t) > c.nearDistance) {
+               if (t.method_51469() != level || this.edgeDistance(t) > c.nearDistance) {
                   this.dropChase();
                }
             }
          } else {
             if (t != null) {
-               int deaths = t.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS));
+               int deaths = t.method_14248().method_15025(class_3468.field_15419.method_14956(class_3468.field_15421));
                if (this.deathsAtStart < 0) {
                   this.deathsAtStart = deaths;
                }
 
-               boolean diedElsewhere = deaths > this.deathsAtStart || !t.isAlive();
+               boolean diedElsewhere = deaths > this.deathsAtStart || !t.method_5805();
                if (diedElsewhere || inEnd(t) && !inEnd(level)) {
                   this.dropChase();
                   return;
@@ -224,27 +225,27 @@ public class BlackHole {
       this.huntAge = 0;
    }
 
-   private static boolean inEnd(ServerPlayer p) {
-      return inEnd(p.level());
+   private static boolean inEnd(class_3222 p) {
+      return inEnd(p.method_51469());
    }
 
-   private static boolean inEnd(Level l) {
-      return l.dimension() == Level.END;
+   private static boolean inEnd(class_1937 l) {
+      return l.method_27983() == class_1937.field_25181;
    }
 
-   private List<ServerPlayer> huntedPlayers(ServerLevel level, Config c) {
-      List<ServerPlayer> out = new ArrayList<>();
-      ServerPlayer t = this.huntTarget == null ? null : level.getServer().getPlayerList().getPlayer(this.huntTarget);
+   private List<class_3222> huntedPlayers(class_3218 level, Config c) {
+      List<class_3222> out = new ArrayList<>();
+      class_3222 t = this.huntTarget == null ? null : level.method_8503().method_3760().method_14602(this.huntTarget);
       if (t == null) {
-         for (ServerPlayer p : level.players()) {
-            if (p.isAlive() && !p.isSpectator() && !p.isCreative() && this.pos.distanceTo(middle(p)) <= this.size + c.nearDistance) {
+         for (class_3222 p : level.method_18456()) {
+            if (p.method_5805() && !p.method_7325() && !p.method_68878() && this.pos.method_1022(middle(p)) <= this.size + c.nearDistance) {
                out.add(p);
             }
          }
 
          return out;
       } else {
-         if (t.isAlive() && !t.isSpectator() && !t.isCreative() && (!inEnd(t) || inEnd(level))) {
+         if (t.method_5805() && !t.method_7325() && !t.method_68878() && (!inEnd(t) || inEnd(level))) {
             out.add(t);
          }
 
@@ -252,15 +253,22 @@ public class BlackHole {
       }
    }
 
-   private static void eatPath(ServerLevel level, ServerPlayer p, Vec3 v) {
-      AABB box = p.getBoundingBox().expandTowards(v).inflate(0.6);
+   private static void eatPath(class_3218 level, class_3222 p, class_243 v) {
+      class_238 box = p.method_5829().method_1012(v.field_1352, 0.0, v.field_1350).method_1009(0.6, 0.0, 0.6);
+      int minY = class_3532.method_15357(box.field_1322 + 0.01);
+      int maxY = class_3532.method_15357(box.field_1325 - 0.01);
 
-      for (BlockPos bp : BlockPos.betweenClosed(
-         Mth.floor(box.minX), Mth.floor(box.minY), Mth.floor(box.minZ), Mth.floor(box.maxX), Mth.floor(box.maxY), Mth.floor(box.maxZ)
+      for (class_2338 bp : class_2338.method_10094(
+         class_3532.method_15357(box.field_1323),
+         minY,
+         class_3532.method_15357(box.field_1321),
+         class_3532.method_15357(box.field_1320),
+         maxY,
+         class_3532.method_15357(box.field_1324)
       )) {
-         BlockState st = level.getBlockState(bp);
-         if (!st.isAir() && !(st.getDestroySpeed(level, bp) < 0.0F)) {
-            level.setBlock(bp, Blocks.AIR.defaultBlockState(), 3);
+         class_2680 st = level.method_8320(bp);
+         if (!st.method_26215() && !(st.method_26214(level, bp) < 0.0F)) {
+            level.method_8652(bp, class_2246.field_10124.method_9564(), 3);
          }
       }
    }
@@ -281,54 +289,63 @@ public class BlackHole {
       return Math.max(this.size, (float)Config.cache.pullMinRadius);
    }
 
+   public static double speedToward(class_243 velocity, class_243 dir) {
+      return velocity.field_1352 * dir.field_1352 + Math.max(0.0, velocity.field_1351) * dir.field_1351 + velocity.field_1350 * dir.field_1350;
+   }
+
    public static double pullStrength(double dist, float base, float radius) {
       return Math.pow(base, dist * 1.5 / (radius * 2.5F));
    }
 
-   private void tickEntityPull(ServerLevel level) {
+   private void tickEntityPull(class_3218 level) {
       Config c = Config.cache;
       if (c.pull) {
          float base = this.pullBase();
          float radius = this.pullRadius();
-         List<Entity> all = new ArrayList<>();
+         List<class_1297> all = new ArrayList<>();
 
-         for (Entity e : level.getAllEntities()) {
+         for (class_1297 e : level.method_27909()) {
             all.add(e);
          }
 
-         for (Entity e : all) {
-            if (!(e instanceof Player)) {
-               double dist = this.pos.distanceTo(e.position());
-               Vec3 v = this.pos.subtract(e.position()).normalize().scale(pullStrength(dist, base, radius));
-               if (dist > this.size && e.getDeltaMovement().lengthSqr() < 3.0) {
-                  e.push(clamp(v.x), clamp(v.y), clamp(v.z));
-                  e.hurtMarked = true;
+         for (class_1297 e : all) {
+            if (!(e instanceof class_1657)) {
+               double dist = this.pos.method_1022(e.method_73189());
+               class_243 dir = this.pos.method_1020(e.method_73189()).method_1029();
+               class_243 v = dir.method_1021(pullStrength(dist, base, radius));
+               if (dist > this.size && speedToward(e.method_18798(), dir) < MAX_PULL_SPEED) {
+                  e.method_5762(clamp(v.field_1352), clamp(v.field_1351), clamp(v.field_1350));
+                  e.field_6037 = true;
                }
 
                if (this.countdown <= 0 && dist < this.size) {
-                  e.kill(level);
-                  e.setDeltaMovement(Vec3.ZERO);
+                  e.method_5768(level);
+                  e.method_18799(class_243.field_1353);
                }
             }
          }
       }
    }
 
-   private void tickTarget(ServerLevel level, Config c) {
+   private void tickTarget(class_3218 level, Config c) {
       if (c.follow) {
-         if (this.target == null || !this.target.isAlive() || this.target.isSpectator() || this.target.isCreative() || this.target.level() != level) {
-            this.target = level.players()
+         if (this.target == null
+            || !this.target.method_5805()
+            || this.target.method_7325()
+            || this.target.method_68878()
+            || this.target.method_73183() != level) {
+            this.target = level.method_18456()
                .stream()
-               .filter(p -> p.isAlive() && !p.isSpectator() && !p.isCreative())
-               .min((a, b) -> Double.compare(a.distanceToSqr(this.pos), b.distanceToSqr(this.pos)))
+               .filter(p -> p.method_5805() && !p.method_7325() && !p.method_68878())
+               .min((a, b) -> Double.compare(a.method_5707(this.pos), b.method_5707(this.pos)))
                .orElse(null);
             if (this.target == null) {
                return;
             }
          }
 
-         Vec3 d = this.target.position().subtract(this.pos);
-         double dist = d.length();
+         class_243 d = this.target.method_73189().method_1020(this.pos);
+         double dist = d.method_1033();
          if (!(dist < 1.0E-4)) {
             double step;
             if (!this.fed) {
@@ -338,14 +355,14 @@ public class BlackHole {
                step = c.followSpeed;
             }
 
-            this.pos = this.pos.add(d.scale(Math.min(step, dist) / dist));
+            this.pos = this.pos.method_1019(d.method_1021(Math.min(step, dist) / dist));
          }
       }
    }
 
-   private boolean playerNear(ServerLevel level, double range) {
-      for (ServerPlayer p : level.players()) {
-         if (p.isAlive() && !p.isSpectator() && !p.isCreative() && p.position().distanceTo(this.pos) <= range) {
+   private boolean playerNear(class_3218 level, double range) {
+      for (class_3222 p : level.method_18456()) {
+         if (p.method_5805() && !p.method_7325() && !p.method_68878() && p.method_73189().method_1022(this.pos) <= range) {
             return true;
          }
       }
@@ -358,6 +375,8 @@ public class BlackHole {
    }
 
    public SyncPayload.Hole toSync() {
-      return new SyncPayload.Hole(this.id, this.pos.x, this.pos.y, this.pos.z, this.size, this.countdown, !this.active, this.pullBase(), this.pullRadius());
+      return new SyncPayload.Hole(
+         this.id, this.pos.field_1352, this.pos.field_1351, this.pos.field_1350, this.size, this.countdown, !this.active, this.pullBase(), this.pullRadius()
+      );
    }
 }

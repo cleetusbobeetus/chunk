@@ -2,51 +2,51 @@ package dev.blackhole.fabric;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.class_2540;
+import net.minecraft.class_2960;
+import net.minecraft.class_8710;
+import net.minecraft.class_9139;
+import net.minecraft.class_8710.class_9154;
 
-public record SyncPayload(boolean pull, float pullSpeed, boolean damage, List<SyncPayload.Hole> holes) implements CustomPacketPayload {
-   public static final Type<SyncPayload> TYPE = new Type(ResourceLocation.fromNamespaceAndPath("blackhole", "sync2"));
-   public static final StreamCodec<FriendlyByteBuf, SyncPayload> CODEC = CustomPacketPayload.codec(SyncPayload::write, SyncPayload::read);
+public record SyncPayload(boolean pull, float pullSpeed, boolean damage, List<SyncPayload.Hole> holes) implements class_8710 {
+   public static final class_9154<SyncPayload> TYPE = new class_9154<>(class_2960.method_60655("blackhole", "sync2"));
+   public static final class_9139<class_2540, SyncPayload> CODEC = class_8710.method_56484(SyncPayload::write, SyncPayload::read);
 
-   private void write(FriendlyByteBuf buf) {
-      buf.writeBoolean(this.pull);
-      buf.writeFloat(this.pullSpeed);
-      buf.writeBoolean(this.damage);
-      buf.writeVarInt(this.holes.size());
+   private void write(class_2540 buf) {
+      buf.method_52964(this.pull);
+      buf.method_52941(this.pullSpeed);
+      buf.method_52964(this.damage);
+      buf.method_10804(this.holes.size());
 
       for (SyncPayload.Hole h : this.holes) {
-         buf.writeVarInt(h.id());
-         buf.writeDouble(h.x());
-         buf.writeDouble(h.y());
-         buf.writeDouble(h.z());
-         buf.writeFloat(h.size());
-         buf.writeVarInt(h.countdown());
-         buf.writeBoolean(h.dormant());
-         buf.writeFloat(h.pullBase());
-         buf.writeFloat(h.pullRadius());
+         buf.method_10804(h.id());
+         buf.method_52940(h.x());
+         buf.method_52940(h.y());
+         buf.method_52940(h.z());
+         buf.method_52941(h.size());
+         buf.method_10804(h.countdown());
+         buf.method_52964(h.dormant());
+         buf.method_52941(h.pullBase());
+         buf.method_52941(h.pullRadius());
       }
    }
 
-   private static SyncPayload read(FriendlyByteBuf buf) {
+   private static SyncPayload read(class_2540 buf) {
       boolean pull = buf.readBoolean();
       float pullSpeed = buf.readFloat();
       boolean damage = buf.readBoolean();
-      int n = buf.readVarInt();
+      int n = buf.method_10816();
       List<SyncPayload.Hole> holes = new ArrayList<>(n);
 
       for (int i = 0; i < n; i++) {
          holes.add(
             new SyncPayload.Hole(
-               buf.readVarInt(),
+               buf.method_10816(),
                buf.readDouble(),
                buf.readDouble(),
                buf.readDouble(),
                buf.readFloat(),
-               buf.readVarInt(),
+               buf.method_10816(),
                buf.readBoolean(),
                buf.readFloat(),
                buf.readFloat()
@@ -57,7 +57,8 @@ public record SyncPayload(boolean pull, float pullSpeed, boolean damage, List<Sy
       return new SyncPayload(pull, pullSpeed, damage, holes);
    }
 
-   public Type<? extends CustomPacketPayload> type() {
+   @Override
+   public class_9154<? extends class_8710> method_56479() {
       return TYPE;
    }
 
