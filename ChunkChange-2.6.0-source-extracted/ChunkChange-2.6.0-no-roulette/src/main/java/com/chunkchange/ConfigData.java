@@ -35,7 +35,7 @@ public final class ConfigData {
 
     /** Owner's live blacklist (2026-12-13): every new server and every older config gets all of these. */
     public static final List<String> DEFAULT_BLACKLIST = List.of(
-            "minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:lava", "minecraft:cobweb",
+            "minecraft:air", "minecraft:cave_air", "minecraft:firefly_bush", "minecraft:void_air", "minecraft:lava", "minecraft:cobweb",
             "minecraft:barrier", "minecraft:end_portal", "minecraft:nether_portal", "minecraft:powder_snow",
             "minecraft:chorus_flower", "minecraft:chorus_plant", "minecraft:tnt", "minecraft:kelp",
             "minecraft:kelp_plant", "minecraft:vine", "minecraft:glow_lichen", "minecraft:sculk_vein",
@@ -66,7 +66,7 @@ public final class ConfigData {
     public enum PanelMode { STREAMER_ONLY, EVERYONE, OFF }
 
     // ================= fields (names = JSON keys) =================
-    public int configVersion = 4;
+    public int configVersion = 5;
 
     /** Player whose chunk is changed. Empty = first online player. */
     public String target = "";
@@ -291,7 +291,12 @@ public final class ConfigData {
             for (String id : DEFAULT_BLACKLIST) if (!blacklist.contains(id)) { blacklist.add(id); added++; }
             if (added > 0) fixes.add("blacklist +" + added + " (new default blocks)");
         }
-        configVersion = 4;
+        // v5: firefly_bush crashes servers and clients when a chunk is filled with it (owner, 2026-12-18).
+        if (configVersion < 5 && !blacklist.contains("minecraft:firefly_bush")) {
+            blacklist.add("minecraft:firefly_bush");
+            fixes.add("blacklist +minecraft:firefly_bush (crashes the game)");
+        }
+        configVersion = 5;
         return fixes;
     }
 

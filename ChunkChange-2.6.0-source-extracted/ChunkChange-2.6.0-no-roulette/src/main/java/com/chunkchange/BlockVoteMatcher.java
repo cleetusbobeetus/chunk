@@ -171,7 +171,7 @@ public final class BlockVoteMatcher {
     private static final Set<String> NEVER = Set.of(
             "air", "cave_air", "void_air", "lava", "cobweb", "barrier", "end_portal", "nether_portal",
             "powder_snow", "chorus_flower", "chorus_plant", "tnt", "kelp", "kelp_plant", "vine",
-            "glow_lichen", "sculk_vein", "bedrock");
+            "glow_lichen", "sculk_vein", "bedrock", "firefly_bush");
 
     static boolean isNeverSpawnable(String path) {
         return NEVER.contains(path) || isPaneOrFence(path)

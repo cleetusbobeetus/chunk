@@ -30,7 +30,7 @@ class ConfigDataTest {
         old.configVersion = 2; old.voteDuration = 15;
         assertFalse(old.validate().isEmpty());
         assertEquals(4, old.voteDuration);
-        assertEquals(4, old.configVersion);
+        assertEquals(5, old.configVersion);
         old.voteDuration = 15;   // chosen again after the move: kept
         old.validate();
         assertEquals(15, old.voteDuration);
@@ -52,6 +52,17 @@ class ConfigDataTest {
         old.blacklist.remove("minecraft:tnt");   // removed after the merge: stays removed
         old.validate();
         assertFalse(old.blacklist.contains("minecraft:tnt"));
+    }
+
+    @Test
+    void fireflyBushReachesV4ConfigsOnce() {
+        ConfigData old = new ConfigData();
+        old.configVersion = 4;
+        old.blacklist = new java.util.ArrayList<>(List.of("minecraft:lava"));
+        old.validate();
+        assertTrue(old.blacklist.contains("minecraft:firefly_bush"));
+        assertFalse(old.blacklist.contains("minecraft:tnt"), "v4 configs keep their own choices");
+        assertEquals(5, old.configVersion);
     }
 
     @Test
