@@ -28,7 +28,7 @@ class VotePoolRulesTest {
             assertTrue(BlockVoteMatcher.isNeverSpawnable(id.substring("minecraft:".length())), id);
         }
         for (String p : new String[]{"tuff_wall", "mud_brick_wall", "blackstone_wall", "waxed_oxidized_copper_bars",
-                "weathered_lightning_rod", "lime_stained_glass_pane"}) {
+                "weathered_lightning_rod", "lime_stained_glass_pane", "resin_clump"}) {
             assertTrue(BlockVoteMatcher.isNeverSpawnable(p), p);
         }
     }

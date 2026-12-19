@@ -30,7 +30,7 @@ class ConfigDataTest {
         old.configVersion = 2; old.voteDuration = 15;
         assertFalse(old.validate().isEmpty());
         assertEquals(4, old.voteDuration);
-        assertEquals(5, old.configVersion);
+        assertEquals(6, old.configVersion);
         old.voteDuration = 15;   // chosen again after the move: kept
         old.validate();
         assertEquals(15, old.voteDuration);
@@ -62,7 +62,21 @@ class ConfigDataTest {
         old.validate();
         assertTrue(old.blacklist.contains("minecraft:firefly_bush"));
         assertFalse(old.blacklist.contains("minecraft:tnt"), "v4 configs keep their own choices");
-        assertEquals(5, old.configVersion);
+        assertEquals(6, old.configVersion);
+    }
+
+    /** resin_clump crashes servers like firefly_bush did: every older config gets it once (owner, 2026-12-19). */
+    @Test
+    void resinClumpReachesV5ConfigsOnce() {
+        ConfigData old = new ConfigData();
+        old.configVersion = 5;
+        old.blacklist = new java.util.ArrayList<>(List.of("minecraft:lava"));
+        old.validate();
+        assertTrue(old.blacklist.contains("minecraft:resin_clump"));
+        assertEquals(6, old.configVersion);
+        old.blacklist.remove("minecraft:resin_clump");
+        old.validate();
+        assertFalse(old.blacklist.contains("minecraft:resin_clump"), "a v6 config keeps a removal");
     }
 
     @Test

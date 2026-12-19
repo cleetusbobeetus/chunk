@@ -4,7 +4,25 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.BambooStalkBlock;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BigDripleafBlock;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.CactusBlock;
+import net.minecraft.world.level.block.CaveVinesBlock;
+import net.minecraft.world.level.block.DragonEggBlock;
+import net.minecraft.world.level.block.KelpBlock;
+import net.minecraft.world.level.block.WaterlilyBlock;
+import net.minecraft.world.level.block.MangroveRootsBlock;
+import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.PointedDripstoneBlock;
+import net.minecraft.world.level.block.SeagrassBlock;
+import net.minecraft.world.level.block.SmallDripleafBlock;
+import net.minecraft.world.level.block.SporeBlossomBlock;
+import net.minecraft.world.level.block.SugarCaneBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.TwistingVinesBlock;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.DoorBlock;
@@ -135,6 +153,7 @@ public final class BlockVoteMatcher {
         if (path.equals("water")) return true;                 // water is votable
         if (block instanceof LiquidBlock) return false;        // lava etc. stay banned
         if (block instanceof FallingBlock) return false;       // sand, gravel, concrete powder, anvils
+        if (isPlantOrFalling(block)) return false;           // every plant, and blocks that fall or drop (owner, 2026-12-19)
         if (block instanceof BedBlock || block instanceof DoorBlock
                 || block instanceof DoublePlantBlock) return false;
         if (path.equals("light")) return false;                // only the invisible light block
@@ -171,7 +190,23 @@ public final class BlockVoteMatcher {
     private static final Set<String> NEVER = Set.of(
             "air", "cave_air", "void_air", "lava", "cobweb", "barrier", "end_portal", "nether_portal",
             "powder_snow", "chorus_flower", "chorus_plant", "tnt", "kelp", "kelp_plant", "vine",
-            "glow_lichen", "sculk_vein", "bedrock", "firefly_bush");
+            "glow_lichen", "sculk_vein", "bedrock", "firefly_bush", "resin_clump");
+
+    /**
+     * Plants of every kind (flowers, grass, ferns, saplings, crops, mushrooms, vines, kelp, cactus, sugar cane, bamboo,
+     * sweet berries, glow lichen, resin clump, cave and dripleaf plants) and blocks that fall or drop when placed (sand,
+     * gravel, anvils, concrete powder, pointed dripstone, dragon eggs). Never votable, never a chunk swap, whatever the
+     * server's blacklist says (owner, 2026-12-19: plant crashes and falling blocks cost whole audiences).
+     */
+    static boolean isPlantOrFalling(Block block) {
+        return block instanceof BushBlock || block instanceof MultifaceBlock || block instanceof SugarCaneBlock
+                || block instanceof CactusBlock || block instanceof BambooStalkBlock || block instanceof WaterlilyBlock
+                || block instanceof SeagrassBlock || block instanceof SweetBerryBushBlock || block instanceof CaveVinesBlock
+                || block instanceof TwistingVinesBlock || block instanceof MangroveRootsBlock || block instanceof SporeBlossomBlock
+                || block instanceof BigDripleafBlock || block instanceof SmallDripleafBlock || block instanceof KelpBlock
+                || block instanceof VineBlock || block instanceof FallingBlock || block instanceof PointedDripstoneBlock
+                || block instanceof DragonEggBlock;
+    }
 
     static boolean isNeverSpawnable(String path) {
         return NEVER.contains(path) || isPaneOrFence(path)
@@ -187,7 +222,7 @@ public final class BlockVoteMatcher {
     }
     /** True only for a pool block that is not on the server blacklist: the one check every typed block passes. */
     public static boolean canSpawn(Block block) {
-        return isInPool(block) && !ChunkChangeConfig.isBlacklisted(block);
+        return isInPool(block) && !isPlantOrFalling(block) && !ChunkChangeConfig.isBlacklisted(block);
     }
 
     public static boolean isInPool(Block block) {

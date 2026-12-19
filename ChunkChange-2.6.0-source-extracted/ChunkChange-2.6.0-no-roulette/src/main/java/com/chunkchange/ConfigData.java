@@ -58,7 +58,7 @@ public final class ConfigData {
             "minecraft:brick_wall", "minecraft:deepslate_tile_wall", "minecraft:diorite_wall",
             "minecraft:andesite_wall", "minecraft:polished_blackstone_brick_wall", "minecraft:red_nether_brick_wall",
             "minecraft:nether_brick_wall", "minecraft:polished_blackstone_wall", "minecraft:mossy_stone_brick_wall",
-            "minecraft:stone_brick_wall");
+            "minecraft:stone_brick_wall", "minecraft:resin_clump");
 
     public static final List<String> DEFAULT_DIMENSIONS = List.of(
             "minecraft:overworld", "minecraft:the_nether", "minecraft:the_end");
@@ -66,7 +66,7 @@ public final class ConfigData {
     public enum PanelMode { STREAMER_ONLY, EVERYONE, OFF }
 
     // ================= fields (names = JSON keys) =================
-    public int configVersion = 5;
+    public int configVersion = 6;
 
     /** Player whose chunk is changed. Empty = first online player. */
     public String target = "";
@@ -296,7 +296,12 @@ public final class ConfigData {
             blacklist.add("minecraft:firefly_bush");
             fixes.add("blacklist +minecraft:firefly_bush (crashes the game)");
         }
-        configVersion = 5;
+        // v6: resin_clump crashes servers and clients like firefly_bush did (owner, 2026-12-19).
+        if (configVersion < 6 && !blacklist.contains("minecraft:resin_clump")) {
+            blacklist.add("minecraft:resin_clump");
+            fixes.add("blacklist +minecraft:resin_clump (crashes the game)");
+        }
+        configVersion = 6;
         return fixes;
     }
 

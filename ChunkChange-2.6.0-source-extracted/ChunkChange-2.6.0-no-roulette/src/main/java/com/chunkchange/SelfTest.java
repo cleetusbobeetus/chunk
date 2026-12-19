@@ -28,6 +28,14 @@ public final class SelfTest {
         check(out, "pool excludes lava", !BlockVoteMatcher.isInPool(Blocks.LAVA));
         check(out, "pool excludes bedrock", !BlockVoteMatcher.isInPool(Blocks.BEDROCK));
         check(out, "pool excludes chests (block entities)", !BlockVoteMatcher.isInPool(Blocks.CHEST));
+        // plants and falling blocks are never votable or spawnable (owner, 2026-12-19)
+        for (Block b : new Block[]{Blocks.DANDELION, Blocks.FERN, Blocks.SHORT_GRASS, Blocks.OAK_SAPLING, Blocks.WHEAT,
+                Blocks.RED_MUSHROOM, Blocks.SUGAR_CANE, Blocks.CACTUS, Blocks.GLOW_LICHEN, Blocks.RESIN_CLUMP,
+                Blocks.SWEET_BERRY_BUSH, Blocks.SAND, Blocks.GRAVEL, Blocks.ANVIL, Blocks.DRAGON_EGG, Blocks.POINTED_DRIPSTONE}) {
+            check(out, "pool excludes " + b, !BlockVoteMatcher.isInPool(b));
+            check(out, "cannot spawn " + b, !BlockVoteMatcher.canSpawn(b));
+        }
+        check(out, "pool still has grass block (not a plant)", BlockVoteMatcher.isInPool(Blocks.GRASS_BLOCK));
         expect(out, "diamond block", Blocks.DIAMOND_BLOCK);
         expect(out, "pls GRASS!!", Blocks.GRASS_BLOCK);
         expect(out, "cobble", Blocks.COBBLESTONE);
