@@ -235,17 +235,39 @@ public final class BlockVoteMatcher {
             }
         }
 
+        // A chat command ("/pearl", "!lava") votes only when it names a block exactly: "/pearl" is the pearl command,
+        // not Pearlescent Froglight (perf audit 2026-12-19).
+        if (isCommand(comment)) return null;
+
         // 3+4: token overlap / substring, then typo tolerance (short messages only)
-        List<String> content = new ArrayList<>();
-        for (String w : words) {
-            if (!STOP.contains(w) && !NOISE.contains(w) && !w.isEmpty()) content.add(w);
-        }
+        List<String> content = contentWords(words);
         if (content.isEmpty() || content.size() > 4) return null;
         if (content.size() == 1 && content.get(0).length() < 3) return null;
 
         Entry e = best(content, false);
         if (e == null) e = best(content, true);
         return e == null ? null : e.block();
+    }
+
+    /** A chat line that starts with / or ! is a command for the launcher, not free text. */
+    static boolean isCommand(String comment) {
+        String t = comment == null ? "" : comment.strip();
+        return t.startsWith("/") || t.startsWith("!");
+    }
+
+    /**
+     * The words that can name a block: no stop words, no chat noise, and nothing when the message is only "block(s)"
+     * (that named no block, yet voted for the shortest block name, Note Block).
+     */
+    static List<String> contentWords(List<String> words) {
+        List<String> content = new ArrayList<>();
+        boolean named = false;
+        for (String w : words) {
+            if (w.isEmpty() || STOP.contains(w) || NOISE.contains(w)) continue;
+            content.add(w);
+            if (!w.equals("block") && !w.equals("blocks")) named = true;
+        }
+        return named ? content : new ArrayList<>();
     }
 
     private static boolean usable(Entry e) {
@@ -302,12 +324,14 @@ public final class BlockVoteMatcher {
         return avg * 100.0 + coverage * 10.0 - e.tokens().size() * 0.1;
     }
 
-    private static double tokenSim(String t, String et, boolean fuzzy) {
+    static double tokenSim(String t, String et, boolean fuzzy) {
         if (t.equals(et)) return 1.0;
         if (t.length() > 3 && t.endsWith("s") && t.substring(0, t.length() - 1).equals(et)) return 0.95;
         if (t.length() >= 4 && et.length() > t.length()) {
             if (et.startsWith(t)) return 0.8;
-            if (et.contains(t)) return 0.7;
+            // the last word of a compound ("stone" in cobblestone, blackstone), never a word hidden inside another
+            // word: "make it rain" voted Brain Coral Block (perf audit 2026-12-19)
+            if (et.endsWith(t) && et.length() - t.length() >= 3) return 0.7;
         }
         if (fuzzy && t.length() >= 5 && et.length() >= 4) {
             int limit = t.length() >= 7 ? 2 : 1;

@@ -98,6 +98,7 @@ public final class GameManager {
         public double maxPerSecond() { return cfg.maxEventsPerSecond; }
         public int minIntervalTicks(String id) { return cfg.cooldownFor(id) * 20; }
         public int maxWaitTicks() { return cfg.maxWaitSeconds * 20; }
+        public boolean keep(EventQueue.Request r) { return r.params().containsKey(com.chunkchange.alert.Attribution.PARAM); }
     });
 
     // live TikTok events from other threads (dashboard, commands) -> drained on the server thread

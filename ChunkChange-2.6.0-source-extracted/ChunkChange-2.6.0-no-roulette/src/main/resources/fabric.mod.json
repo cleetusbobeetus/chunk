@@ -8,7 +8,7 @@
   "license": "MIT",
   "environment": "*",
   "accessWidener": "chunkchange.accesswidener",
-  "mixins": [{ "config": "chunkchange.client.mixins.json", "environment": "client" }],
+  "mixins": [{ "config": "chunkchange.client.mixins.json", "environment": "client" }, { "config": "chunkchange.server.mixins.json", "environment": "server" }],
   "entrypoints": {
     "main": ["com.chunkchange.ChunkChange"],
     "worldregen_fresh_run": ["com.chunkchange.FreshRun"],

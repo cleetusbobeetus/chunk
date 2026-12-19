@@ -54,6 +54,12 @@ public final class EventQueue {
         int minIntervalTicks(String eventId);
         /** pending requests older than this are dropped (0 = never) */
         int maxWaitTicks();
+        /**
+         * A request a viewer paid for: it waits its turn however long that takes and is never dropped for age or a
+         * full pending list (perf audit 2026-12-19: gifts queued during a pause or on the death screen expired
+         * silently). It still keeps the rate limit and any cooldown the streamer set.
+         */
+        default boolean keep(Request r) { return false; }
     }
 
     private final ConcurrentLinkedQueue<Request> inbox = new ConcurrentLinkedQueue<>();
@@ -117,7 +123,7 @@ public final class EventQueue {
         Request r;
         while ((r = inbox.poll()) != null) {
             inboxSize.decrementAndGet();
-            if (pending.size() >= limits.pendingCapacity() && !r.priority()) { drop(Drop.PENDING_FULL); continue; }
+            if (pending.size() >= limits.pendingCapacity() && !r.priority() && !limits.keep(r)) { drop(Drop.PENDING_FULL); continue; }
             pending.add(new Entry(r, tick));
         }
         if (paused || pending.isEmpty()) {
@@ -141,7 +147,8 @@ public final class EventQueue {
                 out.add(q);
                 continue;
             }
-            if (limits.maxWaitTicks() > 0 && tick - Math.max(e.enqueuedTick(), q.notBeforeTick()) > limits.maxWaitTicks()) {
+            if (limits.maxWaitTicks() > 0 && tick - Math.max(e.enqueuedTick(), q.notBeforeTick()) > limits.maxWaitTicks()
+                    && !limits.keep(q)) {
                 it.remove();
                 drop(Drop.EXPIRED);
                 continue;
