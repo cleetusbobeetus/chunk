@@ -278,17 +278,29 @@ public final class InstantRegen {
     /** Each boss mod's own "remove them all" command (run only when that mod is installed). */
     static final String[][] BOSS_CLEAR = {{"blackhole", "blackhole kill"}, {"goku", "goku stop"}, {"witherstorm", "witherstorm kill"}};
 
-    /** Ends every running boss (Black Hole, Goku, Wither Storm) with the mod's own command, without chat spam. */
+    /**
+     * Ends every running boss (Black Hole, Goku, Wither Storm) with the mod's own command, without chat spam.
+     * "blackhole kill" only clears the dimension it runs in, so it runs in every dimension: a black hole left in the
+     * End stayed through /L (owner, 2026-12-19).
+     */
     static void clearBosses(MinecraftServer server) {
         for (String[] b : BOSS_CLEAR) {
             try {
                 if (server.getCommands().getDispatcher().getRoot().getChild(b[0]) == null) continue;
-                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), b[1]);
+                if (PER_DIMENSION.contains(b[0])) {
+                    for (ServerLevel level : server.getAllLevels())
+                        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level).withSuppressedOutput(), b[1]);
+                } else {
+                    server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), b[1]);
+                }
             } catch (RuntimeException e) {
                 WorldRegen.LOG.warn("[WorldRegen] {} could not be cleared", b[0], e);
             }
         }
     }
+
+    /** Boss commands that act only on the dimension of whoever runs them. */
+    static final Set<String> PER_DIMENSION = Set.of("blackhole");
 
     static void resetPlayer(ServerPlayer p, ServerLevel level, BlockPos spawn) {
         MinecraftServer server = level.getServer();
