@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RngEngineTest {
 
     // The add-on mods (Twerk Wheel, Orbital Strike) are not loaded in unit tests: their events do not exist here.
-    static final java.util.function.Predicate<String> ANY_EVENT = e -> !e.equals("nope") && !RngConfig.TWERK.equals(e) && !RngConfig.ORBITAL_STRIKE.equals(e);
+    static final java.util.function.Predicate<String> ANY_EVENT = e -> !e.equals("nope");   // the shipped EventCatalog has twerk and orbital_strike
 
     static RngConfig cfg() {
         RngConfig c = new RngConfig();
@@ -44,7 +44,7 @@ class RngEngineTest {
     @Test
     void defaultsAreSeventyThirty() {
         RngConfig c = cfg();
-        double total = 1156 / 0.959;   // everything else weighs 1156; the big four take 4%, the ADMIN SWORD 0.1%
+        double total = 1156 / 0.898;   // everything else weighs 1156; the big four take 4%, the ADMIN SWORD 0.1%, TWERK 6%, ORBITAL STRIKE 0.1%
         assertEquals(360 / total + 0.001, c.helpfulShare(), 1e-9);
         double sum = 0;
         for (RngConfig.Outcome o : c.outcomes) sum += c.probability(o);
@@ -82,7 +82,8 @@ class RngEngineTest {
     @Test
     void addonSlotsArePinnedAndAddedOnce() {
         java.util.function.Predicate<String> withMods = e -> !e.equals("nope");
-        RngConfig c = cfg();   // a server without the mods: no slots
+        RngConfig c = new RngConfig();
+        c.outcomes.removeIf(o -> RngConfig.TWERK.equals(o.id) || RngConfig.ORBITAL_STRIKE.equals(o.id));   // a server without the mods: no slots
         assertNull(c.find(RngConfig.TWERK));
         assertNull(c.find(RngConfig.ORBITAL_STRIKE));
         c.find("tnt_rain").weight = 200;   // a streamer's own weight keeps its ratio
@@ -146,7 +147,8 @@ class RngEngineTest {
         }
         int helpful = 0;
         for (RngConfig.Outcome o : en) if (o.helpful) helpful += n.getOrDefault(o.id, 0);
-        assertEquals(0.30, helpful / (double) N, 0.004);
+        // TWERK (6%) and ORBITAL STRIKE (0.1%) are chaos outcomes, so the helpful share is 28% with the mods (was 30%).
+        assertEquals(0.28, helpful / (double) N, 0.004);
     }
 
     @Test
@@ -345,8 +347,8 @@ class RngEngineTest {
     @Test
     void v25OutcomesKeepSeventyThirty() {
         RngConfig c = cfg();
-        assertEquals(37, c.outcomes.size());
-        assertEquals(360 / (1156 / 0.959) + 0.001, c.helpfulShare(), 1e-12);
+        assertEquals(39, c.outcomes.size());
+        assertEquals(360 / (1156 / 0.898) + 0.001, c.helpfulShare(), 1e-12);
         for (String id : new String[]{"delete_9_chunks", "wither_storm", "goku", "black_hole", "meteor_strike", "tornado",
                 "ender_dragon", "floor_is_lava", "creepers_100", "reverse_gravity", "random_teleport", "anvils_50",
                 "super_speed", "god_mode", "time_rewind"}) assertNotNull(c.find(id), id);
@@ -380,14 +382,14 @@ class RngEngineTest {
         assertEquals(21, old.outcomes.size());
         java.util.List<String> fixes = old.validate(ANY_EVENT);
         assertEquals(RngConfig.CONFIG_VERSION, old.configVersion);
-        assertEquals(37, old.outcomes.size());
+        assertEquals(39, old.outcomes.size());
         assertEquals(90, old.find("tnt_rain").weight, 1e-9);
         assertEquals("{USER} UNLEASHED A WARDEN!", old.find("warden").message);
         assertTrue(fixes.stream().anyMatch(f -> f.contains("v2")));
         old.configVersion = 2;
-        assertEquals(37, old.outcomes.size(), "second load does not add duplicates");
+        assertEquals(39, old.outcomes.size(), "second load does not add duplicates");
         old.validate(ANY_EVENT);
-        assertEquals(37, old.outcomes.size());
+        assertEquals(39, old.outcomes.size());
     }
 
     @Test
