@@ -284,6 +284,7 @@ class GameCoreTest {
         assertEquals("-1", EventCatalog.get("lava_chunk").param(Map.of(), "below"));
         assertEquals("-1", EventCatalog.get("cobweb_chunk").param(Map.of(), "above"));
         assertEquals("1", EventCatalog.get("cobweb_chunk").param(Map.of(), "density"));
+        assertEquals("-1", EventCatalog.get("turtle_egg_chunk").param(Map.of(), "below"));
         assertEquals("9", EventCatalog.get("lava_chunk").param(Map.of("below", "9"), "below"));
     }
 

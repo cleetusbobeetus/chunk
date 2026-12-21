@@ -96,7 +96,7 @@ public final class BlockVoteMatcher {
 
     /** Extra blocks that are single-cell and safe but fail the "full cube" test. */
     private static final Set<String> EXTRA_ALLOWED = Set.of(
-            "honey_block", "soul_sand", "mud", "ender_chest");
+            "honey_block", "soul_sand", "mud", "ender_chest", "turtle_egg");
 
     /** Registry-path fragments that are never votable. */
     private static final String[] BAD_PATH_PARTS = {

@@ -48,6 +48,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TurtleEggBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -687,6 +688,11 @@ public final class GameManager {
                 case "bedrock_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.BEDROCK.defaultBlockState(), below, above, false, 1, true, "Bedrock chunk", by));
                 case "cobweb_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.COBWEB.defaultBlockState(), below, above, true,
                         d(p, "density", 0.35, 0, 1), true, "Cobweb chunk", by));
+                // Four eggs a cell (owner, 2026-12-20), like the bedrock chunk: air, lava and webs stay. Eggs only
+                // hatch on sand, which this chunk no longer has.
+                case "turtle_egg_chunk" -> of(ChunkChangeManager.chunkEdit(t,
+                        Blocks.TURTLE_EGG.defaultBlockState().setValue(TurtleEggBlock.EGGS, 4), below, above, false, 1, true,
+                        "Turtle egg chunk", by));
                 case "tnt_chunk" -> {
                     Outcome o = ChunkChangeManager.chunkEdit(t, Blocks.TNT.defaultBlockState(), below, above, false, 1, true, "TNT chunk", by);
                     if (o.ok() && b(p, "ignite")) {

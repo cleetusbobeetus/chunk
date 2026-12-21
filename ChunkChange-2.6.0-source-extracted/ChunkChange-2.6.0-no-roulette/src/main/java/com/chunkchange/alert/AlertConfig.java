@@ -102,6 +102,7 @@ public final class AlertConfig {
         t(m, "water_chunk", "{USER} FLOODED YOUR CHUNK!", "HOLO", "#3B9BFF", "minecraft:water_bucket", 1);
         t(m, "tnt_chunk", "{USER} FILLED YOUR CHUNK WITH TNT!", "NUCLEAR", red, "minecraft:tnt", 2);
         t(m, "cobweb_chunk", "{USER} WEBBED YOUR CHUNK!", "GLITCH", "#D9D9D9", "minecraft:cobweb", 1);
+        t(m, "turtle_egg_chunk", "{USER} FILLED YOUR CHUNK WITH TURTLE EGGS!", "HOLO", "#7CC46A", "minecraft:turtle_egg", 1);
         t(m, "bedrock_chunk", "{USER} TURNED YOUR CHUNK TO BEDROCK!", "CRACK", "#9A9A9A", "minecraft:bedrock", 1);
         t(m, "random_chunk", "{USER} RANDOMIZED YOUR CHUNK!", "HOLO", cyan, "minecraft:grass_block", 1);
         t(m, "swap_chunk", "{USER} SWAPPED YOUR CHUNK!", "HOLO", cyan, "minecraft:diamond_block", 1);

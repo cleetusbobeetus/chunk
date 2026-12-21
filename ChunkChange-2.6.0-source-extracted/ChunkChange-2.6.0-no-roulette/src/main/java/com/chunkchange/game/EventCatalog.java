@@ -38,6 +38,7 @@ public final class EventCatalog {
         add("water_chunk", Category.CHUNK, "Water Chunk", true, false, "below", "6", "above", "0");
         add("tnt_chunk", Category.CHUNK, "TNT Chunk", true, false, "below", "2", "above", "0", "ignite", "false");
         add("cobweb_chunk", Category.CHUNK, "Cobweb Chunk", true, false, "below", "-1", "above", "-1", "density", "1");
+        add("turtle_egg_chunk", Category.CHUNK, "Turtle Egg Chunk", true, false, "below", "-1", "above", "-1");
         add("bedrock_chunk", Category.CHUNK, "Bedrock Chunk", true, false, "below", "4", "above", "0");
         add("random_chunk", Category.CHUNK, "Random Block Chunk", true, false);
         add("swap_chunk", Category.CHUNK, "Swap Chunk To Block", true, false, "block", "minecraft:diamond_block");
