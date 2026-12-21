@@ -189,6 +189,10 @@ public final class InstantRegen {
         used.add(hold);
         saveState(server);
 
+        // Add-on gift mods first (Twerk Wheel, Orbital Strike): a twerk or an orbital strike holds the player in a
+        // cutscene. Before the new spawn is set: ending a strike can move the world spawn onto its rescue platform.
+        AddonMods.endForNewRun("ended: a new world started");
+
         // World: spawn, morning, clear weather.
         level.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, spawn, 0.0F, 0.0F));
         level.setDayTime(0);
@@ -389,11 +393,15 @@ public final class InstantRegen {
             int bx = (int) x, bz = (int) z;
             long[] hold = searchHold;
             waiting = true;
-            level.getChunkSource().getChunkFuture(bx >> 4, bz >> 4, ChunkStatus.FULL, true).whenComplete((res, err) ->
+            // Never getChunkFuture here: on the server thread it waits until the chunk is done, and behind a big chunk
+            // queue (an Orbital Strike loads ~5,000) that froze the tick for 60 s and the watchdog crashed the server.
+            // A loading ticket only queues the chunk; it stays loaded for 20 ticks after it is done (then expires).
+            level.getChunkSource().addTicketAndLoadWithRadius(net.minecraft.server.level.TicketType.PLAYER_SPAWN,
+                    new ChunkPos(bx >> 4, bz >> 4), 0).whenComplete((res, err) ->
                     server.execute(() -> {
                         waiting = false;
                         if (searchHold != hold) return;   // superseded
-                        ChunkAccess chunk = err == null && res != null ? res.orElse(null) : null;
+                        ChunkAccess chunk = err == null ? level.getChunkSource().getChunkNow(bx >> 4, bz >> 4) : null;
                         if (chunk != null) checkLand(server, chunk, bx, bz);
                     }));
             return;

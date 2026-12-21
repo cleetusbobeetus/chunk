@@ -16,7 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RngEngineTest {
 
-    static final java.util.function.Predicate<String> ANY_EVENT = e -> !e.equals("nope");
+    // The add-on mods (Twerk Wheel, Orbital Strike) are not loaded in unit tests: their events do not exist here.
+    static final java.util.function.Predicate<String> ANY_EVENT = e -> !e.equals("nope") && !RngConfig.TWERK.equals(e) && !RngConfig.ORBITAL_STRIKE.equals(e);
 
     static RngConfig cfg() {
         RngConfig c = new RngConfig();
@@ -75,6 +76,31 @@ class RngEngineTest {
         old.find("goku").weight = 50;
         old.validate(ANY_EVENT);
         assertEquals(50, old.find("goku").weight, 1e-9);
+    }
+
+    /** Owner 2026-12-21: the add-on slots TWERK (6%) and ORBITAL STRIKE (0.1%) are pinned; the big four stay at 1% each. */
+    @Test
+    void addonSlotsArePinnedAndAddedOnce() {
+        java.util.function.Predicate<String> withMods = e -> !e.equals("nope");
+        RngConfig c = cfg();   // a server without the mods: no slots
+        assertNull(c.find(RngConfig.TWERK));
+        assertNull(c.find(RngConfig.ORBITAL_STRIKE));
+        c.find("tnt_rain").weight = 200;   // a streamer's own weight keeps its ratio
+        double ratio = c.find("tnt_rain").weight / c.find("anvil_rain").weight;
+        int n = c.outcomes.size();
+        assertFalse(c.validate(withMods).isEmpty());   // the first start with the mods adds them
+        assertEquals(n + 2, c.outcomes.size());
+        assertEquals(0.06, c.probability(c.find(RngConfig.TWERK)), 1e-12);
+        assertEquals(0.001, c.probability(c.find(RngConfig.ORBITAL_STRIKE)), 1e-12);
+        assertEquals("MYTHIC", c.rarityOf(c.find(RngConfig.ORBITAL_STRIKE)));
+        for (String id : RngConfig.BIG_FOUR) assertEquals(0.01, c.probability(c.find(id)), 1e-12, id);
+        assertEquals(0.001, c.probability(c.find(RngConfig.ADMIN_SWORD)), 1e-12);
+        assertEquals(ratio, c.find("tnt_rain").weight / c.find("anvil_rain").weight, 1e-12);
+        assertTrue(c.validate(withMods).isEmpty(), "added once");
+        // a streamer who deletes a slot keeps it deleted
+        c.outcomes.removeIf(o -> RngConfig.TWERK.equals(o.id));
+        assertTrue(c.validate(withMods).isEmpty());
+        assertNull(c.find(RngConfig.TWERK));
     }
 
     /** Owner 2026-12-10: the ADMIN SWORD lands on exactly 0.1% of spins; the big four stay at 1% each. */

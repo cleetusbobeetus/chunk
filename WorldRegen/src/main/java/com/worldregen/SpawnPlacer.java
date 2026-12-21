@@ -83,9 +83,21 @@ public final class SpawnPlacer {
         List<long[]> pts = RegenMath.line(x, z, holdX, holdZ, 32);
         int ocean = 0;
         for (long[] p : pts) {
-            if (level.getBiome(new BlockPos((int) p[0], level.getSeaLevel(), (int) p[1])).is(net.minecraft.tags.BiomeTags.IS_OCEAN)) ocean++;
+            if (generatedBiome(level, (int) p[0], level.getSeaLevel(), (int) p[1]).is(net.minecraft.tags.BiomeTags.IS_OCEAN)) ocean++;
         }
         return RegenMath.tooMuchOcean(ocean, pts.size());
+    }
+
+    /**
+     * The biome the world generator puts at a spot, worked out from the seed without loading the chunk (as /locate biome
+     * does). level.getBiome loaded each chunk on the server thread: while an orbital strike queued ~5,000 chunks for its
+     * wipe, one such load waited over a minute and the watchdog stopped the server (2026-12-21).
+     */
+    static Holder<net.minecraft.world.level.biome.Biome> generatedBiome(ServerLevel level, int x, int y, int z) {
+        var source = level.getChunkSource();
+        return source.getGenerator().getBiomeSource().getNoiseBiome(
+                net.minecraft.core.QuartPos.fromBlock(x), net.minecraft.core.QuartPos.fromBlock(y), net.minecraft.core.QuartPos.fromBlock(z),
+                source.randomState().sampler());
     }
 
     /** Returns false when the spawn could not be put on good land at the right distance (it was left where it was). */

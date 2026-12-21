@@ -100,7 +100,7 @@ public final class StrongholdTracker {
 
     private static void locate(P st, ServerPlayer p) {
         st.looked = true; st.fromX = p.getX(); st.fromZ = p.getZ();
-        BlockPos found = ((ServerLevel) p.level()).findNearestMapStructure(StructureTags.EYE_OF_ENDER_LOCATED, p.blockPosition(), 100, false);
+        BlockPos found = nearestStronghold((ServerLevel) p.level(), p.blockPosition());
         st.located = found != null;
         if (found == null || !found.equals(st.target)) st.reached = false;   // a different stronghold starts over
         st.target = found;
@@ -109,7 +109,7 @@ public final class StrongholdTracker {
     private static StrongholdPayload overworld(P st, ServerPlayer p, int tik) {
         if (!st.located || st.target == null) return new StrongholdPayload(MissionMath.LOCATE, 0, 0, 0, 0, 0, tik);
         ServerLevel lvl = (ServerLevel) p.level();
-        Info info = INFO.computeIfAbsent(st.target.asLong(), k -> loadInfo(lvl, st.target));
+        Info info = info(lvl, st.target);
         BlockPos pos = p.blockPosition();
         // Standing within 5 m of the stronghold (even on the surface above it) is "found it": the tracker goes straight
         // to FIND THE PORTAL ROOM with the metres down. It stays there until the player walks well away again.
@@ -154,6 +154,52 @@ public final class StrongholdTracker {
     }
 
     /** Structure start of the stronghold (one chunk, STRUCTURE_STARTS status = what the Eye of Ender lookup already used). */
+    // Nothing here loads a chunk on the server thread: a load there waits behind every queued chunk, and behind an
+    // Orbital Strike's thousands the server froze for 60 s and the watchdog crashed it.
+
+    /** The stronghold an Eye of Ender points to: the nearest ring position, read from the generator (no chunk loaded). */
+    private static BlockPos nearestStronghold(ServerLevel lvl, BlockPos from) {
+        var set = lvl.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET)
+                .get(net.minecraft.world.level.levelgen.structure.BuiltinStructureSets.STRONGHOLDS).orElse(null);
+        if (set == null || !(set.value().placement() instanceof net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement rings)) {
+            return lvl.findNearestMapStructure(StructureTags.EYE_OF_ENDER_LOCATED, from, 100, false);   // a data pack changed strongholds
+        }
+        java.util.List<net.minecraft.world.level.ChunkPos> ring = lvl.getChunkSource().getGeneratorState().getRingPositionsFor(rings);
+        if (ring == null) return null;
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (net.minecraft.world.level.ChunkPos c : ring) {
+            BlockPos pos = rings.getLocatePos(c);
+            double dx = pos.getX() - from.getX(), dz = pos.getZ() - from.getZ(), d = dx * dx + dz * dz;
+            if (d < bestD) { bestD = d; best = pos; }
+        }
+        return best;
+    }
+
+    private static final java.util.Set<Long> LOADING = new java.util.HashSet<>();
+    private static final Info NOT_YET = new Info(null, null);
+
+    /** Portal-room bounds of a stronghold: read once its chunk is in; until then its chunk is asked for with a ticket. */
+    private static Info info(ServerLevel lvl, BlockPos start) {
+        long key = start.asLong();
+        Info known = INFO.get(key);
+        if (known != null) return known;
+        int cx = start.getX() >> 4, cz = start.getZ() >> 4;
+        if (lvl.getChunkSource().getChunkNow(cx, cz) != null) {
+            Info info = loadInfo(lvl, start);
+            INFO.put(key, info);
+            return info;
+        }
+        if (LOADING.add(key)) {
+            lvl.getChunkSource().addTicketAndLoadWithRadius(net.minecraft.server.level.TicketType.PLAYER_SPAWN,
+                    new net.minecraft.world.level.ChunkPos(cx, cz), 0).whenComplete((r, err) -> lvl.getServer().execute(() -> {
+                LOADING.remove(key);
+                if (err == null && lvl.getChunkSource().getChunkNow(cx, cz) != null) INFO.put(key, loadInfo(lvl, start));
+            }));
+        }
+        return NOT_YET;
+    }
+
     private static Info loadInfo(ServerLevel lvl, BlockPos start) {
         try {
             var structure = lvl.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(BuiltinStructures.STRONGHOLD);

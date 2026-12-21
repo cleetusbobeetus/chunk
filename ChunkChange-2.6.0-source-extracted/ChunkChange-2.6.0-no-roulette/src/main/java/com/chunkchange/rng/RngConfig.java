@@ -31,18 +31,64 @@ public final class RngConfig {
      */
     public static void pinBigFour(List<Outcome> list) {
         double others = 0;
-        for (Outcome o : list) if (o != null && o.enabled && !BIG_FOUR.contains(o.id) && !ADMIN_SWORD.equals(o.id)) others += o.weight;
-        boolean sword = false;
-        for (Outcome o : list) if (o != null && ADMIN_SWORD.equals(o.id)) sword = true;
-        // total = others / (1 - 4% - 0.1%): each big one is 1% of it, the ADMIN SWORD 0.1%
-        double total = others / (1 - BIG_FOUR.size() * BIG_FOUR_CHANCE - (sword ? ADMIN_SWORD_CHANCE : 0));
+        for (Outcome o : list) if (o != null && o.enabled && !pinned(o.id)) others += o.weight;
+        boolean sword = false, twerk = false, orbital = false;
+        for (Outcome o : list) {
+            if (o == null) continue;
+            if (ADMIN_SWORD.equals(o.id)) sword = true;
+            if (TWERK.equals(o.id)) twerk = true;
+            if (ORBITAL_STRIKE.equals(o.id)) orbital = true;
+        }
+        // total = others / (1 - 4% - 0.1% - 6% - 0.1%): each big one is 1% of it, the ADMIN SWORD 0.1%, and the add-on
+        // slots (when the wheel has them) TWERK 6% and ORBITAL STRIKE 0.1%
+        double total = others / (1 - BIG_FOUR.size() * BIG_FOUR_CHANCE - (sword ? ADMIN_SWORD_CHANCE : 0)
+                - (twerk ? TWERK_CHANCE : 0) - (orbital ? ORBITAL_STRIKE_CHANCE : 0));
         for (Outcome o : list) if (o != null && BIG_FOUR.contains(o.id)) { o.enabled = true; o.weight = total * BIG_FOUR_CHANCE; }
         for (Outcome o : list) if (o != null && ADMIN_SWORD.equals(o.id)) { o.enabled = true; o.weight = total * ADMIN_SWORD_CHANCE; }
+        for (Outcome o : list) if (o != null && TWERK.equals(o.id)) { o.enabled = true; o.weight = total * TWERK_CHANCE; }
+        for (Outcome o : list) if (o != null && ORBITAL_STRIKE.equals(o.id)) { o.enabled = true; o.weight = total * ORBITAL_STRIKE_CHANCE; }
+    }
+
+    /** The outcomes with a fixed share of spins (pinBigFour). */
+    private static boolean pinned(String id) {
+        return BIG_FOUR.contains(id) || ADMIN_SWORD.equals(id) || TWERK.equals(id) || ORBITAL_STRIKE.equals(id);
     }
 
     /** The ADMIN SWORD (Sharpness 1000) on the wheel: exactly 0.1% of spins (owner, 2026-12-10). */
     public static final String ADMIN_SWORD = "admin_sword";
     public static final double ADMIN_SWORD_CHANCE = 0.001;
+
+    /**
+     * The add-on mods' wheel slots (owner, 2026-12-21), the same share of spins as the mods give themselves on AnyChunk's
+     * wheel: TWERK (Twerk Wheel mod) 6%, ORBITAL STRIKE (Orbital Strike mod) 0.1%. Pinned like the big four.
+     */
+    public static final String TWERK = "twerk", ORBITAL_STRIKE = "orbital_strike";
+    public static final double TWERK_CHANCE = 0.06, ORBITAL_STRIKE_CHANCE = 0.001;
+
+    /**
+     * Adds the TWERK and ORBITAL STRIKE slots once each: the first time the server has the mod (its event exists) and the
+     * wheel lacks the slot. {@code done} records each slot once added or found, so a slot the streamer deletes stays deleted.
+     * The caller runs pinBigFour when something was added.
+     * @return how many slots were added
+     */
+    public static int addAddonSlots(List<Outcome> list, java.util.function.Predicate<String> eventExists, List<String> done) {
+        int added = 0;
+        for (String id : List.of(TWERK, ORBITAL_STRIKE)) {
+            if (done.contains(id)) continue;
+            boolean have = false;
+            for (Outcome o : list) if (o != null && (id.equals(o.id) || id.equals(o.event))) have = true;
+            if (have) { done.add(id); continue; }
+            if (!eventExists.test(id)) continue;
+            Outcome o = TWERK.equals(id)
+                    ? new Outcome(TWERK, "TWERK", Kind.DANGER, false, "minecraft:music_disc_pigstep", TWERK, 0).r("", "{USER} MADE YOU TWERK!")
+                    : new Outcome(ORBITAL_STRIKE, "ORBITAL STRIKE", Kind.RARE, false, "minecraft:end_crystal", ORBITAL_STRIKE, 0).r("MYTHIC", "{USER} CALLED IN AN ORBITAL STRIKE!");
+            if (TWERK.equals(id)) o.color = "#FF3BD4";
+            list.add(o);
+            done.add(id);
+            added++;
+        }
+        return added;
+    }
 
     /** One possible outcome on the reel. */
     public static final class Outcome {
@@ -147,6 +193,8 @@ public final class RngConfig {
     public int reelLength = 48;               // cells in one spin (more = faster looking)
     public Style style = new Style();
     public List<Outcome> outcomes = defaultOutcomes();
+    /** Add-on slots (TWERK, ORBITAL STRIKE) already added once; see addAddonSlots. */
+    public List<String> addonSlots = new ArrayList<>();
 
     // ---------------- defaults (~70% chaos / 30% helpful) ----------------
     public static List<Outcome> defaultOutcomes() {
@@ -195,6 +243,7 @@ public final class RngConfig {
         l.add(new Outcome("super_speed", "SUPER SPEED", Kind.HELPFUL, true, "minecraft:sugar", "effect", 30, "effect", "minecraft:speed", "seconds", "20", "level", "4").r("", "{USER} GAVE YOU SUPER SPEED!"));
         l.add(new Outcome("god_mode", "GOD MODE", Kind.RARE, true, "minecraft:beacon", "god_mode", 15, "seconds", "20").r("LEGENDARY", "{USER} GAVE YOU GOD MODE!"));
         l.add(new Outcome("time_rewind", "TIME REWIND", Kind.HELPFUL, true, "minecraft:clock", "time_rewind", 15, "seconds", "10").r("RARE", "{USER} REWOUND TIME!"));
+        addAddonSlots(l, com.chunkchange.game.EventCatalog::exists, new ArrayList<>());   // TWERK and ORBITAL STRIKE when their mods are installed (owner, 2026-12-21)
         pinBigFour(l);   // nuke, wither storm, black hole and goku: 1% each, 4% together
         return l;
     }
@@ -355,6 +404,12 @@ public final class RngConfig {
             pinBigFour(outcomes);
             fixes.add("upgraded RNG config to v5: the ADMIN SWORD at 0.1%");
             configVersion = 5;
+        }
+        if (addonSlots == null) addonSlots = new ArrayList<>();
+        int addonsAdded = addAddonSlots(outcomes, eventExists, addonSlots);   // the first start with the add-on mod
+        if (addonsAdded > 0) {
+            pinBigFour(outcomes);
+            fixes.add(addonsAdded + " add-on slot(s) added to the wheel (TWERK 6%, ORBITAL STRIKE 0.1%)");
         }
         if (outcomes.size() > 100) { outcomes = new ArrayList<>(outcomes.subList(0, 100)); fixes.add("outcomes capped at 100"); }
         Set<String> ids = new LinkedHashSet<>();
