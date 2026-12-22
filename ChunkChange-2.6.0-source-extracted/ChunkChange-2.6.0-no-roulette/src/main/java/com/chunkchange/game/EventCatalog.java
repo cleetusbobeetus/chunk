@@ -95,6 +95,7 @@ public final class EventCatalog {
         add("nuke", Category.DISASTER, "Nuke", true, true, "radius", "0");   // 0 = nuke.radius from chunkchange-effects.json
         add("apocalypse", Category.META, "Apocalypse Sequence", true, false, "sequence", "apocalypse");
         add("twerk", Category.PLAYER, "Twerk", false, false, "who", "target");
+        if (JennyHook.installed()) add("jenny", Category.PLAYER, "Jenny", false, false, "who", "target");   // run by the Jenny Companion mod
         add("orbital_strike", Category.DISASTER, "Orbital Strike (mythic)", true, true);
         add("rng_spin", Category.META, "LEGENDARY RNG Spin", false, false);
     }

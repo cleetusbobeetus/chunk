@@ -363,6 +363,7 @@ public final class GameManager {
         LIVE_SIZE.set(0);
         endAllDisasters();
         com.chunkchange.effects.EffectEngine.cancelAll("emergency stop by " + by);
+        JennyHook.stopAll("emergency stop by " + by);
         int removed = removeAllTemps();
         com.chunkchange.rng.RngManager.stop(by);
         Outcome r = ChunkChangeManager.reset(by);
@@ -640,6 +641,14 @@ public final class GameManager {
             }
             warnAll("☠ APOCALYPSE", "Survive " + steps.size() + " waves");
             return ok("sequence started (" + steps.size() + " steps)");
+        }
+
+        // ---------- Jenny Companion add-on ----------
+        if (id.equals("jenny")) {
+            ServerPlayer t = target();
+            if (t == null) return fail("no living target player");
+            String why = JennyHook.start(t, p, by);
+            return why == null ? ok("Jenny is with " + t.getScoreboardName()) : fail(why);
         }
 
         // ---------- disasters ----------
