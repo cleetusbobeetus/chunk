@@ -17,6 +17,9 @@ public final class CraterPlan {
 
     public final List<Column> crater = new ArrayList<>();
     public final List<Column> rim = new ArrayList<>();
+    /** Where rubble comes down: t = 0 at the crater's edge, 1 at {@link #FIELD} times the radius. */
+    public final List<Column> field = new ArrayList<>();
+    public static final double FIELD = 2.4;
     public final int radius;
 
     private CraterPlan(int radius) { this.radius = radius; }
@@ -24,7 +27,7 @@ public final class CraterPlan {
     public static CraterPlan of(int radius, Random rnd) {
         CraterPlan p = new CraterPlan(radius);
         double p1 = rnd.nextDouble() * Math.PI * 2, p2 = rnd.nextDouble() * Math.PI * 2;
-        int reach = (int) Math.ceil(radius * 1.7);
+        int reach = (int) Math.ceil(radius * FIELD * 1.12);
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 double d = Math.sqrt(dx * dx + dz * dz);
@@ -32,10 +35,12 @@ public final class CraterPlan {
                 double edge = edge(radius, th, p1, p2);
                 if (d <= edge) p.crater.add(new Column(dx, dz, d / edge));
                 else if (d <= edge * 1.7) p.rim.add(new Column(dx, dz, (d - edge) / (edge * 0.7)));
+                if (d > edge && d <= edge * FIELD) p.field.add(new Column(dx, dz, (d - edge) / (edge * (FIELD - 1))));
             }
         }
         p.crater.sort(Comparator.comparingDouble(Column::t));
         p.rim.sort(Comparator.comparingDouble(Column::t));
+        p.field.sort(Comparator.comparingDouble(Column::t));
         return p;
     }
 

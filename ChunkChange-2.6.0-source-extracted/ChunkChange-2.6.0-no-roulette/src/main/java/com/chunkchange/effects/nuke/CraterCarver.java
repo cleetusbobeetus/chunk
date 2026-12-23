@@ -16,10 +16,10 @@ import java.util.Random;
 
 /**
  * NukeStrike's crater, carved over many ticks centre-outward: bowl down to the world floor, scorched lining,
- * optional lava core, then a scorched/burning rim. All changes go through {@link TerrainEditor}.
+ * optional lava core, then a scorched/burning rim, then rubble all over the land around it. All changes go through {@link TerrainEditor}.
  */
 final class CraterCarver {
-    private enum Phase { CRATER, RIM, DONE }
+    private enum Phase { CRATER, RIM, RUBBLE, DONE }
 
     private static final BlockState[] INNER = weighted(
             Blocks.BLACKSTONE, 30, Blocks.BASALT, 25, Blocks.MAGMA_BLOCK, 20,
@@ -27,6 +27,10 @@ final class CraterCarver {
     private static final BlockState[] OUTER = weighted(
             Blocks.COARSE_DIRT, 30, Blocks.BLACKSTONE, 20, Blocks.BASALT, 15,
             Blocks.GRAVEL, 15, Blocks.NETHERRACK, 10, Blocks.MAGMA_BLOCK, 10);
+    private static final BlockState[] RUBBLE = weighted(
+            Blocks.BLACKSTONE, 16, Blocks.COBBLED_DEEPSLATE, 14, Blocks.COBBLESTONE, 10, Blocks.BASALT, 10, Blocks.COARSE_DIRT, 10,
+            Blocks.MAGMA_BLOCK, 9, Blocks.TUFF, 7, Blocks.NETHERRACK, 6, Blocks.COAL_BLOCK, 3,
+            Blocks.BLACKSTONE_SLAB, 8, Blocks.COBBLED_DEEPSLATE_SLAB, 7, Blocks.COBBLESTONE_SLAB, 6);
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final BlockState FIRE = Blocks.FIRE.defaultBlockState();
     private static final BlockState LAVA = Blocks.LAVA.defaultBlockState();
@@ -40,7 +44,11 @@ final class CraterCarver {
     private final BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
     private Phase phase = Phase.CRATER;
-    private int colIndex, rimIndex;
+    /** Pieces of the very ground the bomb tore up: half of the rubble is made of it. */
+    private final List<BlockState> torn = new ArrayList<>();
+    private int broken;
+    private List<long[]> heaps;
+    private int colIndex, rimIndex, fieldIndex, heapIndex;
     private CraterPlan.Column cur;
     private int curX, curZ, curY, curFloor;
     int skippedColumns;
@@ -61,8 +69,8 @@ final class CraterCarver {
     boolean done() { return phase == Phase.DONE || ed.isStopped(); }
 
     String progress() {
-        int total = plan.crater.size() + plan.rim.size();
-        int at = Math.min(total, colIndex + rimIndex);
+        int total = plan.crater.size() + plan.rim.size() + plan.field.size();
+        int at = Math.min(total, colIndex + rimIndex + fieldIndex);
         return phase == Phase.DONE ? "crater done" : "crater " + (100 * at / Math.max(1, total)) + "%";
     }
 
@@ -81,6 +89,7 @@ final class CraterCarver {
                 if (curY >= curFloor) {
                     BlockState b = w.getBlockState(m.set(curX, curY, curZ));
                     if (!b.isAir() && breakable(b)) {
+                        if (++broken % 37 == 0 && torn.size() < 160 && b.isSolidRender() && !b.hasBlockEntity()) torn.add(b);
                         if (ed.set(curX, curY, curZ, AIR, budget, TerrainEditor.CARVE) == TerrainEditor.Result.NO_BUDGET) break;
                     }
                     curY--;
@@ -88,9 +97,18 @@ final class CraterCarver {
                     finishColumn(budget);
                     cur = null;
                 }
-            } else {
-                if (rimIndex >= plan.rim.size() || (!s.scorch() && !s.fire())) { phase = Phase.DONE; continue; }
+            } else if (phase == Phase.RIM) {
+                if (rimIndex >= plan.rim.size() || (!s.scorch() && !s.fire())) { phase = Phase.RUBBLE; continue; }
                 scorchRim(plan.rim.get(rimIndex++), budget);
+            } else {
+                if (heaps == null) planHeaps();
+                if (fieldIndex < plan.field.size()) {          // loose blocks everywhere, thinning out
+                    CraterPlan.Column c = plan.field.get(fieldIndex++);
+                    if (rnd.nextDouble() < 0.26 * Math.pow(1 - c.t(), 1.4)) drop(cx + c.dx(), cz + c.dz(), budget);
+                } else if (heapIndex < heaps.size()) {         // and heaps, the big ones near the edge
+                    long[] h = heaps.get(heapIndex++);
+                    heap((int) h[0], (int) h[1], h[2] / 10.0, budget);
+                } else phase = Phase.DONE;
             }
         }
         ed.endTick();
@@ -149,6 +167,62 @@ final class CraterCarver {
                 ed.set(x, y + 1, z, FIRE, budget, TerrainEditor.DECORATE);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ rubble
+
+    private void planHeaps() {
+        heaps = new ArrayList<>();
+        if (plan.field.isEmpty()) return;
+        for (int i = 0, n = Math.max(6, s.radius() * 2); i < n; i++) {
+            CraterPlan.Column c = plan.field.get((int) (plan.field.size() * Math.pow(rnd.nextDouble(), 1.7)));
+            heaps.add(new long[]{cx + c.dx(), cz + c.dz(), Math.round(10 * (1.2 + 2.6 * (1 - c.t()) * rnd.nextDouble()))});
+        }
+    }
+
+    /** A chunk of the ground has come down here: it breaks into a small burning heap. */
+    void land(int x, int z, TickBudget budget) {
+        if (ed.isStopped()) return;
+        floats = true;
+        heap(x, z, 1.1 + rnd.nextDouble() * 1.1, budget);
+        floats = false;
+    }
+    private boolean floats;
+
+    private void heap(int x, int z, double r, TickBudget budget) {
+        int n = (int) Math.ceil(r);
+        for (int dx = -n; dx <= n; dx++) for (int dz = -n; dz <= n; dz++) {
+            double d = Math.sqrt(dx * dx + dz * dz) + rnd.nextDouble() * 0.7;
+            for (int h = (int) Math.ceil((r - d) * 0.8); h > 0; h--) drop(x + dx, z + dz, budget);
+        }
+        if (s.fire()) burn(x, z, budget);
+    }
+
+    /** One block of rubble on top of whatever is there; at sea loose blocks sink to the bottom and the big chunks float. Never on a chest or where a player stands. */
+    private void drop(int x, int z, TickBudget budget) {
+        int y = surface(x, z);
+        if (y == Integer.MIN_VALUE) return;
+        BlockState st = !torn.isEmpty() && rnd.nextBoolean() ? torn.get(rnd.nextInt(torn.size())) : RUBBLE[rnd.nextInt(RUBBLE.length)];
+        ed.set(x, y, z, st, budget, TerrainEditor.CARVE);
+        if (s.fire() && rnd.nextDouble() < 0.07) burn(x, z, budget);
+    }
+
+    private void burn(int x, int z, TickBudget budget) {
+        int y = surface(x, z);
+        if (y != Integer.MIN_VALUE && w.getBlockState(m.set(x, y - 1, z)).isSolidRender() && w.getBlockState(m.set(x, y, z)).getFluidState().isEmpty()) ed.set(x, y, z, FIRE, budget, TerrainEditor.DECORATE);
+    }
+
+    /** The first free place on top of the ground (under leaves), or MIN_VALUE when nothing may lie there. */
+    private int surface(int x, int z) {
+        if (ed.peek(x, cy, z) == null) return Integer.MIN_VALUE;
+        int y = w.getHeight(floats ? Heightmap.Types.MOTION_BLOCKING_NO_LEAVES : Heightmap.Types.OCEAN_FLOOR, x, z);
+        if (y <= bottom || y >= maxY) return Integer.MIN_VALUE;
+        BlockState at = w.getBlockState(m.set(x, y, z)), under = w.getBlockState(m.set(x, y - 1, z));
+        if (at.is(Blocks.LAVA) || under.is(Blocks.LAVA) || !(at.isAir() || at.canBeReplaced())
+                || !(under.blocksMotion() || floats && !under.getFluidState().isEmpty()) || under.hasBlockEntity() || under.is(BlockTags.LEAVES)) return Integer.MIN_VALUE;
+        for (net.minecraft.server.level.ServerPlayer p : w.players())
+            if (Math.abs(p.getX() - x - 0.5) < 1.6 && Math.abs(p.getZ() - z - 0.5) < 1.6 && Math.abs(p.getY() - y) < 4) return Integer.MIN_VALUE;
+        return y;
     }
 
     private static BlockState[] weighted(Object... pairs) {

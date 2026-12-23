@@ -39,7 +39,7 @@ import java.util.Random;
 /**
  * NukeStrike 1.2.0 as a native Fabric effect: missile falls straight down with exhaust, whistle and boss bar,
  * chase camera hands the view back ~1 block above the target's head, then flash, fireball, shockwave rings,
- * blast damage/knockback, burning debris, crater and mushroom cloud.
+ * blast damage/knockback, burning debris that comes down as rubble, crater and mushroom cloud.
  *
  * A streamer whose game has Legend Cinema sees the movie instead (Speedy, the button, the rocket, the ball from space): no
  * missile, camera or titles then, and everything below happens on the movie's last beat, exactly at the target.
@@ -213,11 +213,14 @@ public final class NukeEffect implements CinematicEffect {
     }
 
     private void tickBlast(TickBudget budget) {
+        if (editor != null) holdGround();
+        landing = budget;
+        debris.tick();                                               // before the digging: that uses up the whole tick's block budget
         if (carver != null && !carver.done()) carver.tick(budget);
         if (!cloud.done()) cloud.tick();
-        debris.tick();
+        if (editor != null) editor.endTick();
         boolean terrainDone = carver == null || carver.done();
-        if (terrainDone && editor != null) {
+        if (terrainDone && debris.isEmpty() && editor != null) {
             editor.close();
             changedBlocks = editor.changed;
             if (editor.skippedProtected + editor.skippedUnloaded + carver.skippedColumns > 0) {
@@ -247,6 +250,7 @@ public final class NukeEffect implements CinematicEffect {
         removeMissile();
         if (camera != null) { camera.release(); camera = null; }
         BlockPos b = BlockPos.containing(at);
+        ground = b;
         Vec3 c = Vec3.atCenterOf(b);
         int r = s.radius();
         LegendCinema.blast(show, level, c, r, 400);
@@ -255,13 +259,39 @@ public final class NukeEffect implements CinematicEffect {
         blastSounds(c);
         if (s.damageEntities()) blastEntities(c);
         debris = new DebrisField(level);
-        debris.launch(id, c, s.debrisCount(), DEBRIS, rnd);
+        debris.onLand = this::landed;
+        debris.launch(id, c, s.debrisCount() * 2, DEBRIS, rnd);
         if (s.destroyBlocks()) {
             editor = new TerrainEditor(level, id, NukeType.ID, EffectEngine.config().global, s.preserveBlockEntities());
             carver = new CraterCarver(editor, b.getX(), b.getY(), b.getZ(), s, rnd);
         }
         cloud = new MushroomCloud(level, c, r, movies ? 0 : s.cloudDuration());
         phase = Phase.BLAST;
+    }
+
+    /**
+     * Keeps the ground round the crater loaded until the last rubble lies there: the nuke kills most players, and once they
+     * respawn far away the unfinished rest would be skipped. The ticket runs out by itself 15 seconds after the last call.
+     */
+    private void holdGround() {
+        if (hold++ % 100 != 0) return;
+        int chunks = (int) Math.ceil(s.radius() * CraterPlan.FIELD * 1.12 / 16) + 1;
+        level.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(ground), chunks);
+    }
+    private int hold;
+    private BlockPos ground;
+
+    private TickBudget landing;
+    private long thud;
+
+    /** A flying chunk of ground comes down: a thud, and a heap of burning rubble that stays. */
+    private void landed(Vec3 at) {
+        BlockPos b = BlockPos.containing(at);
+        if (carver != null && editor != null) carver.land(b.getX(), b.getZ(), landing);
+        long now = EffectEngine.tickCount();
+        if (now == thud) return;                                     // one thud a tick is enough
+        thud = now;
+        level.playSound(null, b, SoundEvents.MACE_SMASH_GROUND, net.minecraft.sounds.SoundSource.BLOCKS, 2.5f, 0.5f + rnd.nextFloat() * 0.3f);
     }
 
     private void oldFireball(Vec3 c, int r) {

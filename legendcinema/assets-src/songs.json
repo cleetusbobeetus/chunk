@@ -15,6 +15,12 @@
    "map": "$LIB/music/imported/in-all-clear/map.json",
    "note": "Suno Pro, 2026-12-23"
   }
+,
+  "naughty": {
+   "file": "$LIB/music/imported/in-naughty-list/song.flac",
+   "map": "$LIB/music/imported/in-naughty-list/map.json",
+   "note": "Suno Pro, 2026-12-23"
+  }
  },
  "parts": {
   "nuke": {
@@ -37,7 +43,9 @@
    "end": "dubstep",
    "endDrop": 56,
    "home": "clear",
-   "homeDrop": 58
+   "homeDrop": 58,
+   "dance": "naughty",
+   "danceDrop": 34
   }
  }
 }

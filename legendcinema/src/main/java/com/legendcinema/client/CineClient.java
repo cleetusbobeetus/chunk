@@ -85,7 +85,7 @@ public final class CineClient implements ClientModInitializer {
     public static void frame() {
         Minecraft mc = Minecraft.getInstance(); double n = System.nanoTime() / 1e9, dt = Math.max(0, n - last); last = n; Meshes.upload(false); worldView = null;
         if (mc.level == null || mc.player == null) { if (movie != null && !(mc.screen instanceof LevelLoadingScreen)) stop(); return; }
-        if (movie == null) { if (freeAt > 0 && n > freeAt) { freeAt = -1; Gfx.free(); } if (!mc.isPaused()) Blast.tick(dt); return; }
+        if (movie == null) { if (freeAt > 0 && n > freeAt && !Blast.on()) { freeAt = -1; Gfx.free(); } if (!mc.isPaused()) Blast.tick(dt); return; }
         if (mc.isPaused()) return;
         Gfx.measure(dt); frames++; total += dt; if (frames > 3) worst = Math.max(worst, dt);
         if (seek >= 0) return;

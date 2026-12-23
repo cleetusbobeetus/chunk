@@ -68,6 +68,7 @@ final class Rig {
         for (int k = -1; k < 2; k += 2) d(s, "speedy_brow", new Matrix4f(head).translate(k * 1.95f * PX, (5.55f + (float) brow * .75f) * PX, 4.15f * PX).rotateZ((float) (k * (brow < 0 ? brow * -.35 : brow * -.12))));
         d(s, "speedy_uarm", uarmR); d(s, "speedy_uarm", new Matrix4f(uarmL).rotateY((float) Math.PI)); d(s, "speedy_farm", farmR); d(s, "speedy_farm", farmL); d(s, "speedy_uleg_r", ulegR); d(s, "speedy_uleg_l", ulegL); d(s, "speedy_lleg", llegR); d(s, "speedy_lleg", llegL); return this;
     }
+    Rig jenny(Stage s) { d(s, "jenny_body", body); d(s, "jenny_head", head); d(s, "jenny_uarm", uarmR); d(s, "jenny_uarm", uarmL); d(s, "jenny_farm", farmR); d(s, "jenny_farm", farmL); d(s, "jenny_uleg", ulegR); d(s, "jenny_uleg", ulegL); d(s, "jenny_lleg", llegR); d(s, "jenny_lleg", llegL); return this; }
     Rig helmet(Stage s) { s.draw("visor", head).glass(); s.draw("visor_ring", head); return this; }
     Rig santa(Stage s) {
         d(s, "santa_body", body); d(s, "santa_head", head); d(s, "santa_jaw", new Matrix4f(head).translate(0, 1.35f * PX, 0).rotateX((float) (jaw * .62)).translate(0, (float) (-jaw * .7) * PX, 0));

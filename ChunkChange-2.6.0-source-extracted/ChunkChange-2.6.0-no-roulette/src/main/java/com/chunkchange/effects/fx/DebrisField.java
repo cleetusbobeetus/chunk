@@ -18,7 +18,7 @@ import java.util.Random;
 /**
  * Burning chunks of rock thrown out by a blast. Purely visual: they are block displays moved by a tiny
  * server-side physics step and removed (with a puff of smoke) when they hit the ground. Unlike falling-block
- * entities they can never place a block or drop an item.
+ * entities they place no block and drop no item themselves; what a landing leaves behind is up to {@link #onLand}.
  */
 public final class DebrisField {
     private static final int MAX_AGE = 160;
@@ -38,6 +38,8 @@ public final class DebrisField {
 
     private final ServerLevel level;
     private final List<Piece> pieces = new ArrayList<>();
+    /** Called where a piece hits the ground. */
+    public java.util.function.Consumer<Vec3> onLand = at -> { };
 
     public DebrisField(ServerLevel level) { this.level = level; }
 
@@ -46,7 +48,7 @@ public final class DebrisField {
             Vec3 at = c.add(r.nextDouble(-3, 3), r.nextDouble(1, 4), r.nextDouble(-3, 3));
             double a = r.nextDouble(Math.PI * 2), out = r.nextDouble(0.6, 2.0);
             Vec3 vel = new Vec3(Math.cos(a) * out, r.nextDouble(1.0, 2.4), Math.sin(a) * out);
-            float s = (float) r.nextDouble(0.6, 1.1);
+            float s = (float) (i % 5 == 0 ? r.nextDouble(1.6, 2.6) : r.nextDouble(0.6, 1.2));
             Transformation t = new Transformation(new Vector3f(-s / 2, -s / 2, -s / 2), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf());
             Display.BlockDisplay d = FxEntities.block(level, strikeId, at.x, at.y, at.z, blocks[r.nextInt(blocks.length)], t, 2, 4f);
             Quaternionf spin = new Quaternionf().rotateXYZ((float) r.nextGaussian() * 0.3f, (float) r.nextGaussian() * 0.3f, (float) r.nextGaussian() * 0.3f);
@@ -66,6 +68,7 @@ public final class DebrisField {
             if (hit || p.e.isRemoved()) {
                 Fx.particles(level, ParticleTypes.LARGE_SMOKE, p.pos, 8, 0.4, 0.4, 0.4, 0.03);
                 Fx.particles(level, ParticleTypes.LAVA, p.pos, 3, 0.3, 0.2, 0.3, 0);
+                if (p.age <= MAX_AGE && next.y >= level.getMinY() && level.isLoaded(bp)) onLand.accept(p.pos);
                 if (!p.e.isRemoved()) p.e.discard();
                 it.remove();
                 continue;

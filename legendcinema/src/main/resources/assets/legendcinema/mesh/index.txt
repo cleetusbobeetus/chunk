@@ -30,7 +30,12 @@ gift
 gift_ribbon
 globe
 hammer
-index.txt
+jenny_body
+jenny_farm
+jenny_head
+jenny_lleg
+jenny_uarm
+jenny_uleg
 pitch_l
 pitch_r
 rocket1

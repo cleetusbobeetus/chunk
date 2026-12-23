@@ -19,4 +19,5 @@ for (const f of fs.readdirSync(src).filter(f => f.endsWith('.glb'))) {
     const z = zlib.gzipSync(b, { level: 9 }); total += z.length; fs.writeFileSync(path.join(out, `${name}.lcm`), z); console.log(`${name.padEnd(20)} ${String(V.length).padStart(7)} points ${String(I.length / 3).padStart(7)} triangles ${(z.length / 1024).toFixed(0).padStart(5)} KB`);
   }
 }
+fs.writeFileSync(path.join(out, 'index.txt'), fs.readdirSync(out).filter(f => f.endsWith('.lcm')).map(f => f.slice(0, -4)).sort().join('\n') + '\n');
 console.log(`${(total / 1048576).toFixed(1)} MB, ${bad} problems`); process.exit(bad ? 1 : 0);

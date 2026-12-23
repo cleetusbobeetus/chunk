@@ -196,6 +196,35 @@ def speedy():
     b = M('visor'); b.sphere((0, 4.6 * PX, 0), 7.6 * PX, H(0xBFE4FF), 120, 32); b.save()
     c = M('visor_ring'); c.lathe([(5.0 * PX, -0.5 * PX), (6.4 * PX, -0.5 * PX), (6.4 * PX, 0.8 * PX), (5.0 * PX, 0.8 * PX)], H(0xD8DCE2), 110, 32); c.save()
 
+# ================================================================== JENNY (our own Jenny Companion: brown hair, the pink flower, a striped jumper, black trousers)
+def jenny():
+    r = random.Random(11); SK, SK2, HR, HR2, KN, KN2, TR, SO = H(0xE3B08C), H(0xC48D6B), H(0x5A3418), H(0x7A4A24), H(0x5B2C82), H(0x42205F), H(0x1B1B20), H(0x7A48A8); hair = lambda: (HR if r.random() < .6 else HR2) * r.uniform(.85, 1.12)
+    m = M('jenny_head')
+    def face(f, u, v):
+        if f == 'front':
+            if (abs(u - .16) < .09 or abs(u - .84) < .09) and .26 < v < .40: return H(0xE88A86)
+            return SK if v < .84 else HR
+        return SK2 if f == 'bottom' else hair() if f != 'bottom' else SK2
+    m.box((0, 4 * PX, 0), (8 * PX, 8 * PX, 8 * PX), SK, 34, grid=(16, 16), paint=face, r=.3 * PX, noise=.02)
+    for i in range(9):      # locks: over the brow, down both sides and down the back
+        x = (-3.9 + i * .975) * PX; m.box((x, (7.3 + .25 * abs(i - 4) * -.6) * PX, 4.25 * PX), (1.0 * PX, (1.5 + .35 * abs(i - 4)) * PX, .7 * PX), hair(), 30, noise=.08)
+    for sx in (-1, 1):
+        for k in range(6): h = r.uniform(8.6, 9.8); m.box((sx * 4.35 * PX, (8.3 - h / 2) * PX, (3.6 - k * 1.5) * PX), (.85 * PX, h * PX, 1.5 * PX), hair(), 30, noise=.08)
+    for k in range(8): h = r.uniform(10.4, 12); m.box(((-3.7 + k * 1.06) * PX, (8.3 - h / 2) * PX, -4.35 * PX), (1.1 * PX, h * PX, .9 * PX), hair(), 30, noise=.08)
+    m.box((0, 8.25 * PX, 0), (8.9 * PX, .8 * PX, 9.2 * PX), HR, 30, noise=.12, grid=(9, 1))
+    for sx in (-1, 1):      # happy shut eyes, brows
+        for dx, dy in ((-.8, -.25), (-.4, .05), (0, .18), (.4, .05), (.8, -.25)): m.box(((sx * 1.95 + dx) * PX, (3.9 + dy) * PX, 4.06 * PX), (.5 * PX, .34 * PX, .16 * PX), H(0x2A1710), 30, noise=0)
+        m.box((sx * 1.95 * PX, 5.35 * PX, 4.05 * PX), (1.7 * PX, .32 * PX, .16 * PX), HR, 20, noise=0)
+    m.box((0, 1.65 * PX, 4.03 * PX), (2.3 * PX, 1.3 * PX, .16 * PX), H(0x6A1220), 40, noise=0); m.box((0, 2.12 * PX, 4.10 * PX), (1.9 * PX, .4 * PX, .12 * PX), H(0xF7F7F2), 100, noise=0); m.box((0, 1.2 * PX, 4.10 * PX), (1.2 * PX, .4 * PX, .12 * PX), H(0xE0707A), 60, noise=0)
+    for k in range(6): a = k / 6 * 2 * math.pi; m.box(((-3.7 + 1.25 * math.cos(a)) * PX, (7.3 + 1.25 * math.sin(a)) * PX, 4.8 * PX), (1.2 * PX, 1.2 * PX, .6 * PX), H(0xD8379A) * r.uniform(.9, 1.15), 50, noise=0)
+    m.box((-3.7 * PX, 7.3 * PX, 5.05 * PX), (1.3 * PX, 1.3 * PX, .6 * PX), H(0xF2C230), 70, noise=0); m.ao(.16, 28, .8).save()
+    knit = lambda f, u, v: (KN if int(v * 6) % 2 else KN2) * (.95 + .1 * (int(u * 24) % 2))
+    b = M('jenny_body'); b.box((0, 6 * PX, 0), (8 * PX, 12 * PX, 4 * PX), KN, 18, grid=lambda f: (24, 24) if f in ('front', 'back') else (12, 24) if f in ('left', 'right') else (8, 4), paint=lambda f, u, v: TR if v < .05 and f not in ('top', 'bottom') else knit(f, u, v), r=.35 * PX, noise=.02); b.box((0, 12 * PX, 0), (4.8 * PX, .7 * PX, 3.6 * PX), KN2, 18); b.box((0, 12.45 * PX, 0), (3.4 * PX, .5 * PX, 3 * PX), SK, 34); b.ao(.16, 24, .6).save()
+    a = M('jenny_uarm'); a.box((0, -2.4 * PX, 0), (3.6 * PX, 5.0 * PX, 4.2 * PX), KN, 18, grid=(12, 12), paint=knit, r=.35 * PX); a.box((0, -5.3 * PX, 0), (3.5 * PX, 1.8 * PX, 4.0 * PX), KN, 18); a.ao(.12, 20, .6).save()
+    a = M('jenny_farm'); a.box((0, -1.9 * PX, 0), (3.6 * PX, 4.4 * PX, 4.2 * PX), KN, 18, grid=(12, 12), paint=knit, r=.35 * PX); a.box((0, -5.0 * PX, 0), (3.0 * PX, 2.2 * PX, 3.4 * PX), SK, 34, r=.4 * PX); a.save()
+    l = M('jenny_uleg'); l.box((0, -2.7 * PX, 0), (3.95 * PX, 5.6 * PX, 3.95 * PX), TR, 22, r=.3 * PX, noise=.03); l.box((0, -5.7 * PX, 0), (3.8 * PX, 1.6 * PX, 3.8 * PX), TR, 22); l.ao(.12, 20, .6).save()
+    l = M('jenny_lleg'); l.box((0, -1.9 * PX, 0), (3.85 * PX, 4.4 * PX, 3.85 * PX), TR, 22, r=.3 * PX, noise=.03); l.box((0, -4.9 * PX, .35 * PX), (4.3 * PX, 1.9 * PX, 5.0 * PX), H(0x15151A), 60, r=.3 * PX); l.box((0, -5.75 * PX, .4 * PX), (4.5 * PX, .55 * PX, 5.3 * PX), SO, 50); l.save()
+
 def ico():
     p = (1 + 5 ** 0.5) / 2; V = np.array([(0, s, t * p) for s in (-1, 1) for t in (-1, 1)] + [(s, t * p, 0) for s in (-1, 1) for t in (-1, 1)] + [(t * p, 0, s) for s in (-1, 1) for t in (-1, 1)]); return V / np.linalg.norm(V[0])
 def ball():
@@ -528,6 +557,6 @@ def theend():
         for k in range(3): x = L * (k + 1) / 3; b.tube([(x, 0, 0), (x, -0.15, -ch * 0.92)], [0.14, 0.05], GR, 60, 6)
         b.save()
 
-GEN = {f.__name__: f for f in (speedy, ball, santa, warroom, stadium, rocket, forge, village, props, theend)}
+GEN = {f.__name__: f for f in (speedy, jenny, ball, santa, warroom, stadium, rocket, forge, village, props, theend)}
 for k in ONLY or GEN: GEN[k]()
 print('DONE', flush=True)
