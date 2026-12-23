@@ -1,0 +1,43 @@
+{
+ "songs": {
+  "dubstep": {
+   "file": "$LIB/music/beats/dubstep-1/dubstep-1.ogg",
+   "map": "$LIB/music/beats/dubstep-1/map.json",
+   "note": "BioSim Engine's beat maker"
+  },
+  "nail": {
+   "file": "$LIB/music/imported/in-nail-driver/song.flac",
+   "map": "$LIB/music/imported/in-nail-driver/map.json",
+   "note": "Suno Pro, 2026-12-23"
+  },
+  "clear": {
+   "file": "$LIB/music/imported/in-all-clear/song.flac",
+   "map": "$LIB/music/imported/in-all-clear/map.json",
+   "note": "Suno Pro, 2026-12-23"
+  }
+ },
+ "parts": {
+  "nuke": {
+   "song": "dubstep",
+   "drop": 24
+  },
+  "nuke_quick": {
+   "song": "dubstep",
+   "drop": 56
+  },
+  "god_kit": {
+   "song": "nail",
+   "drop": 65
+  },
+  "santa": {
+   "north": "clear",
+   "northDrop": 24,
+   "ride": "clear",
+   "rideDrop": 49,
+   "end": "dubstep",
+   "endDrop": 56,
+   "home": "clear",
+   "homeDrop": 58
+  }
+ }
+}

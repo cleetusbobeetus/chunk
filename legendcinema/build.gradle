@@ -1,0 +1,22 @@
+// LEGEND CINEMA: the full-screen 3D movies of our gifts (NUKE, GOD KIT, SANTA TO THE END). One source, nested in every game's jar.
+plugins { id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" }
+version = project.mod_version
+group = 'com.legendcinema'
+base { archivesName = 'legendcinema-fabric' }
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+// The film test boots the real game, plays the movies and saves pictures (FILM_OUT). FILM_MODS: a folder with a game's jars.
+fabricApi { configureTests { createSourceSet = true; modId = "legendcinema-film"; enableGameTests = false; enableClientGameTests = true; eula = true } }
+loom.runs.clientGameTest {
+    vmArg "-Dfabric.client.gametest.disableNetworkSynchronizer=true"
+    vmArg "-Xmx2500M"; if (System.getenv("FILM_TIME")) vmArg "-Dlegendcinema.time=true"
+    if (System.getenv("FILM_MODS")) vmArg "-Dfabric.addMods=" + System.getenv("FILM_MODS")
+    if (System.getenv("FILM_DIR")) runDir = "build/run/" + System.getenv("FILM_DIR")
+}
+processResources { inputs.property "version", project.version; filesMatching("fabric.mod.json") { expand "version": inputs.properties.version } }
+tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = "UTF-8" }
+java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }

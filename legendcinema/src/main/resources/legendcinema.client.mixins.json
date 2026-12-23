@@ -1,0 +1,1 @@
+{ "required": true, "package": "com.legendcinema.mixin", "compatibilityLevel": "JAVA_21", "client": ["GameRendererMixin", "KeyboardInputMixin", "MouseHandlerMixin", "MinecraftMixin", "CameraMixin", "SoundManagerAccess", "SoundEngineAccess", "ChannelAccessor"], "injectors": { "defaultRequire": 1 } }

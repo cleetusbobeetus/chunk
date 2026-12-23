@@ -1,0 +1,533 @@
+"""LEGEND CINEMA models, made with the BioSim engine's Blender asset factory (J:/biosimengine/tools/blender/biolib.py).
+blender -b -t 16 --factory-startup -P build_models.py -- --out <dir> [--only speedy,santa]
+Metres, y up, facing +z. One pixel of a character is 1/16 m. The alpha of a colour is the material: 0..127 gloss, 128..255 glow."""
+import sys, os, math, random
+sys.path.insert(0, os.environ.get('BIOSIM', 'J:/biosimengine') + '/tools/blender')
+import bpy, numpy as np
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+import biolib
+A = sys.argv[sys.argv.index('--') + 1:]
+OUT = A[A.index('--out') + 1]; ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
+PX = 1 / 16
+
+def H(h): return np.array([(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255])
+def rot(rx=0, ry=0, rz=0):
+    cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+    return np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]]) @ np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+
+class M:
+    """a mesh of loose quads: every quad has its own colour, normals are given, so voxel art stays crisp"""
+    def __init__(s, name): s.name = name; s.V, s.N, s.C = [], [], []; s.rng = np.random.default_rng(abs(hash_(name)))
+    def quad(s, p, n, c, a=20):
+        s.V.append(np.asarray(p, float)); n = np.asarray(n, float); s.N.append(np.broadcast_to(n, (4, 3)) if n.ndim == 1 else n); s.C.append((*np.clip(c, 0, 1), a / 255))
+    def box(s, c, size, col, a=20, r=None, R=None, grid=None, paint=None, noise=0.03, skip=''):
+        """a rounded box. col: colour or fn; paint(face, u, v) -> colour, (colour, alpha) or None; u, v 0..1 from the lower left seen from outside"""
+        c, h = np.asarray(c, float), np.asarray(size, float) / 2; r = min(h) * 0.18 if r is None else min(r, min(h) * 0.99); R = np.eye(3) if R is None else R; col = np.asarray(col, float)
+        for f, ax, sg in (('right', 0, 1), ('left', 0, -1), ('top', 1, 1), ('bottom', 1, -1), ('front', 2, 1), ('back', 2, -1)):
+            if f in skip: continue
+            ua, va = {0: (2, 1), 1: (0, 2), 2: (0, 1)}[ax]; us = {'right': -1, 'left': 1, 'top': 1, 'bottom': 1, 'front': 1, 'back': -1}[f]; vs = {'top': -1, 'bottom': 1}.get(f, 1)
+            gu, gv = (grid(f) if callable(grid) else grid or (1, 1)); edge = lambda n, half: np.unique(np.round(np.concatenate([np.linspace(-1, 1, n + 1), [-1 + r / half, 1 - r / half]] if r > 1e-6 else [np.linspace(-1, 1, n + 1)]), 6))
+            U, W = edge(gu, h[ua]), edge(gv, h[va]); P = np.zeros((len(W), len(U), 3)); P[..., ax] = sg * h[ax]; P[..., ua] = U[None] * h[ua] * us; P[..., va] = W[:, None] * h[va] * vs
+            inner = np.clip(P, -(h - r), h - r); d = P - inner; l = np.linalg.norm(d, axis=-1, keepdims=True); nn = np.where(l > 1e-9, d / np.maximum(l, 1e-9), 0)
+            if r > 1e-6: P = inner + nn * r
+            else: nn[..., ax] = sg
+            P = P @ R.T + c; nn = nn @ R.T
+            for i in range(len(W) - 1):
+                for j in range(len(U) - 1):
+                    u, v = (U[j] + U[j + 1]) / 4 + 0.5, (W[i] + W[i + 1]) / 4 + 0.5; q, al = col, a
+                    if paint is not None:
+                        t = paint(f, u, v)
+                        if t is not None: q, al = t if isinstance(t, tuple) else (t, a)
+                    k = 1 + (s.rng.random() - 0.5) * 2 * noise
+                    s.quad([P[i, j], P[i, j + 1], P[i + 1, j + 1], P[i + 1, j]], np.array([nn[i, j], nn[i, j + 1], nn[i + 1, j + 1], nn[i + 1, j]]), np.asarray(q) * k, al)
+        return s
+    def lathe(s, prof, col, a=40, sides=40, c=(0, 0, 0), R=None, arc=(0, 2 * math.pi), smooth=True):
+        """(radius, y[, colour[, alpha]]) from low to high, round the y axis; col may be fn(angle, y)"""
+        R = np.eye(3) if R is None else R; c = np.asarray(c, float); an = np.linspace(arc[0], arc[1], sides + 1)
+        for k in range(len(prof) - 1):
+            (r0, y0), (r1, y1) = prof[k][:2], prof[k + 1][:2]; dy, dr = y1 - y0, r1 - r0; L = math.hypot(dy, dr) or 1
+            q = prof[k][2] if len(prof[k]) > 2 else col; al = prof[k][3] if len(prof[k]) > 3 else a
+            for j in range(sides):
+                t0, t1 = an[j], an[j + 1]; f = lambda t, r, y: np.array([math.cos(t) * r, y, math.sin(t) * r]); n = lambda t: np.array([math.cos(t) * dy / L, -dr / L, math.sin(t) * dy / L])
+                if r0 < 1e-5 and r1 < 1e-5: continue
+                P = np.array([f(t0, r0, y0), f(t0, r1, y1), f(t1, r1, y1), f(t1, r0, y0)]) @ R.T + c; tm = (t0 + t1) / 2; nm = (np.array([n(t0), n(t0), n(t1), n(t1)]) if smooth else np.array([n(tm)] * 4)) @ R.T; qq = q(tm, (y0 + y1) / 2) if callable(q) else q
+                if isinstance(qq, tuple): qq, al2 = qq
+                else: al2 = al
+                s.quad(P, nm, qq, al2)
+        return s
+    def tube(s, pts, rad, col, a=40, sides=8):
+        p, n, b = biolib.frames(pts); rad = np.broadcast_to(rad, (len(p),)); t = np.linspace(0, 2 * np.pi, sides + 1); rings = [np.array([(np.cos(x) * n[k] + np.sin(x) * b[k]) for x in t]) for k in range(len(p))]
+        for k in range(len(p) - 1):
+            for j in range(sides):
+                N4 = np.array([rings[k][j], rings[k][j + 1], rings[k + 1][j + 1], rings[k + 1][j]]); P = np.array([p[k] + N4[0] * rad[k], p[k] + N4[1] * rad[k], p[k + 1] + N4[2] * rad[k + 1], p[k + 1] + N4[3] * rad[k + 1]]); s.quad(P, N4, col, a)
+        return s
+    def sphere(s, c, r, col, a=40, n=24, sq=(1, 1, 1)):
+        c = np.asarray(c, float); sq = np.asarray(sq, float); m = n // 2; f = lambda i, j: np.array([math.sin(math.pi * i / m) * math.cos(2 * math.pi * j / n), -math.cos(math.pi * i / m), math.sin(math.pi * i / m) * math.sin(2 * math.pi * j / n)])
+        for i in range(m):
+            for j in range(n):
+                D = np.array([f(i, j), f(i + 1, j), f(i + 1, j + 1), f(i, j + 1)]); q = col(D.mean(0) / np.linalg.norm(D.mean(0))) if callable(col) else col; al = a
+                if isinstance(q, tuple): q, al = q
+                N4 = D / sq; N4 /= np.linalg.norm(N4, axis=1)[:, None]; s.quad(c + D * r * sq, N4, q, al)
+        return s
+    def add(s, o, c=(0, 0, 0), R=None, k=1.0, tint=None):
+        R = np.eye(3) if R is None else R
+        for v, n, q in zip(o.V, o.N, o.C): s.V.append(v * k @ R.T + np.asarray(c)); s.N.append(n @ R.T); s.C.append(q if tint is None else (*(np.array(q[:3]) * tint), q[3]))
+        return s
+    def orient(s):
+        V, N = np.array(s.V), np.array(s.N); g = np.cross(V[:, 2] - V[:, 0], V[:, 3] - V[:, 1]); bad = (g * N.sum(1)).sum(1) < 0
+        for i in np.nonzero(bad)[0]: s.V[i] = s.V[i][::-1]; s.N[i] = np.asarray(s.N[i])[::-1]
+    def ao(s, dist=1.0, rays=28, strength=0.75, ground=None):
+        """ambient shadow, traced: how much of the sky each corner sees within dist"""
+        s.orient(); V = np.array(s.V).reshape(-1, 3); N = np.array(s.N).reshape(-1, 3); F = np.arange(len(V)).reshape(-1, 4); vv, ff = V.tolist(), F.tolist()
+        if ground is not None: b = len(vv); lo, hi = V.min(0) - 5, V.max(0) + 5; vv += [[lo[0], ground, lo[2]], [hi[0], ground, lo[2]], [hi[0], ground, hi[2]], [lo[0], ground, hi[2]]]; ff.append([b, b + 1, b + 2, b + 3])
+        T = BVHTree.FromPolygons(vv, ff); g = np.random.default_rng(7); D = g.normal(size=(rays, 3)); D /= np.linalg.norm(D, axis=1)[:, None]; key = {}; out = np.ones(len(V))
+        cen = V.reshape(-1, 4, 3).mean(1).repeat(4, 0)
+        for i in range(len(V)):
+            p = V[i] + (cen[i] - V[i]) * 0.06; k = tuple(np.round(np.concatenate([p, N[i]]), 3)); h = key.get(k)
+            if h is None:
+                o = Vector(p + N[i] * 0.004 * max(1, dist)); w = t = 0
+                for d in D:
+                    e = d + N[i] * 1.02; l = math.sqrt(e @ e); e = e / l; q = T.ray_cast(o, Vector(e), dist); t += 1
+                    if q[0] is not None: w += (1 - q[3] / dist) ** 0.7
+                h = key[k] = 1 - strength * w / t
+            out[i] = h
+        s.A = out.reshape(-1, 4); return s
+    @staticmethod
+    def faces(V):
+        """quads; one whose two corners are the same point (the tip of a cone, a ball's triangles) is a triangle"""
+        F = []
+        for q in range(0, len(V), 4):
+            keep = [q + k for k in range(4) if np.abs(V[q + k] - V[q + (k + 1) % 4]).max() > 1e-6]
+            if len(keep) > 2: F.append(keep)
+        return F
+    def save(s):
+        s.orient(); V = np.array(s.V).reshape(-1, 3); N = np.array(s.N).reshape(-1, 3); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; C = np.repeat(np.array(s.C), 4, 0); ao = getattr(s, 'A', None)
+        if ao is not None: glow = C[:, 3:] > 0.5; C[:, :3] = np.where(glow, C[:, :3], C[:, :3] * ao.reshape(-1, 1))
+        biolib.reset(); me = bpy.data.meshes.new(s.name); me.from_pydata(V.tolist(), [], s.faces(V)); o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o); me.materials.append(biolib.material('paint'))
+        me.normals_split_custom_set_from_vertices(N.tolist()); at = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', C.astype(np.float32).ravel()); me.color_attributes.active_color = at; me.color_attributes.render_color_index = 0
+        os.makedirs(OUT, exist_ok=True)
+        bpy.ops.export_scene.gltf(filepath=f'{OUT}/{s.name}.glb', export_format='GLB', export_yup=False, export_normals=True, export_materials='EXPORT', export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_animations=False, export_cameras=False, export_lights=False)
+        print(f'MODEL {s.name} {len(s.V) * 2} triangles', flush=True)
+def hash_(t):
+    h = 7
+    for ch in t: h = (h * 31 + ord(ch)) % 1000003
+    return h
+def art(rows, key):
+    """pixel art by rows, top first -> paint(u, v)"""
+    h, w = len(rows), len(rows[0])
+    def f(u, v): return key.get(rows[min(h - 1, int((1 - v) * h))][min(w - 1, int(u * w))])
+    return f
+
+# ================================================================== SPEEDY (the owner's kit: speedy_turnaround_sheet.jpg and the palette in CHARACTER_SHEET.md)
+SKIN, SKIN2, HAIR, HAIR2 = H(0x9B6543), H(0x7E4F30), H(0x231C18), H(0x3A2E27); RED, RED2, GREEN, GREEN2, GOLD, GOLD2 = H(0xC82626), H(0x9A1B1B), H(0x1B5E43), H(0x123F2D), H(0xE0B44C), H(0xB5892E); SHORT, SHORT2, WHITE, WHITE2, SHOE = H(0x26282D), H(0x15171A), H(0xE8ECEF), H(0xBFC7CE), H(0xD32F2F)
+def speedy():
+    m = M('speedy_head'); r = random.Random(7)
+    def face(f, u, v):
+        if f in ('left', 'right'):
+            z = u if f == 'left' else 1 - u     # 0 back .. 1 front
+            if v > 0.86 or (z < 0.62 and v > 0.22 + 0.10 * (z > 0.45)) or (z < 0.72 and v > 0.62): return HAIR * (0.85 + 0.3 * r.random()) if v > 0.4 else HAIR2 * (0.8 + 0.4 * r.random())
+            return SKIN * (1.0 if v > 0.3 else 0.93)
+        if f == 'back': return (HAIR if v > 0.35 else HAIR2) * (0.85 + 0.3 * r.random()) if v > 0.12 else SKIN2
+        if f == 'top': return HAIR
+        if f == 'bottom': return SKIN2
+        if v > 0.88: return HAIR
+        return SKIN * (1.05 - 0.10 * abs(u - 0.5) * 2 - (0.06 if v < 0.12 else 0))
+    m.box((0, 4 * PX, 0), (8 * PX, 8 * PX, 8 * PX), SKIN, 34, grid=(16, 16), paint=face, r=0.35 * PX, noise=0.022)
+    for sx in (-1, 1): m.box((sx * 4.35 * PX, 3.6 * PX, 0.1 * PX), (0.8 * PX, 2.2 * PX, 1.5 * PX), SKIN * 0.96, 34); m.box((sx * 4.72 * PX, 3.6 * PX, 0.1 * PX), (0.14 * PX, 1.2 * PX, 0.7 * PX), SKIN2, 20)
+    # hair: a cap, then twists standing on it and hanging over its rim, each one a stack of two or three turned blocks
+    m.box((0, 7.9 * PX, -0.15 * PX), (8.7 * PX, 1.5 * PX, 8.7 * PX), HAIR, 18, noise=0.12, grid=(5, 1))
+    def twist(x, y, z, w, h, lean=(0, 0)):
+        n = max(2, round(h / (w * 0.75)))
+        for k in range(n):
+            t = (k + 0.5) / n; q = HAIR + (HAIR2 - HAIR) * r.random() * (0.5 + 0.8 * (k == n - 1)); m.box((x + lean[0] * t, y + h * t, z + lean[1] * t), (w * (1 - 0.12 * k / n), h / n * 1.12, w * (1 - 0.12 * k / n)), q, 40, R=rot(0, 0.35 * k + r.random() * 0.5, r.uniform(-0.09, 0.09)), noise=0.10)
+    for i in range(7):
+        for j in range(7):
+            x, z = (-3.7 + i * 1.24 + r.uniform(-0.2, 0.2)) * PX, (-4.0 + j * 1.28 + r.uniform(-0.2, 0.2)) * PX; twist(x, 8.3 * PX, z, r.uniform(1.0, 1.35) * PX, r.uniform(1.0, 2.1) * PX, (x * 0.22, z * 0.22))
+    for k in range(30):
+        a = k / 30 * 2 * math.pi; x, z = max(-4.35, min(4.35, 6.2 * math.cos(a))) * PX, max(-4.45, min(4.4, 6.2 * math.sin(a))) * PX; front = z > 3.9 * PX; drop = r.uniform(1.0, 1.9) if front else r.uniform(1.3, 2.6)
+        if front and abs(x) < 0.5 * PX: drop = 0.9
+        twist(x * 1.03, 8.2 * PX, z * 1.03, r.uniform(0.95, 1.25) * PX, -drop * PX, (x * 0.05, z * 0.05))
+    # nose, eyes
+    m.box((0, 3.35 * PX, 4.2 * PX), (1.5 * PX, 1.0 * PX, 0.7 * PX), SKIN * 0.93, 36)
+    for sx in (-1, 1):
+        m.box((sx * 1.95 * PX, 4.45 * PX, 4.02 * PX), (1.9 * PX, 1.15 * PX, 0.16 * PX), H(0xF4F4F0), 90, noise=0); m.box((sx * 1.62 * PX, 4.45 * PX, 4.09 * PX), (0.95 * PX, 1.13 * PX, 0.14 * PX), H(0x35200F), 100, noise=0); m.box((sx * 1.62 * PX, 4.42 * PX, 4.13 * PX), (0.5 * PX, 0.6 * PX, 0.12 * PX), H(0x070504), 120, noise=0); m.box((sx * 1.62 * PX + 0.25 * PX, 4.75 * PX, 4.18 * PX), (0.28 * PX, 0.28 * PX, 0.08 * PX), H(0xFFFFFF), 200, noise=0)
+        m.box((sx * 1.95 * PX, 3.78 * PX, 4.02 * PX), (1.8 * PX, 0.16 * PX, 0.12 * PX), SKIN2, 20)
+    # a little chin beard line
+    m.box((0, 0.55 * PX, 4.02 * PX), (1.3 * PX, 0.35 * PX, 0.10 * PX), SKIN2 * 0.72, 10)
+    m.ao(0.16, 32, 0.85).save()
+    b = M('speedy_brow'); b.box((0, 0, 0), (2.5 * PX, 0.72 * PX, 0.4 * PX), HAIR, 14, noise=0.12, grid=(5, 1)); b.save()
+    MOUTH, TONGUE, TEETH = H(0x35090B), H(0xB5494C), H(0xF7F7F2)
+    g = M('speedy_mouth_grin')      # the wide grin of the sheet
+    g.box((0, 1.9 * PX, 4.0 * PX), (4.3 * PX, 1.9 * PX, 0.16 * PX), MOUTH, 30, noise=0); g.box((0, 2.5 * PX, 4.1 * PX), (3.7 * PX, 0.6 * PX, 0.14 * PX), TEETH, 100, noise=0, grid=(7, 1)); g.box((0, 1.3 * PX, 4.09 * PX), (1.9 * PX, 0.5 * PX, 0.12 * PX), TONGUE, 70, noise=0)
+    for sx in (-1, 1): g.box((sx * 2.2 * PX, 2.6 * PX, 4.03 * PX), (0.5 * PX, 0.6 * PX, 0.12 * PX), MOUTH, 20)
+    g.save()
+    g = M('speedy_mouth_shout')     # mouth wide open: yelling, barking
+    g.box((0, 1.65 * PX, 4.0 * PX), (3.9 * PX, 3.0 * PX, 0.16 * PX), MOUTH, 30, noise=0); g.box((0, 2.85 * PX, 4.1 * PX), (3.4 * PX, 0.5 * PX, 0.14 * PX), TEETH, 100, noise=0, grid=(7, 1)); g.box((0, 0.45 * PX, 4.1 * PX), (2.7 * PX, 0.35 * PX, 0.14 * PX), TEETH, 100, noise=0, grid=(5, 1)); g.box((0, 0.98 * PX, 4.12 * PX), (2.2 * PX, 0.8 * PX, 0.18 * PX), TONGUE, 80, noise=0); g.save()
+    g = M('speedy_mouth_gasp'); g.box((0, 1.7 * PX, 4.0 * PX), (1.7 * PX, 2.0 * PX, 0.18 * PX), MOUTH, 30, noise=0); g.box((0, 2.5 * PX, 4.1 * PX), (1.2 * PX, 0.3 * PX, 0.12 * PX), TEETH, 100, noise=0); g.save()
+    seven = art(['XXXXX', 'X..XX', '..XX.', '..X..', '.XX..', '.XX..'], {'X': 1})
+    def shirt(f, u, v):
+        x, y = u * 8, v * 12
+        if f == 'front':
+            if y > 10.9 and 2.4 < x < 5.6 - 0: return SKIN if (y > 11.4 or 3.1 < x < 4.9) else GREEN
+            if y > 10.2 and 3.1 < x < 4.9: return GREEN
+            if 3.1 < x < 4.9 and 5.0 < y < 7.6 and seven((x - 3.1) / 1.8, (y - 5.0) / 2.6): return (GOLD, 90)
+            if 5.5 < x < 6.9 and 8.1 < y < 9.6: return (GOLD if x < 6.3 else GOLD2, 90)
+            if 1.0 < x < 2.5 and 8.4 < y < 9.0: return (GOLD, 90)
+            t = 6.4 - x * 0.72
+        elif f == 'back':
+            if y > 11.2 and 2.0 < x < 6.0: return GREEN
+            if 2.3 < x < 5.7 and 4.4 < y < 9.6 and seven((x - 2.3) / 3.4, (y - 4.4) / 5.2): return (GOLD, 90)
+            t = 6.4 - (8 - x) * 0.72
+        elif f == 'left': t = 6.4
+        elif f == 'right': t = 0.8
+        elif f == 'top': return RED
+        else: return SHORT
+        if y < 0.75: return SHORT
+        return (GREEN if y < t + 0.5 * (int(x * 2) % 2) else RED) * (0.94 + 0.12 * ((int(x) * 7 + int(y) * 5) % 5) / 5)
+    m = M('speedy_body'); m.box((0, 6 * PX, 0), (8 * PX, 12 * PX, 4 * PX), RED, 26, grid=lambda f: (16, 24) if f in ('front', 'back') else (8, 24) if f in ('left', 'right') else (8, 4), paint=shirt, r=0.35 * PX, noise=0.025); m.box((0, 12 * PX, 0), (4.6 * PX, 0.5 * PX, 3.4 * PX), GREEN, 20); m.ao(0.16, 24, 0.6).save()
+    # limbs: the joint is the origin, they hang down -y; two halves so elbows and knees bend
+    a = M('speedy_uarm'); a.box((0, -2.35 * PX, 0), (4.35 * PX, 4.9 * PX, 4.35 * PX), RED, 26, grid=(8, 10), r=0.35 * PX, paint=lambda f, u, v: GREEN if v < 0.16 else (GOLD, 70) if v < 0.32 else (GREEN if f in ('left',) and v < 0.62 and u > 0.45 - 0.0 * v else RED) if f not in ('top', 'bottom') else RED); a.box((0, -5.2 * PX, 0), (3.9 * PX, 2.0 * PX, 3.9 * PX), SKIN, 34, grid=(4, 2)); a.ao(0.12, 20, 0.6).save()
+    a = M('speedy_farm'); a.box((0, -3.0 * PX, 0), (3.85 * PX, 6.6 * PX, 3.85 * PX), SKIN, 34, grid=(8, 12), r=0.4 * PX, paint=lambda f, u, v: SKIN2 * 0.8 if f == 'front' and 0.35 < u < 0.62 and 0.10 < v < 0.24 else SKIN * (1.0 if v > 0.28 else 1.07)); a.save()
+    for g_, sx in (('speedy_uleg_r', -1), ('speedy_uleg_l', 1)):
+        l = M(g_); l.box((0, -2.6 * PX, 0), (4.2 * PX, 5.4 * PX, 4.3 * PX), SHORT, 22, grid=(8, 10), r=0.35 * PX, paint=lambda f, u, v: (GOLD, 70) if f == ('left' if sx < 0 else 'right') and 0.38 < u < 0.60 and v > 0.14 else SHORT2 if v < 0.12 else SHORT); l.box((0, -5.7 * PX, 0), (3.8 * PX, 1.6 * PX, 3.8 * PX), SKIN, 34, grid=(4, 2)); l.ao(0.12, 20, 0.6).save()
+    l = M('speedy_lleg'); l.box((0, -2.0 * PX, 0), (3.85 * PX, 4.8 * PX, 3.85 * PX), WHITE, 20, grid=(8, 12), r=0.35 * PX, paint=lambda f, u, v: SKIN if v > 0.74 else WHITE2 if 0.60 < v < 0.65 or v > 0.70 else WHITE)
+    l.box((0, -5.72 * PX, 0.75 * PX), (4.5 * PX, 0.65 * PX, 6.0 * PX), WHITE, 40); l.box((0, -4.75 * PX, 0.15 * PX), (4.3 * PX, 1.7 * PX, 4.5 * PX), SHOE, 70, grid=(8, 4), paint=lambda f, u, v: WHITE if f in ('left', 'right') and 0.30 < u < 0.62 and v < 0.55 else SHOE); l.box((0, -5.0 * PX, 2.7 * PX), (4.2 * PX, 1.2 * PX, 1.9 * PX), SHOE, 70); l.box((0, -4.3 * PX, 2.2 * PX), (2.2 * PX, 0.5 * PX, 1.7 * PX), WHITE, 40); l.box((0, -3.6 * PX, 0), (4.4 * PX, 0.9 * PX, 4.4 * PX), SHOE, 60); l.ao(0.12, 24, 0.7).save()
+    b = M('visor'); b.sphere((0, 4.6 * PX, 0), 7.6 * PX, H(0xBFE4FF), 120, 32); b.save()
+    c = M('visor_ring'); c.lathe([(5.0 * PX, -0.5 * PX), (6.4 * PX, -0.5 * PX), (6.4 * PX, 0.8 * PX), (5.0 * PX, 0.8 * PX)], H(0xD8DCE2), 110, 32); c.save()
+
+def ico():
+    p = (1 + 5 ** 0.5) / 2; V = np.array([(0, s, t * p) for s in (-1, 1) for t in (-1, 1)] + [(s, t * p, 0) for s in (-1, 1) for t in (-1, 1)] + [(t * p, 0, s) for s in (-1, 1) for t in (-1, 1)]); return V / np.linalg.norm(V[0])
+def ball():
+    I = ico()
+    def tri(depth):
+        T = [(I[a], I[b], I[c]) for a in range(12) for b in range(a + 1, 12) for c in range(b + 1, 12) if all(abs(np.linalg.norm(I[x] - I[y]) - 1.0515) < 0.01 for x, y in ((a, b), (b, c), (a, c)))]
+        for _ in range(depth): T = [t for a, b, c in T for ab, bc, ca in [[(x + y) / np.linalg.norm(x + y) for x, y in ((a, b), (b, c), (c, a))]] for t in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))]
+        return T
+    F20 = [np.mean(t, 0) / np.linalg.norm(np.mean(t, 0)) for t in tri(0)]
+    def make(name, white, black, seam, sa, wa, k):
+        m = M(name)
+        for a, b, c in tri(5):
+            d = np.mean((a, b, c), 0); d /= np.linalg.norm(d); p = np.sort(I @ d)[::-1]; h = np.sort(np.array(F20) @ d)[::-1]; pent = p[0] > 0.9365; edge = abs(p[0] - 0.9365) < 0.006 or (not pent and abs(h[0] - h[1]) < 0.012)
+            q, al = (seam, sa) if edge else (black, 80) if pent else (white, wa); dent = [1 - 0.012 * edge] * 3
+            V = [a * k * dent[0], b * k * dent[1], c * k * dent[2]]; m.quad([V[0], V[1], V[2], V[2]], np.array([a, b, c, c]), q, al)
+        m.save()
+    make('ball', H(0xF2F4F6), H(0x15161A), H(0x8A8F97), 30, 85, 0.22)
+    make('warball', H(0xE2B23C), H(0x7E1414), H(0xFF5A1E), 250, 110, 1.0)
+
+# ================================================================== SANTA (ours, in the same style as Speedy)
+def santa():
+    COAT, COAT2, FUR, FUR2, FACE, CHEEK, BEARD, BLK = H(0xB81426), H(0x8E0E1D), H(0xF3F0EA), H(0xD9D6D2), H(0xE8B08E), H(0xD87464), H(0xF6F4F0), H(0x17171B); r = random.Random(3)
+    fur = lambda m, c, s: [m.box((c[0] + r.uniform(-.5, .5) * s[0] * 0.92, c[1] + r.uniform(-.3, .3) * s[1], c[2] + r.uniform(-.5, .5) * s[2] * 0.92), (1.3 * PX,) * 3, FUR * r.uniform(0.92, 1.02), 10, R=rot(r.random(), r.random(), r.random())) for _ in range(int(s[0] * s[2] / PX ** 2 * 0.9))]
+    m = M('santa_head')
+    m.box((0, 4 * PX, 0), (8 * PX, 8 * PX, 8 * PX), FACE, 34, grid=(16, 16), r=0.5 * PX, noise=0.02, paint=lambda f, u, v: CHEEK if f == 'front' and 0.3 < v < 0.46 and (0.06 < u < 0.26 or 0.74 < u < 0.94) else FUR2 if f == 'back' or (f in ('left', 'right') and v < 0.55 and ((u if f == 'left' else 1 - u) < 0.75)) else FACE)
+    m.sphere((0, 3.6 * PX, 4.5 * PX), 0.95 * PX, CHEEK, 60, 14)
+    for sx in (-1, 1):
+        m.box((sx * 1.9 * PX, 4.7 * PX, 4.05 * PX), (1.3 * PX, 1.2 * PX, 0.2 * PX), H(0xFFFFFF), 90, noise=0); m.box((sx * 1.75 * PX, 4.65 * PX, 4.14 * PX), (0.8 * PX, 0.95 * PX, 0.2 * PX), H(0x2458A8), 110, noise=0); m.box((sx * 1.75 * PX, 4.65 * PX, 4.2 * PX), (0.4 * PX, 0.5 * PX, 0.2 * PX), H(0x050505), 120, noise=0); m.box((sx * 1.95 * PX, 4.95 * PX, 4.3 * PX), (0.25 * PX,) * 3, H(0xFFFFFF), 220)
+        for k in range(14): t = k / 14 * 2 * math.pi; m.box((sx * 1.85 * PX + math.cos(t) * 1.25 * PX, 4.65 * PX + math.sin(t) * 1.2 * PX, 4.55 * PX), (0.5 * PX, 0.22 * PX, 0.22 * PX), GOLD, 110, R=rot(0, 0, t + math.pi / 2), noise=0)
+        m.box((sx * 4.3 * PX, 3.8 * PX, 0), (0.8 * PX, 1.8 * PX, 1.4 * PX), FACE, 30)
+        for k in range(4): m.box((sx * (0.9 + 1.0 * k) * PX, (2.75 - 0.18 * k * k * 0.6) * PX, (4.75 - 0.15 * k) * PX), (1.35 * PX, 1.05 * PX * (1 - 0.12 * k), 1.1 * PX), BEARD, 12, R=rot(0, 0, -sx * 0.3 * k), noise=0.03)
+        for k in range(5): m.box((sx * 4.1 * PX, (3.6 - 0.9 * k) * PX, (0.6 + 0.6 * k) * PX), (1.2 * PX, 1.3 * PX, 1.6 * PX), BEARD * r.uniform(0.94, 1.0), 12, R=rot(r.random() * 0.4, 0, 0))
+    m.box((0, 0.2 * PX, 3.0 * PX), (4.2 * PX, 3.2 * PX, 1.8 * PX), H(0x3A0A0C), 30, noise=0); m.box((0, 1.75 * PX, 4.05 * PX), (3.4 * PX, 0.55 * PX, 0.4 * PX), H(0xFAFAF4), 100, noise=0, grid=(6, 1))   # the open mouth behind the jaw, upper teeth
+    # hat: fur band, then blocks that lean back and fall over
+    m.box((0, 7.7 * PX, 0), (9.2 * PX, 1.9 * PX, 9.2 * PX), FUR, 10, grid=(6, 1), noise=0.05); fur(m, (0, 7.8 * PX, 0), (9.4 * PX, 2.2 * PX, 9.4 * PX))
+    for k, (x, y, z, w) in enumerate(((0, 9.3, -0.3, 7.6), (0.2, 11.0, -0.9, 6.4), (0.6, 12.6, -1.9, 5.1), (1.3, 13.6, -3.4, 3.9), (2.2, 13.5, -5.0, 3.0), (3.0, 12.4, -6.2, 2.4))): m.box((x * PX, y * PX, z * PX), (w * PX, 2.3 * PX, w * PX), COAT if k % 2 == 0 else COAT * 0.93, 16, R=rot(-0.16 * k, 0.05 * k, -0.07 * k), grid=(3, 1), noise=0.04)
+    m.sphere((3.4 * PX, 11.0 * PX, -6.8 * PX), 1.6 * PX, FUR, 8, 14); m.ao(0.2, 24, 0.7).save()
+    b = M('santa_brow'); b.box((0, 0, 0), (2.4 * PX, 0.85 * PX, 0.8 * PX), BEARD, 10, noise=0.05, grid=(4, 1)); b.save()
+    j = M('santa_jaw')     # hinge at the origin: the beard, lower lip and teeth, swings open when he barks
+    for (x, y, z, w, h, d) in ((0, -1.6, 4.0, 7.6, 2.6, 2.6), (0, -3.4, 4.2, 6.6, 2.4, 2.7), (0, -5.1, 4.2, 5.2, 2.2, 2.4), (0, -6.6, 4.0, 3.6, 1.8, 2.0), (0, -7.8, 3.8, 1.9, 1.4, 1.5)): j.box((x * PX, y * PX, z * PX), (w * PX, h * PX, d * PX), BEARD, 10, grid=(6, 2), noise=0.05)
+    for _ in range(60): t = r.random(); w = 3.8 * (1 - 0.72 * t); j.box((r.uniform(-w, w) * PX, (-0.8 - 7.0 * t) * PX, (5.3 - 0.3 * t + r.uniform(-0.2, 0.2)) * PX), (r.uniform(0.7, 1.3) * PX, r.uniform(1.2, 2.2) * PX, 0.7 * PX), BEARD * r.uniform(0.86, 1.02), 10, R=rot(r.uniform(-.2, .2), 0, r.uniform(-.25, .25)))
+    j.box((0, -0.35 * PX, 4.4 * PX), (3.0 * PX, 0.5 * PX, 0.5 * PX), H(0xFAFAF4), 100, noise=0, grid=(5, 1)); j.box((0, -0.45 * PX, 3.3 * PX), (2.6 * PX, 0.6 * PX, 2.0 * PX), H(0xC2494F), 80, noise=0); j.box((0, -0.55 * PX, 5.1 * PX), (3.2 * PX, 0.5 * PX, 0.5 * PX), H(0xC0625A), 40); j.ao(0.1, 20, 0.6).save()
+    b = M('santa_body')
+    b.box((0, 6 * PX, 0), (9.6 * PX, 12 * PX, 6.6 * PX), COAT, 14, grid=(10, 12), r=1.0 * PX, noise=0.03); b.box((0, 4.6 * PX, 1.6 * PX), (9.0 * PX, 7.0 * PX, 6.6 * PX), COAT, 14, grid=(8, 8), r=2.4 * PX, noise=0.03); b.box((0, 6 * PX, 3.6 * PX), (1.8 * PX, 11.4 * PX, 3.4 * PX), FUR, 8, grid=(2, 10), noise=0.05); b.box((0, 3.4 * PX, 1.3 * PX), (9.9 * PX, 1.7 * PX, 7.6 * PX), BLK, 90, grid=(6, 1)); b.box((0, 3.4 * PX, 5.3 * PX), (2.9 * PX, 2.5 * PX, 0.6 * PX), GOLD, 115); b.box((0, 3.4 * PX, 5.5 * PX), (1.7 * PX, 1.4 * PX, 0.5 * PX), BLK, 60); b.box((0, 0.2 * PX, 0.8 * PX), (10.4 * PX, 1.6 * PX, 8.0 * PX), FUR, 8, grid=(8, 1), noise=0.05); b.box((0, 11.7 * PX, 0.2 * PX), (7 * PX, 1.4 * PX, 6 * PX), FUR, 8, grid=(5, 1), noise=0.05); b.ao(0.2, 24, 0.7).save()
+    a = M('santa_uarm'); a.box((0, -2.6 * PX, 0), (4.8 * PX, 6.6 * PX, 4.8 * PX), COAT, 14, grid=(5, 6), r=0.8 * PX, noise=0.03); a.save()
+    a = M('santa_farm'); a.box((0, -2.2 * PX, 0), (4.4 * PX, 5.0 * PX, 4.4 * PX), COAT, 14, grid=(5, 5), r=0.7 * PX, noise=0.03); a.box((0, -4.4 * PX, 0), (5.4 * PX, 1.7 * PX, 5.4 * PX), FUR, 8, grid=(4, 1), noise=0.06); a.box((0, -6.4 * PX, 0), (4.4 * PX, 3.2 * PX, 4.6 * PX), H(0x1D5A34), 14, grid=(4, 3), r=1.2 * PX); a.box((0, -5.9 * PX, 2.6 * PX), (1.7 * PX, 2.4 * PX, 1.5 * PX), H(0x1D5A34), 14, R=rot(0.4)); a.ao(0.12, 20, 0.6).save()
+    l = M('santa_uleg'); l.box((0, -2.8 * PX, 0), (4.6 * PX, 6.8 * PX, 5.0 * PX), COAT, 14, grid=(4, 5), r=0.8 * PX, noise=0.03); l.save()
+    l = M('santa_lleg'); l.box((0, -1.0 * PX, 0), (4.4 * PX, 3.0 * PX, 4.6 * PX), COAT, 14, grid=(4, 3)); l.box((0, -2.3 * PX, 0), (5.2 * PX, 1.5 * PX, 5.4 * PX), FUR, 8, grid=(4, 1), noise=0.06); l.box((0, -4.3 * PX, 0), (4.4 * PX, 3.2 * PX, 4.6 * PX), BLK, 90); l.box((0, -5.2 * PX, 1.8 * PX), (4.6 * PX, 1.7 * PX, 6.4 * PX), BLK, 90, r=0.7 * PX); l.ao(0.12, 20, 0.6).save()
+
+# ================================================================== THE WAR ROOM: Speedy's streamer bunker
+def land(lon, lat):
+    """our own map, not the real one: blobs of land"""
+    s = 0
+    for a, b, w in ((-2.1, 0.7, 0.62), (-1.7, 0.35, 0.4), (-1.15, -0.35, 0.45), (-1.0, -0.8, 0.28), (0.15, 0.8, 0.35), (0.25, 0.05, 0.52), (0.45, -0.45, 0.33), (1.2, 0.75, 0.72), (1.9, 0.5, 0.5), (1.6, 0.15, 0.33), (2.35, -0.5, 0.36), (-0.6, 1.2, 0.25)): s += math.exp(-(((lon - a) * 0.85) ** 2 + ((lat - b) * 1.2) ** 2) / w ** 2)
+    return s + 0.16 * math.sin(lon * 7 + 1.3 * math.sin(lat * 9)) * math.cos(lat * 8 + lon * 3) > 0.62
+def warroom():
+    m = M('warroom'); r = random.Random(5); W, D, Ht = 11.0, 9.0, 4.6; DK, DK2 = H(0x23272F), H(0x15181D)
+    for i in range(11):
+        for j in range(9): m.box((-5 + i, -0.05, -4 + j), (0.98, 0.1, 0.98), H(0x2C3038) * (1.0 if (i + j) % 2 else 0.8), 85, r=0.015)
+    for i in range(11):
+        for k in range(3):
+            m.box((-5 + i, 0.77 + k * 1.52, -4.6), (0.96, 1.48, 0.16), DK * r.uniform(0.85, 1.1), 50, r=0.03, skip='back')
+    for sx in (-1, 1):
+        for j in range(9):
+            for k in range(3): m.box((sx * 5.6, 0.77 + k * 1.52, -4 + j), (0.16, 1.48, 0.96), DK * r.uniform(0.85, 1.1), 50, r=0.03)
+        m.box((sx * 5.48, 0.16, 0), (0.06, 0.05, 9), H(0xFF2A3A) if sx < 0 else H(0x21E08C), 235, noise=0); m.box((sx * 5.48, 3.05, 0), (0.05, 0.05, 9), H(0xFFB830), 225, noise=0)
+        for z in (-3.0, 0.0, 3.0): m.box((sx * 5.35, 2.3, z), (0.35, 4.6, 0.3), DK2, 70, r=0.05)
+    for i in range(6): m.box((-4.6 + i * 1.84, Ht + 0.12, 0), (1.7, 0.2, 9.2), DK2, 30, r=0.03)
+    for i in (-2.7, 0, 2.7): m.box((i, Ht - 0.02, 0.4), (0.24, 0.07, 6.6), H(0xDDEBFF), 215, noise=0)
+    # the wall screen: a dotted map of our world
+    m.box((0, 2.75, -4.44), (7.7, 3.2, 0.14), H(0x0A0D11), 80, r=0.05); nx, ny = 92, 38
+    m.box((0, 2.75, -4.36), (7.4, 2.95, 0.02), H(0x04151A), 150, r=0, noise=0, skip='backleftrighttopbottom')
+    for i in range(nx):
+        for j in range(ny):
+            lo, la = -math.pi + 2 * math.pi * (i + 0.5) / nx, -1.35 + 2.7 * (j + 0.5) / ny
+            if land(lo, la): m.box((-3.66 + 7.32 * (i + 0.5) / nx, 1.32 + 2.86 * (j + 0.5) / ny, -4.335), (0.058, 0.055, 0.02), H(0x1FE39A) * r.uniform(0.55, 1), 225, r=0, noise=0, skip='backleftrighttopbottom')
+    for k in range(1, 8): m.box((-3.7 + 7.4 * k / 8, 2.75, -4.345), (0.008, 2.95, 0.01), H(0x0E5B50), 200, r=0, noise=0, skip='backleftrighttopbottom')
+    for k in range(1, 4): m.box((0, 1.28 + 2.95 * k / 4, -4.345), (7.4, 0.008, 0.01), H(0x0E5B50), 200, r=0, noise=0, skip='backleftrighttopbottom')
+    # server racks
+    for sx in (-1, 1):
+        for z in (-3.7, -2.75): 
+            m.box((sx * 4.75, 1.15, z), (0.9, 2.3, 0.85), H(0x1B1E24), 70, r=0.04)
+            for k in range(10):
+                for q in range(6): m.box((sx * 4.29, 0.3 + k * 0.19, z - 0.3 + q * 0.12), (0.02, 0.05, 0.05), r.choice((H(0x26E39A), H(0x2AA8FF), H(0xFF3040), H(0x15343A), H(0x15343A))), 220, r=0, noise=0)
+    # trophies and a poster of the ball on the left wall
+    for k, x in enumerate((-3.6, -2.9)): m.lathe([(0.12, 0), (0.12, 0.05), (0.03, 0.09), (0.03, 0.2), (0.12, 0.3), (0.15, 0.5), (0.13, 0.5)], GOLD, 118, 20, c=(sx * -4.9, 2.42, x + 3.2)); m.box((-4.95, 2.36, x + 3.2), (0.8, 0.07, 0.5), H(0x4A3524), 40)
+    m.ao(1.1, 20, 0.7).save()
+    c = M('console'); TOP = H(0x3A404B)   # the desk: Speedy stands behind it, facing the camera (+z)
+    c.box((0, 0.42, 0), (4.6, 0.84, 1.0), H(0x272B33), 60, r=0.06, grid=(6, 1)); c.box((0, 0.9, 0.05), (4.8, 0.12, 1.25), TOP, 90, r=0.04)
+    for k in range(24): c.box((-2.2 + k * 0.19, 0.87, 0.685), (0.13, 0.09, 0.02), GOLD if k % 2 else H(0x111111), 60, r=0, R=rot(0, 0, -0.5), noise=0)
+    for sx in (-1, 1):
+        for i in range(8):
+            for j in range(4): c.box((sx * (0.95 + i * 0.16), 0.985, -0.18 + j * 0.15), (0.11, 0.06, 0.1), r.choice((H(0x20262E), H(0x20262E), H(0x2FE39A), H(0xFFB830), H(0x2AA8FF), H(0xFF3348))), r.choice((60, 60, 215)), r=0.012)
+        c.box((sx * 1.55, 1.3, -0.45), (1.15, 0.62, 0.07), H(0x0C0E12), 80, r=0.03); 
+        for k in range(22): h = 0.06 + 0.38 * abs(math.sin(k * 0.7 + sx)) * r.uniform(0.6, 1); c.box((sx * 1.55 - 0.5 + k * 0.048, 1.06 + h / 2, -0.405), (0.03, h, 0.012), H(0x25F0A0) if sx < 0 else H(0xFF4456), 225, r=0, noise=0)
+        c.lathe([(0.075, 0.96), (0.075, 1.24), (0.06, 1.26), (0.0, 1.26)], RED if sx < 0 else H(0x2AA8FF), 110, 18, c=(sx * 2.15, 0, 0.3))
+    c.box((-0.62, 1.2, 0.42), (0.03, 0.5, 0.03), H(0x15171A), 90); c.box((-0.62, 1.5, 0.42), (0.13, 0.22, 0.13), GOLD, 118, r=0.05)   # the golden microphone
+    c.lathe([(0.46, 0.95), (0.46, 1.03), (0.40, 1.07), (0.30, 1.07), (0.30, 1.02)], H(0x1A1C20), 100, 40, c=(0, 0, 0.1))
+    for k in range(20): t = k / 20 * 2 * math.pi; c.box((math.cos(t) * 0.425, 1.062, 0.1 + math.sin(t) * 0.425), (0.075, 0.02, 0.055), GOLD if k % 2 else H(0x0D0D0D), 70, r=0, R=rot(0, -t, 0), noise=0)
+    c.ao(0.5, 24, 0.7, ground=0).save()
+    b = M('button'); b.lathe([(0.27, 0.0), (0.27, 0.13), (0.255, 0.17), (0.20, 0.205), (0.11, 0.225), (0.0, 0.23)], H(0xF01818), 176, 40); b.save()
+    l = M('beacon'); l.lathe([(0.16, 0), (0.16, 0.06), (0.12, 0.06)], H(0x222222), 80, 20); l.lathe([(0.115, 0.06), (0.115, 0.24), (0.08, 0.30), (0, 0.31)], H(0xFF2222), 240, 20); l.save()
+
+# ================================================================== THE STADIUM
+def stadium():
+    m = M('stadium'); r = random.Random(11); A0, B0 = 33.0, 24.0
+    def P(t, k): return np.array([math.copysign(abs(math.cos(t)) ** 0.62, math.cos(t)) * (A0 + k), 0, math.copysign(abs(math.sin(t)) ** 0.62, math.sin(t)) * (B0 + k)])
+    N, tiers = 128, 17; CROWD = [H(x) for x in (0xC82626, 0xC82626, 0x1B5E43, 0xE0B44C, 0xF0F0F0, 0x2C6FD1, 0x333842, 0xC82626)]
+    m2 = M('crowd')
+    for i in range(N):
+        t0, t1 = 2 * math.pi * i / N, 2 * math.pi * (i + 1) / N
+        for k in range(tiers):
+            g = 2.2 if k > 8 else 0; d0, d1, y0, y1 = 3 + k * 1.15 + g, 3 + (k + 1) * 1.15 + g, 1.2 + k * 0.78 + g * 1.2, 1.2 + (k + 1) * 0.78 + g * 1.2; a, b, c, d = P(t0, d0), P(t1, d0), P(t1, d1), P(t0, d1); q = (H(0x59606C) if k % 2 else H(0x4B515C)) * (0.8 if i % 8 == 0 else 1); up = np.array([0, 1, 0]); mid = -(a + b) / 2; mid /= np.linalg.norm(mid); lift = lambda p, y: p + up * y
+            m.quad([lift(a, y1), lift(b, y1), lift(c, y1), lift(d, y1)], up, q, 20); m.quad([lift(a, y0), lift(b, y0), lift(b, y1), lift(a, y1)], mid, q * 0.6, 15)
+            if i % 8 == 0: continue
+            for s in range(2):
+                if r.random() < 0.12: continue
+                f = (s + 0.5) / 2 + r.uniform(-.1, .1); p = a + (b - a) * f; p = p + (d - a) * 0.45 + up * y1; q = r.choice(CROWD) * r.uniform(0.75, 1.05); hop = r.uniform(0, 0.25); m2.box(p + up * (0.30 + hop), (0.46, 0.62, 0.34), q, 15, r=0, skip='bottomback'); m2.box(p + up * (0.76 + hop), (0.27, 0.29, 0.27), H(r.choice((0x9B6543, 0xD9A37C, 0x6B4028, 0xE8BC98))), 15, r=0, skip='bottomback')
+                if r.random() < 0.3: m2.box(p + up * (0.98 + hop) + np.array([r.uniform(-.2, .2), 0, 0]), (0.12, 0.5, 0.12), q * 0.9, 15, r=0)
+        # wall with glowing boards, rim roof
+        a, b = P(t0, 2.6), P(t1, 2.6); mid = -(a + b) / 2; mid /= np.linalg.norm(mid); q = (H(0xE0B44C), 190) if (i // 4) % 2 else (H(0xC82626), 180); m.quad([a + [0, 0.05, 0], b + [0, 0.05, 0], b + [0, 1.15, 0], a + [0, 1.15, 0]], mid, *q)
+        a, b, c, d = P(t0, 17), P(t1, 17), P(t1, 27), P(t0, 27); m.quad([a + [0, 19.5, 0], b + [0, 19.5, 0], c + [0, 22, 0], d + [0, 22, 0]], [0, -1, 0], H(0x9AA2AE), 30); m.quad([a + [0, 19.9, 0], b + [0, 19.9, 0], c + [0, 22.4, 0], d + [0, 22.4, 0]], [0, 1, 0], H(0xC9CFD8), 30)
+        m.quad([a + [0, 19.5, 0], b + [0, 19.5, 0], b + [0, 19.95, 0], a + [0, 19.95, 0]], -a / np.linalg.norm(a), H(0xFFF3CC), 235)
+        m.quad([c + [0, 0, 0], d + [0, 0, 0], d + [0, 22.4, 0], c + [0, 22.4, 0]], a / np.linalg.norm(a), H(0x3A404B) if i % 4 else H(0x1B5E43), 25)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p = np.array([sx * 43, 0, sz * 34]); m.tube([p, p + [0, 34, 0]], 0.7, H(0x8C939E), 60, 8)
+            for i in range(5):
+                for j in range(3): m.box(p + [(i - 2) * 1.5 * 0.8, 34 + j * 1.4, -sz * 0.7], (1.05, 1.15, 0.5), H(0xFFF6DC), 250, r=0.1, R=rot(0, -math.atan2(sx, -sz) * 0.5, 0), noise=0)
+    m.ao(3.0, 12, 0.6).save(); m2.save()
+    def pitch(name, sx):
+        p = M(name); n = 56; step = 28 / n
+        for i in range(n):
+            for j in range(80):
+                x, z = sx * (i + 0.5) * step, (j - 39.5) * 0.5; line = abs(x) < 0.2 or abs(abs(z) - 18.4) < 0.15 or abs(x - sx * 26.6) < 0.2 or (abs(math.hypot(x, z) - 6.6) < 0.22) or (abs(abs(z) - 8.5) < 0.18 and abs(x) > 20) or (abs(abs(x) - 20) < 0.2 and abs(z) < 8.5); g = H(0x2F8F3C) if int((abs(x)) / 3.5) % 2 else H(0x277A33); q = H(0xF2F5F0) if line else g * p.rng.uniform(0.86, 1.1)
+                p.quad([[x - step / 2, 0, z - .25], [x - step / 2, 0, z + .25], [x + step / 2, 0, z + .25], [x + step / 2, 0, z - .25]], [0, 1, 0], q, 8)
+        for k in range(80): z = (k - 39.5) * 0.5; p.quad([[0, 0, z - .25], [0, 0, z + .25], [0, -1.2, z + .25], [0, -1.2, z - .25]], [-sx, 0, 0], H(0xE0B44C) if (k // 2) % 2 else H(0x111111), 40)
+        p.box((sx * 14, -0.65, 0), (28, 1.2, 40), H(0x4B3A2A), 10, r=0, skip='top')
+        for z in (-3.6, 3.6): p.tube([(sx * 26.6, 0, z), (sx * 26.6, 2.5, z)], 0.09, H(0xFFFFFF), 60)
+        p.tube([(sx * 26.6, 2.5, -3.6), (sx * 26.6, 2.5, 3.6)], 0.09, H(0xFFFFFF), 60); p.save()
+    pitch('pitch_l', -1); pitch('pitch_r', 1)
+    s = M('shaft')
+    s.lathe([(9.2, -60, H(0x2A2E35)), (9.2, -1.3), ], lambda t, y: H(0x3A404A) if int(t / (2 * math.pi) * 48) % 6 else H(0x1C1F24), 30, 48)
+    for k in range(10):
+        y = -3 - k * 5; s.lathe([(9.1, y), (8.6, y), (8.6, y + 0.5), (9.1, y + 0.5)], H(0x59606C), 60, 48)
+        for i in range(12): t = i / 12 * 2 * math.pi; s.box((math.cos(t) * 8.6, y + 1.4, math.sin(t) * 8.6), (0.35, 0.8, 0.35), H(0xFF3322) if i % 3 == 0 else H(0xFFC860), 245, noise=0)
+    s.V = [v[::-1] for v in s.V]; s.N = [np.array(n) for n in s.N]
+    for i in range(48): s.N[i] = -s.N[i]
+    s.save()
+
+# ================================================================== THE ROCKET: LEGEND 7
+def rocket():
+    def paint(t, y): return None
+    m = M('rocket1'); WH = H(0xECEFF2)
+    def skin(t, y):
+        a = int((t / (2 * math.pi)) * 40) % 40
+        if y < 1.2: return H(0x2A2D33)
+        if 6.8 < y < 8.2: return RED
+        if 8.2 < y < 8.5: return (GOLD, 110)
+        if 4.0 < y < 4.3: return (GOLD, 110)
+        if y < 4.0: return GREEN if a % 10 < 5 else WH
+        return WH * (0.96 if a % 10 == 0 else 1)
+    ys = [0, 0.3, 1.2] + [1.2 + 0.35 * k for k in range(1, 25)] + [10]; m.lathe([(1.02 if y < 0.3 else 1.0, y, skin) for y in ys], WH, 95, 40)
+    for k in range(4):
+        R = rot(0, k * math.pi / 2 + math.pi / 4, 0); m.box(R @ np.array([1.75, 1.15, 0]), (1.7, 2.3, 0.14), RED, 90, R=R, r=0.05); m.box(R @ np.array([2.45, 0.2, 0]), (0.4, 1.3, 0.2), GOLD, 110, R=R); m.lathe([(0.42, -0.9), (0.24, -0.2), (0.24, 0.1)], H(0x55585E), 120, 20, c=R @ np.array([0.5, 0, 0])); m.lathe([(0.24, -0.2), (0.4, -0.88)], H(0xFFB060), 200, 20, c=R @ np.array([0.5, 0, 0]))
+    seven = art(['XXXXX', 'X..XX', '..XX.', '..X..', '.XX..', '.XX..'], {'X': 1})
+    for f in (0, math.pi):
+        for i in range(10):
+            for j in range(14):
+                if seven((i + .5) / 10, (j + .5) / 14): t = f + math.pi / 2 + (4.5 - i) * 0.11; m.box((math.cos(t) * 1.0, 4.65 + j * 0.15, math.sin(t) * 1.0), (0.12, 0.155, 0.05), H(0x15171A), 60, R=rot(0, math.pi / 2 - t, 0), r=0.0)
+    m.ao(0.8, 20, 0.6).save()
+    m = M('rocket2'); m.lathe([(1.0, 0, H(0x2A2D33)), (1.0, 0.5, WH), (1.0, 1.6, RED), (1.0, 2.0, WH), (1.0, 3.0, H(0x2A2D33)), (1.0, 3.2)], WH, 95, 40); m.lathe([(0.0, 3.2), (1.0, 3.2)], H(0x33363C), 60, 40); m.lathe([(0.0, 0.02), (1.0, 0.0)], H(0x33363C), 60, 40); m.lathe([(0.62, -1.1), (0.3, -0.2), (0.3, 0.0)], H(0x55585E), 120, 28); m.lathe([(0.3, -0.2), (0.6, -1.08)], H(0xFFB060), 200, 28); m.lathe([(0.55, 3.2), (0.5, 3.5), (0.75, 3.62)], GOLD, 118, 28); m.save()
+    for nm, s in (('fairing_l', 0), ('fairing_r', math.pi)):
+        f = M(nm); pr = [(1.0, 0), (1.12, 0.35), (1.14, 1.4), (1.05, 2.1), (0.84, 2.8), (0.55, 3.35), (0.25, 3.7), (0.0, 3.82)]; f.lathe([(a, b, RED if b > 2.6 else (WH if b > 0.3 else GOLD)) for a, b in pr], WH, 100, 20, arc=(s, s + math.pi)); f2 = M('x'); f2.lathe([(a * 0.96, b) for a, b in pr], H(0x3A3F47), 40, 20, arc=(s, s + math.pi)); f2.N = [-np.asarray(n) for n in f2.N]; f.add(f2); f.save()
+    s = M('satellite')      # the orbital cannon (our Orbital Strike, up close)
+    s.box((0, 0, 0), (1.5, 1.5, 2.6), H(0xC9A24A), 110, grid=(6, 6), noise=0.16, r=0.08); s.box((0, 0, 0.2), (1.62, 0.3, 2.0), H(0x23262C), 80); s.lathe([(0.45, -3.6), (0.5, -1.2), (0.62, -1.2), (0.62, -0.7)], H(0x3B4049), 110, 28); s.lathe([(0.3, -3.55), (0.44, -3.6)], H(0xFF2A1A), 250, 28)
+    for k in range(4): s.lathe([(0.56, -3.2 + k * 0.5), (0.6, -3.1 + k * 0.5), (0.56, -3.0 + k * 0.5)], H(0xFF3A20), 235, 28)
+    for sx in (-1, 1):
+        s.box((sx * 1.3, 0, 0), (1.2, 0.12, 0.12), H(0x8C939E), 90)
+        for i in range(4):
+            for j in range(3): s.box((sx * (2.4 + i * 1.12), 0, -1.1 + j * 1.1), (1.06, 0.05, 1.04), H(0x173A8C), 118, r=0.01, grid=(4, 4), noise=0.25)
+            s.box((sx * (2.4 + i * 1.12), 0.0, 0), (0.05, 0.09, 3.4), H(0xB9BEC6), 90)
+    s.lathe([(0.05, 0.75), (0.05, 1.3)], H(0xB9BEC6), 90, 10); s.lathe([(0.0, 1.3), (0.4, 1.38), (0.8, 1.65)], H(0xE8ECEF), 60, 28); s.lathe([(0.8, 1.67), (0.4, 1.40), (0.0, 1.32)], H(0xD0D4DA), 60, 28); s.ao(1.0, 16, 0.5).save()
+
+# ================================================================== THE FORGE (god kit)
+def forge():
+    m = M('forge'); r = random.Random(21); ST = [H(x) for x in (0x33343B, 0x2B2C33, 0x3B3D45, 0x292A30)]; LAVA = H(0xFF6A14)
+    for i in range(-14, 15):
+        for j in range(-14, 15):
+            x, z = i * 0.8, j * 0.8; d = math.hypot(x, z)
+            if d > 10.6 or d < 2.7: continue
+            a = math.atan2(z, x); ch = abs(((a / (math.pi / 4)) + 0.5) % 1 - 0.5) * d * math.pi / 4 < 0.36 and d > 3.1
+            if ch or 5.6 < d < 6.3: m.box((x, -0.35, z), (0.8, 0.3, 0.8), LAVA * r.uniform(0.7, 1.1), 225, r=0, grid=(2, 2), noise=0.35, skip='bottomleftrightfrontback')
+            else: m.box((x, -0.2, z), (0.78, 0.4, 0.78), r.choice(ST), 45, r=0.04, noise=0.08)
+    for k in range(32):                 # the round wall
+        a = (k + 0.5) / 32 * 2 * math.pi; R = rot(0, math.pi / 2 - a, 0)
+        for q in range(11):
+            for h in range(2): o = (h - 0.5) * 1.03 + (0.5 if q % 2 else 0) * 0.5; m.box(R @ np.array([o, 0.35 + q * 0.7, 10.9 + r.uniform(-.05, .08)]), (1.02, 0.67, 0.5), r.choice(ST) * 0.9, 25, R=R, r=0.05, noise=0.1, skip='front')
+    for k in range(8):                  # pillars with burning bands, chains between them
+        a = (k + 0.5) / 8 * 2 * math.pi; c = np.array([math.cos(a) * 9.3, 0, math.sin(a) * 9.3]); R = rot(0, math.pi / 2 - a, 0)
+        m.box(c + [0, 0.35, 0], (1.7, 0.7, 1.7), ST[2], 45, R=R, r=0.08)
+        for q in range(8): m.box(c + [0, 1.1 + q * 0.85, 0], (1.15, 0.83, 1.15), ST[q % 4], 45, R=R @ rot(0, 0.0, 0), r=0.07, noise=0.08)
+        for y in (2.0, 5.4): m.box(c + [0, y, 0], (1.22, 0.12, 1.22), H(0xB66BFF), 240, R=R, r=0.02, noise=0)
+        d = c * 0.90; m.box(d + [0, 1.75, 0], (0.12, 0.5, 0.12), H(0x15151A), 60); m.sphere(d + [0, 2.15, 0], 0.17, H(0xFFA040), 250, 12)
+    for k in range(8):                  # beams of the roof meeting over the anvil
+        a = k / 8 * 2 * math.pi; p = [np.array([math.cos(a) * x, y, math.sin(a) * x]) for x, y in ((10.6, 7.2), (8, 8.6), (5, 9.7), (2.2, 10.3))]
+        for u, v in zip(p, p[1:]): m.tube([u, v], 0.26, H(0x2B2C33), 40, 6)
+    m.lathe([(2.0, 10.2), (2.4, 10.2), (2.4, 10.6), (2.0, 10.6)], H(0x3B3D45), 60, 32); m.lathe([(2.0, 10.25), (0.0, 10.7)], H(0xC9A0FF), 245, 32)
+    # the dais: a giant anvil's face with runes round it
+    m.lathe([(2.6, -0.4), (2.6, 0.1), (2.45, 0.2), (2.2, 0.2), (2.2, 0.32), (0.0, 0.32)], H(0x45474F), 100, 48)
+    for k in range(24): a = k / 24 * 2 * math.pi; m.box((math.cos(a) * 2.33, 0.215, math.sin(a) * 2.33), (0.16, 0.03, 0.07 + 0.09 * (k % 3 == 0)), H(0xB66BFF), 250, R=rot(0, -a, 0), r=0, noise=0)
+    # old suits on stands between the pillars: iron, gold, diamond
+    def suit(c, a, q, al):
+        R = rot(0, -math.pi / 2 - a, 0); P = lambda x, y, z: c + R @ np.array([x, y, z])
+        m.box(P(0, 0.2, 0), (1.1, 0.4, 1.0), ST[0], 50, R=R, r=0.05); y = 0.4
+        for sx in (-1, 1): m.box(P(sx * 0.14, y + 0.2, 0), (0.27, 0.4, 0.30), q * 0.95, al, R=R, grid=(3, 4), noise=0.10); m.box(P(sx * 0.14, y + 0.58, 0), (0.25, 0.42, 0.26), q, al, R=R, grid=(3, 4), noise=0.10); m.box(P(sx * 0.42, y + 1.12, 0), (0.30, 0.72, 0.30), q, al, R=R, grid=(3, 6), noise=0.10); m.box(P(sx * 0.42, y + 1.42, 0), (0.36, 0.2, 0.36), q * 1.08, al, R=R)
+        m.box(P(0, y + 1.12, 0), (0.54, 0.74, 0.32), q, al, R=R, grid=(6, 8), noise=0.10); m.box(P(0, y + 1.75, 0), (0.54, 0.5, 0.54), q, al, R=R, grid=(6, 6), noise=0.10); m.box(P(0, y + 1.68, 0.27), (0.4, 0.12, 0.04), H(0x08080A), 40, R=R); m.box(P(0, y + 1.55, 0.27), (0.09, 0.26, 0.04), H(0x08080A), 40, R=R)
+    for k in range(8): a = k / 8 * 2 * math.pi + 0.0; suit(np.array([math.cos(a) * 9.4, 0, math.sin(a) * 9.4]), a, (H(0x46D6CE), H(0xE9B83A), H(0xC9CED4), H(0x46D6CE))[k % 4], 105)
+    m.ao(1.2, 14, 0.65).save()
+    h = M('hammer'); h.box((0, 0.75, 0), (0.09, 1.5, 0.09), H(0x5A3B22), 40, r=0.03, grid=(1, 6), noise=0.1); h.box((0, 1.5, 0), (0.85, 0.42, 0.42), H(0x4A4D55), 110, r=0.06); h.box((0, 1.5, 0), (0.2, 0.46, 0.46), GOLD, 115); h.box((0.4, 1.5, 0), (0.1, 0.46, 0.46), H(0xB66BFF), 235); h.box((-0.4, 1.5, 0), (0.1, 0.46, 0.46), H(0xB66BFF), 235); h.save()
+
+# ================================================================== THE NORTH: Santa's village at night
+def village():
+    r = random.Random(9); m = M('village')
+    def hgt(x, z): d = math.hypot(x, z); return max(0, d - 13) * 0.10 * (1 + 0.6 * math.sin(x * 0.21 + 2) * math.cos(z * 0.17)) + 0.12 * math.sin(x * 0.7) * math.cos(z * 0.6) * min(1, d / 6)
+    n = 76; s = 1.5
+    for i in range(n):
+        for j in range(n):
+            x, z = (i - n / 2) * s, (j - n / 2) * s; p = [[a, hgt(a, b), b] for a, b in ((x, z), (x, z + s), (x + s, z + s), (x + s, z))]; e = 0.4; nn = [np.array([hgt(a - e, b) - hgt(a + e, b), 2 * e, hgt(a, b - e) - hgt(a, b + e)]) for a, _, b in p]; nn = np.array([v / np.linalg.norm(v) for v in nn]); m.quad(p, nn, H(0xDDE6F5) * r.uniform(0.95, 1.0), 22)
+    def cabin(cx, cz, ry, k=1.0):
+        c = M('c'); LOG = H(0x6B4427); W, D, Hh = 4.4, 3.6, 2.3
+        for q in range(7):
+            for sz in (-1, 1): c.box((0, 0.2 + q * 0.33, sz * D / 2), (W + 0.5, 0.32, 0.32), LOG * r.uniform(0.85, 1.1), 20, r=0.12, grid=(6, 1), noise=0.08)
+            for sx in (-1, 1): c.box((sx * W / 2, 0.36 + q * 0.33, 0), (0.32, 0.32, D + 0.5), LOG * r.uniform(0.85, 1.1), 20, r=0.12, noise=0.08)
+        for q in range(7): w = W * (1 - (q + 0.5) / 7); [c.box((0, 2.5 + q * 0.26, sz * D / 2), (w, 0.27, 0.2), LOG * r.uniform(0.8, 1.05), 20) for sz in (-1, 1)]
+        for sx in (-1, 1):
+            R = rot(0, 0, -sx * 0.70); 
+            for q in range(5): c.box(np.array([sx * (0.28 + q * 0.56), 4.36 - q * 0.475, 0]), (0.80, 0.2, D + 1.3), H(0xEEF4FF) * r.uniform(0.96, 1.0), 25, R=R, r=0.09, grid=(1, 7))
+        c.box((0, 4.5, 0), (0.6, 0.28, D + 1.35), H(0xF4F8FF), 25, r=0.12); c.box((1.3, 4.3, -0.8), (0.65, 1.7, 0.65), H(0x6E5148), 15, grid=(3, 7), noise=0.18); c.box((1.3, 5.2, -0.8), (0.8, 0.2, 0.8), H(0xF4F8FF), 20)
+        c.box((0, 0.95, D / 2 + 0.18), (0.95, 1.7, 0.12), H(0x9C1C24), 50); c.box((0.3, 0.9, D / 2 + 0.26), (0.08, 0.08, 0.06), GOLD, 118)
+        for t in range(16): a = t / 16 * 2 * math.pi; c.box((math.cos(a) * 0.27, 1.25 + math.sin(a) * 0.27, D / 2 + 0.28), (0.13, 0.13, 0.1), H(0x1D6B33) if t % 4 else H(0xE02030), 20 if t % 4 else 200, R=rot(a, 0, a))
+        for sx in (-1, 1):
+            c.box((sx * 1.4, 1.35, D / 2 + 0.16), (0.95, 0.9, 0.1), H(0x3E2616), 20); [c.box((sx * 1.4 + u * 0.22, 1.35 + v * 0.21, D / 2 + 0.2), (0.38, 0.36, 0.06), H(0xFFC766), 235, r=0.01, noise=0.05) for u in (-1, 1) for v in (-1, 1)]; c.box((sx * 1.4, 0.86, D / 2 + 0.24), (1.1, 0.12, 0.2), H(0xF4F8FF), 20)
+            [c.box((sx * W / 2 + sx * 0.18, 1.35, u * 0.8), (0.06, 0.7, 0.7), H(0xFFC766), 235, r=0.01) for u in (-1, 1)]
+        for t in range(26): u = t / 25 * 2 - 1; c.sphere((u * 2.6, 4.42 - abs(u) * 2.22 - 0.12, D / 2 + 0.68), 0.075, (H(0xFF3040), H(0x35E070), H(0xFFD040), H(0x40A0FF))[t % 4], 250, 8)
+        m.add(c, (cx, hgt(cx, cz) - 0.05, cz), rot(0, ry, 0), k)
+    for x, z, a, k in ((-10.5, -11, 0.7, 1.15), (10.5, -12, -0.6, 1.25), (-15, 3, 1.35, 1.1), (15.5, 2, -1.3, 1.1), (0.5, -20, 0.05, 1.5), (-9, 16, 2.6, 1.1), (11, 15, -2.6, 1.1)): cabin(x, z, a, k)
+    def pine(x, z, h, m_, lights=False):
+        y = hgt(x, z); m_.tube([(x, y - 0.2, z), (x, y + h * 0.35, z)], h * 0.04, H(0x4A3020), 10, 6); L = 8 if lights else 6
+        for k in range(L):
+            t = k / L; w = h * 0.33 * (1 - t) + 0.12 * h / 6; yy = y + h * (0.16 + 0.80 * t); nb = 12 if lights else 8
+            m_.box((x, yy, z), (w * 1.15, h / L * 0.9, w * 1.15), H(0x123D2A) * r.uniform(0.85, 1.1), 10, R=rot(0, k * 0.5, 0), noise=0.15, r=0)
+            for b in range(nb):
+                a = b / nb * 2 * math.pi + k * 0.4; ww = w * 0.78; R = rot(0, -a, -0.35); m_.box((x + math.cos(a) * ww * 0.72, yy - h * 0.02, z + math.sin(a) * ww * 0.72), (ww * 0.95, h * 0.05, ww * 0.55), H(0x174A33) * r.uniform(0.85, 1.15), 10, R=R, noise=0.15, r=0); m_.box((x + math.cos(a) * ww * 0.80, yy + h * 0.012, z + math.sin(a) * ww * 0.80), (ww * 0.75, h * 0.022, ww * 0.42), H(0xEDF3FF), 20, R=R, r=0)
+                if lights: m_.sphere((x + math.cos(a) * ww * 1.18, yy - h * 0.03, z + math.sin(a) * ww * 1.18), 0.11, (H(0xFF3040), H(0x35E070), H(0xFFD040), H(0x40A0FF), H(0xFF70D0))[(b + k) % 5], 250, 8)
+        if lights:
+            for q in range(5): a = q / 5 * 2 * math.pi + math.pi / 2; m_.box((x + math.cos(a) * 0.22, y + h * 1.03 + math.sin(a) * 0.22, z), (0.5, 0.2, 0.14), H(0xFFE060), 250, R=rot(0, 0, a), noise=0)
+    pine(-4.6, -7.6, 8.6, m, True)
+    placed = []
+    for _ in range(900):
+        if len(placed) > 84: break
+        a, d = r.random() * 2 * math.pi, r.uniform(19, 54); x, z = math.cos(a) * d, math.sin(a) * d
+        if all(math.hypot(x - u, z - v) > 3.2 for u, v in placed) and all(math.hypot(x - u, z - v) > 5.5 for u, v in ((-10.5, -11), (10.5, -12), (-15, 3), (15.5, 2), (0.5, -20), (-9, 16), (11, 15))): placed.append((x, z)); pine(x, z, r.uniform(4.5, 8.5), m)
+    for x, z in ((-3.2, 4.2), (4.2, 4.6), (5.0, -5.2)):         # lamps
+        y = hgt(x, z); m.tube([(x, y, z), (x, y + 2.6, z)], 0.07, H(0x15171A), 90, 8); m.box((x, y + 2.85, z), (0.34, 0.45, 0.34), H(0xFFCF7A), 250, r=0.03); m.box((x, y + 3.14, z), (0.5, 0.14, 0.5), H(0x15171A), 90); m.box((x, y + 3.25, z), (0.46, 0.12, 0.46), H(0xF4F8FF), 20)
+    for q in range(9): a = q * 0.7; x, z = -4.6 + math.cos(a) * r.uniform(2.6, 3.3), -7.6 + math.sin(a) * r.uniform(2.6, 3.3); w = r.uniform(0.45, 0.85); gift_(m, (x, hgt(x, z) + w / 2, z), w, r.choice((RED, GREEN, H(0x2457C5), H(0x7A2FB5))), r.random() * 3)
+    # a snowman who watches
+    x, z = 4.6, -1.2; y = hgt(x, z); [m.sphere((x, y + a, z), b, H(0xF4F8FF), 20, 22) for a, b in ((0.5, 0.62), (1.32, 0.45), (1.95, 0.33))]; m.tube([(x, y + 1.95, z + 0.3), (x, y + 1.93, z + 0.68)], [0.07, 0.01], H(0xFF7A1A), 30, 8); [m.sphere((x + s_ * 0.12, y + 2.05, z + 0.29), 0.045, H(0x0A0A0A), 90, 8) for s_ in (-1, 1)]; m.lathe([(0.36, 2.2), (0.36, 2.25), (0.23, 2.25), (0.23, 2.6), (0, 2.6)], H(0x15171A), 60, 20, c=(x, y, z)); m.lathe([(0.24, 2.27), (0.24, 2.36)], RED, 40, 20, c=(x, y, z))
+    m.ao(1.6, 8, 0.6).save()
+def gift_(m, c, w, q, a=0.0):
+    R = rot(0, a, 0); m.box(c, (w, w, w), q, 70, R=R, r=w * 0.05); m.box(c, (w * 1.02, w * 1.02, w * 0.17), GOLD, 100, R=R, r=w * 0.03); m.box(c, (w * 0.17, w * 1.02, w * 1.02), GOLD, 100, R=R, r=w * 0.03)
+    for s in (-1, 1): m.box(np.asarray(c) + R @ np.array([s * w * 0.15, w * 0.6, 0]), (w * 0.3, w * 0.16, w * 0.16), GOLD, 100, R=R @ rot(0, 0, s * 0.6), r=w * 0.05)
+def props():
+    g = M('gift'); g.box((0, 0, 0), (0.5, 0.5, 0.5), H(0xFFFFFF), 70, r=0.025); g.save()
+    g = M('gift_ribbon'); g.box((0, 0, 0), (0.51, 0.51, 0.085), GOLD, 100, r=0.012); g.box((0, 0, 0), (0.085, 0.51, 0.51), GOLD, 100, r=0.012); [g.box((s * 0.08, 0.3, 0), (0.16, 0.08, 0.08), GOLD, 100, R=rot(0, 0, s * 0.6), r=0.025) for s in (-1, 1)]; g.save()
+    g = M('bulb'); g.sphere((0, 0, 0), 0.055, H(0xFFFFFF), 250, 10); g.save()
+    # one block of the ring of eyes (a door into the End, built out of frames)
+    f = M('frame'); F1, F2, F3 = H(0xD9DDA0), H(0x3F7A66), H(0x1D4B44); f.box((0, 0, 0), (1, 1, 1), F1, 20, r=0.03, grid=(8, 8), noise=0.07, paint=lambda q, u, v: F2 if min(u, v, 1 - u, 1 - v) < 0.13 else F3 if q == 'front' and max(abs(u - .5), abs(v - .5)) < 0.27 else F1); f.ao(0.3, 12, 0.4).save()
+    e = M('eye'); e.box((0, 0, 0.5), (0.46, 0.46, 0.2), H(0x2DBE8D), 205, r=0.05, grid=(6, 6), noise=0.1, paint=lambda q, u, v: (H(0x062B22), 60) if q == 'front' and abs(u - .5) < 0.11 and abs(v - .5) < 0.36 else (H(0x8CFFD6), 245) if q == 'front' and max(abs(u - .5), abs(v - .5)) < 0.36 else None); e.save()
+    s = M('globe'); s.sphere((0, 0, 0), 1.0, H(0xFFFFFF), 40, 96); s.save()
+    s = M('disc'); 
+    for k in range(48): a, b = k / 48 * 2 * math.pi, (k + 1) / 48 * 2 * math.pi; s.quad([[0, 0, 0], [math.cos(a), math.sin(a), 0], [math.cos(b), math.sin(b), 0], [0, 0, 0]], [0, 0, 1], H(0xFFFFFF), 255)
+    s.save()
+
+# ================================================================== THE END
+def theend():
+    r = random.Random(31); m = M('endisle'); ES = [H(0xDDDFA5), H(0xD3D598), H(0xE3E5B4)]
+    from mathutils import noise as NZ
+    def top(x, z): d = math.hypot(x, z); return 1.6 * NZ.noise(Vector((x * 0.05, z * 0.05, 3))) + 1.5 * NZ.noise(Vector((x * 0.13, z * 0.13, 9))) - max(0, d - 34) * 0.35
+    def bot(x, z): d = math.hypot(x, z); return -3 - 13 * max(0, 1 - (d / 46) ** 2) - 5 * NZ.noise(Vector((x * 0.09, z * 0.09, 20)))
+    S = 1.6; n = 31; T = {}
+    for i in range(-n, n + 1):
+        for j in range(-n, n + 1):
+            x, z = i * S, j * S
+            if math.hypot(x, z) < 45 + 5 * NZ.noise(Vector((x * 0.08, z * 0.08, 0))): T[i, j] = (round(top(x, z) / 0.8) * 0.8, round(bot(x, z) / 0.8) * 0.8)
+    for (i, j), (t, b) in T.items():
+        x, z = i * S, j * S; q = r.choice(ES); h = S / 2
+        m.quad([[x - h, t, z - h], [x - h, t, z + h], [x + h, t, z + h], [x + h, t, z - h]], [0, 1, 0], q, 12); m.quad([[x - h, b, z - h], [x - h, b, z + h], [x + h, b, z + h], [x + h, b, z - h]], [0, -1, 0], q * 0.6, 12)
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            o = T.get((i + dx, j + dz)); sx, sz = -dz, dx
+            for lo, hi in ([(b, t)] if o is None else [(max(b, o[0]), t)] if o[0] < t else []) + ([(b, o[1])] if o and o[1] > b else []):
+                y = lo
+                while y < hi - 1e-6: y2 = min(hi, y + 1.6); m.quad([[x + (dx - sx) * h, y, z + (dz - sz) * h], [x + (dx + sx) * h, y, z + (dz + sz) * h], [x + (dx + sx) * h, y2, z + (dz + sz) * h], [x + (dx - sx) * h, y2, z + (dz - sz) * h]], [dx, 0, dz], r.choice(ES) * (0.92 - 0.25 * min(1, (hi - y) / 14)), 12); y = y2
+    OB = H(0x15101F)
+    for k in range(9):
+        a = k / 9 * 2 * math.pi + 0.2; x, z, w, h = math.cos(a) * 27, math.sin(a) * 27, 2.2 + (k * 5 % 4) * 0.55, 17 + (k * 7 % 9) * 2.2
+        for q in range(int(h / 1.5)):
+            m.box((x, q * 1.5 + 0.5, z), (w * 2, 1.5, w * 2), OB, 90, r=0, grid=(4, 2), noise=0.5); m.box((x, q * 1.5 + 0.5, z), (w * 1.3, 1.5, w * 2.6), OB, 90, r=0, grid=(3, 2), noise=0.5); m.box((x, q * 1.5 + 0.5, z), (w * 2.6, 1.5, w * 1.3), OB, 90, r=0, grid=(3, 2), noise=0.5)
+        y = int(h / 1.5) * 1.5 + 0.8; m.box((x, y, z), (1.4, 0.5, 1.4), H(0x3A3A3E), 30); m.box((x, y + 1.3, z), (0.8, 0.8, 0.8), H(0xFF8CF0), 245, R=rot(0.7, 0.4, 0.6)); m.box((x, y + 1.3, z), (1.25, 1.25, 1.25), H(0xD8A8FF), 170, R=rot(0.2, 0.9, 0.5), grid=(1, 1), skip='frontbacklefttopbottom')
+    m.lathe([(3.2, 0.0), (3.2, 1.0), (2.6, 1.0), (2.6, 0.6)], H(0x2D2D31), 40, 16); m.box((0, 2.2, 0), (0.9, 4.4, 0.9), H(0x2D2D31), 40, grid=(2, 6))
+    m.ao(3.0, 8, 0.6).save()
+    f = M('endrock')
+    for _ in range(26): a = r.random() * 6.28; d = r.random() ** 0.6 * 4; w = r.uniform(1.2, 2.6); f.box((math.cos(a) * d, r.uniform(-0.6, 0.3) - (4 - d) * 0.35, math.sin(a) * d), (w, w * r.uniform(0.7, 1.5), w), r.choice(ES), 12, r=0.05, grid=(2, 2), noise=0.05)
+    f.ao(1.2, 12, 0.6).save()
+    # the dragon: ours, in parts that hang off each other. Every part faces +z
+    BK, GR, MEM = H(0x15131A), H(0x4A4652), H(0x2A2433); P = lambda q=BK, n=0.35: dict(a=60, noise=n)
+    b = M('drg_body'); b.box((0, 0, 0), (2.4, 2.4, 5.6), BK, 60, grid=(6, 8), noise=0.35, r=0.3); [b.box((0, 1.45, -2.1 + k * 1.05), (0.28, 0.75, 0.7), GR, 60) for k in range(5)]
+    for sx in (-1, 1): b.box((sx * 0.95, -1.5, 1.7), (0.6, 1.5, 0.7), BK, 60, R=rot(0.5), grid=(2, 4), noise=0.3); b.box((sx * 0.95, -2.35, 2.2), (0.6, 0.35, 1.1), GR, 60); b.box((sx * 1.15, -1.5, -1.9), (0.9, 1.7, 1.2), BK, 60, R=rot(0.7), grid=(3, 4), noise=0.3); b.box((sx * 1.15, -2.6, -1.4), (0.8, 0.4, 1.6), GR, 60)
+    b.ao(0.8, 12, 0.5).save()
+    b = M('drg_seg'); b.box((0, 0, 0), (0.95, 0.95, 1.0), BK, 60, grid=(3, 3), noise=0.35, r=0.12); b.box((0, 0.62, 0), (0.2, 0.42, 0.5), GR, 60); b.save()
+    b = M('drg_head'); b.box((0, 0.15, 0.3), (1.6, 1.4, 1.6), BK, 60, grid=(5, 5), noise=0.35, r=0.15); b.box((0, 0.0, 1.9), (1.2, 0.55, 1.9), BK, 60, grid=(4, 5), noise=0.35, r=0.12)
+    for sx in (-1, 1): b.box((sx * 0.5, 0.42, 1.12), (0.5, 0.26, 0.06), H(0xE070FF), 250, R=rot(0, 0, sx * 0.25), noise=0); b.box((sx * 0.52, 1.1, -0.2), (0.25, 0.75, 0.6), GR, 60, R=rot(-0.4)); b.box((sx * 0.35, 0.36, 2.6), (0.22, 0.2, 0.3), GR, 60); [b.box((sx * 0.48, -0.36, 1.4 + k * 0.4), (0.12, 0.26, 0.14), H(0xE8E4D8), 70) for k in range(4)]
+    b.save()
+    b = M('drg_jaw'); b.box((0, -0.12, 0.95), (1.1, 0.3, 1.9), BK, 60, grid=(4, 5), noise=0.35, r=0.08); b.box((0, 0.04, 0.9), (0.7, 0.06, 1.6), H(0x8A2FB8), 170); [b.box((sx * 0.45, 0.13, 0.6 + k * 0.42), (0.11, 0.24, 0.13), H(0xE8E4D8), 70) for k in range(3) for sx in (-1, 1)]; b.save()
+    for nm, L, ch in (('drg_wing1', 4.2, 4.4), ('drg_wing2', 4.6, 3.4)):
+        b = M(nm); b.box((L / 2, 0, 0), (L, 0.5, 0.5), GR, 60, grid=(6, 1), noise=0.2); nx = 10
+        for i in range(nx):
+            for j in range(8):
+                x0, x1 = L * i / nx, L * (i + 1) / nx; f = lambda x, t: [x, -0.05 - 0.25 * math.sin(t * 3.14), -t * (ch * (1 - 0.25 * abs(math.sin(x / L * 6.28)) * t))]; p = [f(x0, j / 8), f(x0, (j + 1) / 8), f(x1, (j + 1) / 8), f(x1, j / 8)]; q = MEM * r.uniform(0.8, 1.25); b.quad(p, [0, 1, 0], q, 35); b.quad([[u[0], u[1] - 0.03, u[2]] for u in p], [0, -1, 0], q * 0.9, 35)
+        for k in range(3): x = L * (k + 1) / 3; b.tube([(x, 0, 0), (x, -0.15, -ch * 0.92)], [0.14, 0.05], GR, 60, 6)
+        b.save()
+
+GEN = {f.__name__: f for f in (speedy, ball, santa, warroom, stadium, rocket, forge, village, props, theend)}
+for k in ONLY or GEN: GEN[k]()
+print('DONE', flush=True)

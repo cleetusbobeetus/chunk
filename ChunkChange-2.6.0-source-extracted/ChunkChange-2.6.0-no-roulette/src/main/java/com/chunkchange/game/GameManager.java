@@ -862,7 +862,10 @@ public final class GameManager {
         ServerLevel level = (ServerLevel) pl.level();
         switch (id) {
             case "clear_inventory" -> pl.getInventory().clearContent();
-            case "god_kit" -> deliverKit(pl, KIT_GOD);
+            case "god_kit" -> {
+                UUID who = pl.getUUID();     // the suit-up movie hands the kit over on its white flash; without the movie it is given right away
+                if (!com.legendcinema.LegendCinema.godKit(pl, sender(p), () -> kitAfterMovie(who, pl, p))) deliverKit(pl, KIT_GOD);
+            }
             case "cheap_kit" -> deliverKit(pl, KIT_HEART);
             case "randomize_inventory" -> {
                 Inventory inv = pl.getInventory();
@@ -897,7 +900,7 @@ public final class GameManager {
             case "slowness" -> effect(pl, MobEffects.SLOWNESS, p);
             case "levitation" -> effect(pl, MobEffects.LEVITATION, p);
             case "tp_nether" -> { return tpNether(pl); }
-            case "tp_end" -> { return tpEnd(pl); }
+            case "tp_end" -> { return tpEnd(pl, sender(p)); }
             case "tp_random" -> {
                 int radius = i(p, "radius", 48, 8, 256);
                 for (int tries = 0; tries < 16; tries++) {
@@ -1105,6 +1108,20 @@ public final class GameManager {
         return KIT_NONE;
     }
 
+    /** The viewer behind an event, for a movie's title. */
+    private static String sender(Map<String, String> p) {
+        var a = com.chunkchange.alert.AlertManager.get(p.get(com.chunkchange.alert.Attribution.PARAM));
+        String s = a != null ? a.shown(false) : null;
+        return s == null ? "" : s;
+    }
+
+    /** The movie's cue. Somebody who died or left meanwhile still gets the kit: after the respawn, or before they are saved. */
+    private static void kitAfterMovie(UUID who, ServerPlayer then, Map<String, String> p) {
+        ServerPlayer now = server == null ? null : server.getPlayerList().getPlayer(who);
+        if (now == null) now = then;
+        if (now.isDeadOrDying()) submitPriority("god_kit", p, "movie", sender(p)); else deliverKit(now, KIT_GOD);
+    }
+
     /**
      * Gives a kit. If the player already wears this tier or a higher one, the whole kit goes into a
      * shulker box. Otherwise the kit is equipped, and the old armor goes into the inventory.
@@ -1227,10 +1244,21 @@ public final class GameManager {
         return pl.teleportTo(nether, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5, Set.of(), pl.getYRot(), pl.getXRot(), true);
     }
 
-    private static boolean tpEnd(ServerPlayer pl) {
+    /** Santa's ride, which ends in the End. @return false when there is no movie to show, so they go now */
+    private static boolean santaRide(ServerPlayer pl, String viewer) {
+        UUID who = pl.getUUID();
+        return server.getLevel(Level.END) != null && pl.level().dimension() != Level.END && com.legendcinema.LegendCinema.santa(pl, viewer, () -> {
+            ServerPlayer now = server == null ? null : server.getPlayerList().getPlayer(who);
+            if (now == null) now = pl;
+            if (now.isDeadOrDying()) END_WAITING.put(who, viewer == null ? "" : viewer);
+            else if (now.level().dimension() != Level.END) arriveInEnd(now, viewer);
+        });
+    }
+
+    private static boolean tpEnd(ServerPlayer pl, String viewer) {
         ServerLevel end = server.getLevel(Level.END);
         if (end == null || pl.level() == end) return false;
-        return arriveInEnd(pl, "") == null;
+        return santaRide(pl, viewer) || arriveInEnd(pl, viewer) == null;
     }
 
     /** Players who died while being sent to the End (uuid -> viewer name). They are sent when they respawn. */
@@ -1247,7 +1275,7 @@ public final class GameManager {
             END_WAITING.put(pl.getUUID(), viewer);
             return null;
         }
-        return arriveInEnd(pl, viewer);
+        return santaRide(pl, viewer) ? null : arriveInEnd(pl, viewer);
     }
 
     /** Called after a respawn: sends a player who died while waiting for the End. */

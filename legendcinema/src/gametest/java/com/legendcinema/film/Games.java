@@ -1,0 +1,47 @@
+package com.legendcinema.film;
+
+import com.legendcinema.LegendCinema;
+import com.legendcinema.client.CineClient;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+
+import java.nio.file.Path;
+
+/** A whole game (its shipped jar, FILM_MODS) with its own gift commands: FILM_GAME = the word its commands start with. The gifts must play and then really happen. */
+final class Games {
+    private static final String word = System.getenv().getOrDefault("FILM_WORD", "run");      // Mob Spawn and One Block say "event" (their "run" is for mobs)
+    private static int bad;
+    private static void check(String what, boolean ok) { if (!ok) bad++; LegendCinema.LOG.info("[GAME] {} {}", ok ? "PASS" : "FAIL", what); }
+    private static ServerPlayer p(MinecraftServer s) { return s.getPlayerList().getPlayers().getFirst(); }
+    private static boolean plays(ClientGameTestContext ctx, String id, int ticks) { for (int i = 0; i < ticks; i++) { if (id.equals(ctx.computeOnClient(c -> CineClient.now()))) return true; ctx.waitTick(); } return false; }
+    private static boolean ends(ClientGameTestContext ctx) { for (int i = 0; i < 1400; i++) { if (!ctx.computeOnClient(c -> CineClient.playing())) return true; ctx.waitTick(); } return false; }
+    private static int kit(TestSingleplayerContext sp) { return sp.getServer().computeOnServer(s -> { int n = 0; var inv = p(s).getInventory(); for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(Items.NETHERITE_SWORD) || inv.getItem(i).is(Items.NETHERITE_CHESTPLATE)) n++; return n; }); }
+
+    static void run(ClientGameTestContext ctx, TestSingleplayerContext sp, Path out, String root, boolean island) {
+        ctx.runOnClient(c -> { if (c.screen != null) { LegendCinema.LOG.info("[GAME] closing {}", c.screen.getTitle().getString()); c.setScreen(null); } });      // the Wither Storm's resource pack question pauses a single-player world
+        ctx.waitTicks(10); sp.getServer().runCommand("gamerule doMobSpawning false"); sp.getServer().runCommand(root + " start"); ctx.waitTicks(100); FilmTest.shot(ctx, out, "game_0_start");
+        // GOD KIT
+        int before = kit(sp); sp.getServer().runCommand(root + " " + word + " god_kit viewer=TestViewer"); check("god kit: the movie plays", plays(ctx, "god_kit", 200)); check("no kit before the flash", kit(sp) == before); ctx.waitFor(c -> CineClient.beat() > 12.4 || !CineClient.playing(), 800); FilmTest.shot(ctx, out, "game_1_kit"); ends(ctx); for (int k = 0; k < 300 && kit(sp) == before; k++) ctx.waitTick();     // the server may be a little behind the picture
+        int got = kit(sp); check("the kit is there afterwards (" + before + " -> " + got + ")", got > before); ctx.waitTicks(30); check("and only once", kit(sp) == got); FilmTest.shot(ctx, out, "game_2_after_kit");
+        // SANTA
+        if (!island) {
+            sp.getServer().runCommand(root + " " + word + " tp_end viewer=TestViewer"); check("end: Santa comes", plays(ctx, "santa", 200)); ctx.waitFor(c -> CineClient.beat() > 13.2 || !CineClient.playing(), 800); FilmTest.shot(ctx, out, "game_3_santa"); check("santa ends", ends(ctx)); for (int k = 0; k < 300 && sp.getServer().computeOnServer(s -> p(s).level().dimension() != Level.END); k++) ctx.waitTick(); ctx.waitTicks(40);
+            check("the player is in the End", sp.getServer().computeOnServer(s -> p(s).level().dimension() == Level.END)); check("and alive on the ground", sp.getServer().computeOnServer(s -> p(s).isAlive() && p(s).getY() > 20)); FilmTest.shot(ctx, out, "game_4_end");
+            sp.getServer().runCommand("execute in minecraft:overworld run tp @p 0 120 0"); ctx.waitTicks(20); sp.getServer().runCommand("effect give @p minecraft:slow_falling 20 1 true"); ctx.waitTicks(100);
+        }
+        // NUKE
+        sp.getServer().runCommand("gamemode survival @a"); BlockPos at = sp.getServer().computeOnServer(s -> p(s).blockPosition()); int solid = solid(sp, at); float hp = sp.getServer().computeOnServer(s -> p(s).getHealth());
+        sp.getServer().runCommand(root + " " + word + " nuke viewer=TestViewer"); check("nuke: the movie plays", plays(ctx, "nuke", 200)); ctx.waitFor(c -> CineClient.beat() > 38.2 || !CineClient.playing(), 1200); FilmTest.shot(ctx, out, "game_5_nuke"); check("nuke ends", ends(ctx)); for (int k = 0; k < 4; k++) { ctx.waitTicks(k == 0 ? 6 : 30); FilmTest.shot(ctx, out, "game_6_blast" + k); }
+        ctx.waitTicks(60); int left = solid(sp, at); if (!island) check("there is a crater (" + solid + " -> " + left + " blocks)", left < solid * .8); LegendCinema.LOG.info("[GAME] health {} -> {}, alive {}", hp, sp.getServer().computeOnServer(s -> p(s).getHealth()), sp.getServer().computeOnServer(s -> p(s).isAlive()));
+        ctx.runOnClient(c -> { if (c.player != null && c.player.isDeadOrDying()) c.player.respawn(); }); ctx.waitTicks(60); sp.getServer().runCommand("nuke cancel"); ctx.waitTicks(20);
+        // a second one soon after is the short one; an admin can call it off
+        sp.getServer().runCommand(root + " " + word + " nuke viewer=TestViewer"); boolean quick = plays(ctx, "nuke_quick", 300); check("a second nuke is the short one (" + ctx.computeOnClient(c -> CineClient.now()) + ")", quick); ctx.waitTicks(20); sp.getServer().runCommand("nuke cancel"); ctx.waitTicks(10); check("/nuke cancel ends its movie", !ctx.computeOnClient(c -> CineClient.playing()));
+        ctx.waitTicks(40); check("the game still runs", sp.getServer().computeOnServer(s -> p(s) != null)); FilmTest.shot(ctx, out, "game_7_last"); LegendCinema.LOG.info("[GAME] finished {}, {} failed", root, bad);
+    }
+    private static int solid(TestSingleplayerContext sp, BlockPos at) { return sp.getServer().computeOnServer(s -> { int n = 0; var l = s.overworld(); for (BlockPos q : BlockPos.betweenClosed(at.offset(-8, -8, -8), at.offset(8, 0, 8))) if (!l.getBlockState(q).isAir()) n++; return n; }); }
+}

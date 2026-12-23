@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1, "id": "legendcinema", "version": "${version}", "name": "Legend Cinema",
+  "description": "The full-screen 3D movies of our gifts: the NUKE, the GOD KIT and SANTA's ride to the End.",
+  "authors": ["Legendary Ups"], "license": "All-Rights-Reserved", "environment": "*",
+  "mixins": [{ "config": "legendcinema.client.mixins.json", "environment": "client" }],
+  "entrypoints": { "main": ["com.legendcinema.LegendCinema"], "client": ["com.legendcinema.client.CineClient"], "worldregen_fresh_run": ["com.legendcinema.FreshRun"] },
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "1.21.10", "java": ">=21", "fabric-api": "*" }
+}

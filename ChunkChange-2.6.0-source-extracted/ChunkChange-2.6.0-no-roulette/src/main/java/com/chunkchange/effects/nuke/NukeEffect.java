@@ -11,6 +11,7 @@ import com.chunkchange.effects.fx.DisplayModel;
 import com.chunkchange.effects.fx.Fx;
 import com.chunkchange.effects.fx.FxEntities;
 import com.chunkchange.effects.terrain.TerrainEditor;
+import com.legendcinema.LegendCinema;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -39,6 +40,9 @@ import java.util.Random;
  * NukeStrike 1.2.0 as a native Fabric effect: missile falls straight down with exhaust, whistle and boss bar,
  * chase camera hands the view back ~1 block above the target's head, then flash, fireball, shockwave rings,
  * blast damage/knockback, burning debris, crater and mushroom cloud.
+ *
+ * A streamer whose game has Legend Cinema sees the movie instead (Speedy, the button, the rocket, the ball from space): no
+ * missile, camera or titles then, and everything below happens on the movie's last beat, exactly at the target.
  */
 public final class NukeEffect implements CinematicEffect {
     static final List<DisplayModel.Part> MODEL = List.of(
@@ -57,7 +61,7 @@ public final class NukeEffect implements CinematicEffect {
             Blocks.NETHERRACK.defaultBlockState(), Blocks.COAL_BLOCK.defaultBlockState(), Blocks.STONE.defaultBlockState(),
             Blocks.DIRT.defaultBlockState()};
 
-    private enum Phase { FLIGHT, BLAST, DONE }
+    private enum Phase { CINEMA, FLIGHT, BLAST, DONE }
 
     private record Task(long due, Runnable run) {}
 
@@ -72,6 +76,7 @@ public final class NukeEffect implements CinematicEffect {
     private final List<Task> tasks = new ArrayList<>();
 
     private Phase phase = Phase.FLIGHT;
+    private LegendCinema.Show show;
     private Display.TextDisplay nameTag;
     private ServerBossEvent bossBar;
     private CameraSession camera;
@@ -106,6 +111,7 @@ public final class NukeEffect implements CinematicEffect {
     @Override
     public String describe() {
         return switch (phase) {
+            case CINEMA -> "movie playing (r=" + s.radius() + (s.test() ? ", TEST" : "") + ")";
             case FLIGHT -> "falling, " + (int) (100 * flight.progress()) + "% (r=" + s.radius() + (s.test() ? ", TEST" : "") + ")";
             case BLAST -> (carver == null ? "no terrain change" : carver.progress() + ", " + (editor != null ? editor.changed : changedBlocks) + " blocks")
                     + (cloud.done() ? "" : ", cloud rising");
@@ -117,6 +123,9 @@ public final class NukeEffect implements CinematicEffect {
 
     @Override
     public void start() {
+        ServerPlayer watcher = req.viewer() != null ? req.viewer() : req.victim();
+        if (watcher != null && !watcher.isRemoved() && watcher.level() == level) show = LegendCinema.nuke(watcher, label, target, s.radius());
+        if (show != null) { phase = Phase.CINEMA; return; }
         pivot = target.add(0, s.fallHeight(), 0);
         flight = new NukeFlight(s.fallHeight(), s.startSpeed(), s.acceleration(), s.maxSpeed());
         missile.spawn(level, id, pivot, orientation());
@@ -157,6 +166,7 @@ public final class NukeEffect implements CinematicEffect {
     public boolean tick(TickBudget budget) {
         runTasks();
         switch (phase) {
+            case CINEMA -> { if (show.over() || show.age() >= LegendCinema.impactTick(show)) impact(target); }
             case FLIGHT -> tickFlight();
             case BLAST -> tickBlast(budget);
             case DONE -> { }
@@ -239,6 +249,22 @@ public final class NukeEffect implements CinematicEffect {
         BlockPos b = BlockPos.containing(at);
         Vec3 c = Vec3.atCenterOf(b);
         int r = s.radius();
+        LegendCinema.blast(show, level, c, r, 400);
+        boolean movies = LegendCinema.allCanWatch(level, c, 400);     // they get the big mushroom cloud; the old particles are for everybody else
+        if (!movies) oldFireball(c, r);
+        blastSounds(c);
+        if (s.damageEntities()) blastEntities(c);
+        debris = new DebrisField(level);
+        debris.launch(id, c, s.debrisCount(), DEBRIS, rnd);
+        if (s.destroyBlocks()) {
+            editor = new TerrainEditor(level, id, NukeType.ID, EffectEngine.config().global, s.preserveBlockEntities());
+            carver = new CraterCarver(editor, b.getX(), b.getY(), b.getZ(), s, rnd);
+        }
+        cloud = new MushroomCloud(level, c, r, movies ? 0 : s.cloudDuration());
+        phase = Phase.BLAST;
+    }
+
+    private void oldFireball(Vec3 c, int r) {
         for (int i = 0; i < 5; i++) FxEntities.flash(level, c.x + rnd.nextDouble(-4, 4), c.y, c.z + rnd.nextDouble(-4, 4));
         Fx.particles(level, ParticleTypes.EXPLOSION_EMITTER, c, 25, r * 0.25, r * 0.15, r * 0.25, 0);   // fireball
         Fx.particles(level, ParticleTypes.END_ROD, c, 500, 0, 0, 0, 1.6);
@@ -255,20 +281,11 @@ public final class NukeEffect implements CinematicEffect {
             double a = Math.PI * 2 * i / 24;
             Fx.particles(level, ParticleTypes.SONIC_BOOM, ground.add(Math.cos(a) * r * 0.6, 0, Math.sin(a) * r * 0.6), 1, 0, 0, 0, 0);
         }
-        blastSounds(c);
-        if (s.damageEntities()) blastEntities(c);
-        debris = new DebrisField(level);
-        debris.launch(id, c, s.debrisCount(), DEBRIS, rnd);
-        if (s.destroyBlocks()) {
-            editor = new TerrainEditor(level, id, NukeType.ID, EffectEngine.config().global, s.preserveBlockEntities());
-            carver = new CraterCarver(editor, b.getX(), b.getY(), b.getZ(), s, rnd);
-        }
-        cloud = new MushroomCloud(level, c, r, s.cloudDuration());
-        phase = Phase.BLAST;
     }
 
     private void blastSounds(Vec3 c) {
         for (ServerPlayer p : nearby()) {
+            if (LegendCinema.canWatch(p)) continue;                  // the blast has its own sound there
             long delay = (long) (p.position().distanceTo(c) / 17.0);   // sound travels ~17 blocks/tick
             later(delay, () -> {
                 if (p.isRemoved()) return;
@@ -326,6 +343,7 @@ public final class NukeEffect implements CinematicEffect {
 
     @Override
     public void cancel(String reason) {
+        LegendCinema.cancel(show);
         if (camera != null) { camera.cancel(); camera = null; }
         removeMissile();
         if (debris != null) debris.clear();

@@ -1,0 +1,7 @@
+{
+  "nuke": {"sounds": [{"name": "legendcinema:nuke", "preload": true}]},
+  "nuke_quick": {"sounds": [{"name": "legendcinema:nuke_quick", "preload": true}]},
+  "god_kit": {"sounds": [{"name": "legendcinema:god_kit", "preload": true}]},
+  "santa": {"sounds": [{"name": "legendcinema:santa", "preload": true}]},
+  "blast": {"sounds": [{"name": "legendcinema:blast", "preload": true}]}
+}

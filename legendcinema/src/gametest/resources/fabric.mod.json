@@ -1,0 +1,1 @@
+{ "schemaVersion": 1, "id": "legendcinema-film", "version": "1.0.0", "name": "Legend Cinema film test", "environment": "*", "entrypoints": { "fabric-client-gametest": ["com.legendcinema.film.FilmTest"] }, "depends": { "legendcinema": "*" } }
