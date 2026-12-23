@@ -10,7 +10,7 @@ class SummonRetryTest {
 
     @Test
     void summonsAndDisastersAreNeverDropped() {
-        for (String id : new String[]{"nuke", "goku", "ender_dragon", "wither_storm", "black_hole", "spawn_wardens", "spawn_withers", "spawn_hostiles", "tnt_rain"})
+        for (String id : new String[]{"nuke", "jenny", "goku", "ender_dragon", "wither_storm", "black_hole", "spawn_wardens", "spawn_withers", "spawn_hostiles", "tnt_rain"})
             assertTrue(GameManager.neverDropped(id), id);
         assertFalse(GameManager.neverDropped("heal"));
         assertFalse(GameManager.neverDropped(null));

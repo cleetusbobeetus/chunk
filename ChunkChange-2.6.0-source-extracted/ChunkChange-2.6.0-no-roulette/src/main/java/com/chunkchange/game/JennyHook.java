@@ -22,7 +22,7 @@ final class JennyHook {
         }
     }
 
-    /** She follows this player and throws helpful potions; a second time gives her more time. @return null when it worked */
+    /** She follows this player and throws helpful potions; every call is one more Jenny with her own three minutes. @return null when it worked */
     static String start(ServerPlayer target, Map<String, String> p, String by) {
         Attribution a = AlertManager.get(p.get(Attribution.PARAM));
         String viewer = a != null ? a.shown(AlertManager.config().useDisplayName) : by == null ? "" : by;

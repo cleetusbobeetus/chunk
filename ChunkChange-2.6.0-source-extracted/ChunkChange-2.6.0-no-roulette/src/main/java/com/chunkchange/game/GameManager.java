@@ -439,7 +439,7 @@ public final class GameManager {
     /** Summons and disasters are never dropped by cooldowns, the rate limit, expiry or a full queue (owner, 2026-12-09). */
     static boolean neverDropped(String eventId) {
         if (eventId == null) return false;
-        if ("nuke".equals(eventId) || eventId.startsWith("spawn_")) return true;
+        if ("nuke".equals(eventId) || "jenny".equals(eventId) || eventId.startsWith("spawn_")) return true;      // every Jenny gift is one more Jenny (owner, 2026-12-23)
         EventCatalog.Def d = EventCatalog.get(eventId);
         return d != null && d.disaster();
     }
