@@ -629,6 +629,8 @@ public final class GameManager {
             if (why == null && a != null) com.chunkchange.alert.AlertManager.onRngQueued(a, ahead);
             return why == null ? ok("spin queued") : fail(why);
         }
+        // ---------- a viewer joined the LIVE ----------
+        if (id.equals("join_bat")) return joinBat(by);
         if (id.equals("apocalypse")) {
             String name = p.getOrDefault("sequence", "apocalypse");
             List<Chaos.Step> steps = cfg.sequences.get(name);
@@ -770,18 +772,77 @@ public final class GameManager {
     }
 
     /** Remove hostile mobs (anything that is an Enemy, incl. wardens/withers) around the target. */
+    /** Join bats carry this tag: the newest JOIN_BAT_MAX stay, and a viewer who joins again gets theirs moved. */
+    static final String JOIN_BAT_TAG = "lul_join_bat";
+    private static final int JOIN_BAT_MAX = 30;
+
+    /**
+     * A viewer joined the LIVE (owner, 2026-12-23): a bat with their name above its head flies out next to the streamer.
+     * One bat per viewer, at most JOIN_BAT_MAX in the world (the oldest goes), and never an alert (AlertManager).
+     */
+    private static String joinBat(String by) {
+        ServerPlayer t = target();
+        if (t == null) return fail("no living target player");
+        String name = by == null || by.isBlank() ? "viewer" : by.strip();
+        if (name.length() > 24) name = name.substring(0, 24);
+        List<net.minecraft.world.entity.ambient.Bat> bats = new java.util.ArrayList<>();
+        for (ServerLevel l : t.level().getServer().getAllLevels()) {
+            for (net.minecraft.world.entity.Entity e : l.getAllEntities()) {
+                if (!(e instanceof net.minecraft.world.entity.ambient.Bat b) || b.isRemoved() || !b.getTags().contains(JOIN_BAT_TAG)) continue;
+                if (b.getCustomName() != null && name.equals(b.getCustomName().getString())) b.discard();   // their old bat
+                else bats.add(b);
+            }
+        }
+        bats.sort(java.util.Comparator.comparingInt(net.minecraft.world.entity.Entity::getId));   // oldest first
+        for (int i = 0; i <= bats.size() - JOIN_BAT_MAX; i++) bats.get(i).discard();
+        ServerLevel level = (ServerLevel) t.level();
+        var bat = net.minecraft.world.entity.EntityType.BAT.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (bat == null) return fail("the bat could not be made");
+        double a = java.util.concurrent.ThreadLocalRandom.current().nextDouble(Math.PI * 2);
+        bat.setPos(t.getX() + Math.cos(a) * 2, t.getEyeY() + 1, t.getZ() + Math.sin(a) * 2);
+        bat.setCustomName(net.minecraft.network.chat.Component.literal(name));
+        bat.setCustomNameVisible(true);
+        bat.setPersistenceRequired();
+        bat.setResting(false);
+        bat.addTag(JOIN_BAT_TAG);
+        level.addFreshEntity(bat);
+        return ok(name + " joined: their bat is out");
+    }
+
+    /**
+     * Every hostile mob in every dimension goes (owner, 2026-12-23; it was 48 blocks around the streamer), except the
+     * big ones: Goku, the Wither Storm, Jenny and the games' bosses (their tags or their own mod's entity types), the
+     * Wither, the Ender Dragon and Wardens.
+     */
     private static String clearMobs(Map<String, String> p) {
         ServerPlayer t = target();
         if (t == null) return fail("no living target player");
-        ServerLevel level = (ServerLevel) t.level();
-        int r = i(p, "radius", 48, 4, 128);
-        AABB box = t.getBoundingBox().inflate(r);
-        List<Mob> mobs = level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Enemy && !m.isRemoved());
-        for (Mob m : mobs) {
-            level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY() + 0.5, m.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
-            m.discard();
+        int removed = 0;
+        for (ServerLevel level : t.level().getServer().getAllLevels()) {
+            List<Mob> gone = new java.util.ArrayList<>();
+            for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
+                if (e instanceof Mob m && m instanceof Enemy && !m.isRemoved() && !keptByClearMobs(m)) gone.add(m);
+            }
+            for (Mob m : gone) {
+                level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY() + 0.5, m.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
+                m.discard();
+            }
+            removed += gone.size();
         }
-        return ok("removed " + mobs.size() + " hostile mobs");
+        return ok("removed " + removed + " hostile mobs");
+    }
+
+    /** What CLEAR MOBS never removes: bosses, Wardens, Ender Dragons, Withers and every add-on mod's mobs. */
+    static boolean keptByClearMobs(net.minecraft.world.entity.Entity e) {
+        if (e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon || e instanceof net.minecraft.world.entity.boss.wither.WitherBoss
+                || e instanceof net.minecraft.world.entity.monster.warden.Warden) return true;
+        if (!"minecraft".equals(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace())) return true;
+        for (String tag : e.getTags()) {
+            String s = tag.toLowerCase(java.util.Locale.ROOT);
+            if (s.contains("goku") || s.contains("storm") || s.contains("jenny") || s.contains("boss")) return true;
+        }
+        net.minecraft.world.entity.Entity v = e.getVehicle();
+        return v != null && v != e && keptByClearMobs(v);
     }
 
     /**

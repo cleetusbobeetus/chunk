@@ -76,6 +76,7 @@ public final class EventCatalog {
         add("diamond_gear", Category.PLAYER, "Diamond Gear", false, false, "who", "target");
         add("admin_sword", Category.PLAYER, "Admin Sword (Sharpness 1000)", false, false, "who", "target");
         add("clear_mobs", Category.PLAYER, "Clear Hostile Mobs", false, false, "radius", "48");
+        add("join_bat", Category.PLAYER, "Join Bat", false, false);   // a viewer joined: a bat with their name (no alert)
         add("god_mode", Category.PLAYER, "God Mode", false, false, "who", "target", "seconds", "20");
         add("reverse_gravity", Category.PLAYER, "Reverse Gravity", false, false, "who", "target", "seconds", "6", "level", "2");
         add("time_rewind", Category.PLAYER, "Time Rewind", false, false, "who", "target", "seconds", "10");

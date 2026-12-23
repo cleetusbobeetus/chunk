@@ -168,6 +168,7 @@ public final class AlertManager {
         // A gift under 10 coins (the launcher adds quiet=1): no alert and no box above the hotbar. The mob it spawns
         // still carries the viewer's name above its head (owner, 2026-12-11).
         if ("1".equals(params.get("quiet"))) return;
+        if ("join_bat".equals(eventId)) return;   // joins come in crowds: only the bat with the name shows it
         Attribution a = get(params.get(Attribution.PARAM));
         if (!wanted(a, source)) return;
         if (!ok && !cfg.showFailed) return;
