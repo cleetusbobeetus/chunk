@@ -28,6 +28,10 @@ final class Games {
         // GOD KIT
         int before = kit(sp); sp.getServer().runCommand(root + " " + word + " god_kit viewer=TestViewer"); check("god kit: the movie plays", plays(ctx, "god_kit", 200)); check("no kit before the flash", kit(sp) == before); ctx.waitFor(c -> CineClient.beat() > 12.4 || !CineClient.playing(), 800); FilmTest.shot(ctx, out, "game_1_kit"); ends(ctx); for (int k = 0; k < 300 && kit(sp) == before; k++) ctx.waitTick();     // the server may be a little behind the picture
         int got = kit(sp); check("the kit is there afterwards (" + before + " -> " + got + ")", got > before); ctx.waitTicks(30); check("and only once", kit(sp) == got); FilmTest.shot(ctx, out, "game_2_after_kit");
+        for (String how : new String[]{"kill @a", "clear @a", "kill @a"}) {     // not wearing a kit: the movie, every time
+            sp.getServer().runCommand(how); ctx.waitTicks(20); ctx.runOnClient(c -> { if (c.player != null && c.player.isDeadOrDying()) c.player.respawn(); }); ctx.waitTicks(40); check("no kit after " + how, kit(sp) == 0);
+            sp.getServer().runCommand(root + " " + word + " god_kit viewer=Again"); check("then the movie plays again", plays(ctx, "god_kit", 200)); ends(ctx); for (int k = 0; k < 300 && kit(sp) == 0; k++) ctx.waitTick(); check("and the kit is there", kit(sp) > 0); }
+        if (System.getenv("FILM_KIT") != null) { LegendCinema.LOG.info("[GAME] finished {}, {} failed", root, bad); return; }
         // SANTA
         if (!island) {
             sp.getServer().runCommand(root + " " + word + " tp_end viewer=TestViewer"); check("end: Santa comes", plays(ctx, "santa", 200)); ctx.waitFor(c -> CineClient.beat() > 13.2 || !CineClient.playing(), 800); FilmTest.shot(ctx, out, "game_3_santa"); check("santa ends", ends(ctx)); for (int k = 0; k < 300 && sp.getServer().computeOnServer(s -> p(s).level().dimension() != Level.END); k++) ctx.waitTick(); ctx.waitTicks(40);

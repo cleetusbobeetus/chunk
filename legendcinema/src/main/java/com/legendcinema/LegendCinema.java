@@ -89,9 +89,10 @@ public final class LegendCinema implements ModInitializer {
     /** True when the same movie ended so recently that this one should be short (or skipped). */
     public static boolean seenLately(ServerPlayer p, String kind) { Long t = LAST.get(p.getUUID() + kind); return t != null && now - t < QUICK_WITHIN; }
 
+    private static boolean wearsKit(ServerPlayer p) { return p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE); }
     /** The suit-up. The kit is handed over on the white flash. @return false if the caller should give it now */
     public static boolean godKit(ServerPlayer p, String viewer, Runnable give) {
-        if (!canWatch(p) || p.isDeadOrDying() || seenLately(p, "god_kit") || queued(p, Score.Movie.GOD_KIT)) return false;
+        if (!canWatch(p) || p.isDeadOrDying() || wearsKit(p) && seenLately(p, "god_kit") || queued(p, Score.Movie.GOD_KIT)) return false;
         return play(p, Score.Movie.GOD_KIT, viewer, p.position(), 0, give, true) != null;
     }
     /** Santa's ride. The player is moved under the last shot, so the loading screen is never seen. @return false if the caller should move them now */
