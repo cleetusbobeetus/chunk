@@ -22,7 +22,7 @@ abstract class GameRendererMixin {
     private void legendcinema$picture(DeltaTracker d, boolean level, CallbackInfo ci) { CineClient.overlay(guiRenderState); }
 
     @Inject(method = "render", at = @At("HEAD"))
-    private void legendcinema$frame(DeltaTracker d, boolean level, CallbackInfo ci) { CineClient.frame(); }
+    private void legendcinema$frame(DeltaTracker d, boolean level, CallbackInfo ci) { CineClient.frame(); com.legendcinema.client.Hush.frame(); }
 
     /** Our explosion stands in the world, with the world's depth: after the level, before the hand. */
     @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V"), index = 4)

@@ -40,7 +40,7 @@ public final class CineClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ClientLifecycleEvents.CLIENT_STARTED.register(c -> Meshes.start());
+        ClientLifecycleEvents.CLIENT_STARTED.register(c -> { Meshes.start(); Hush.find(); }); net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> Hush.frame());
         // the server only sends movies to a game that says it can show them, so a card that cannot is simply never asked
         ClientPlayConnectionEvents.JOIN.register((h, s, c) -> { if (!Gfx.works()) return;
             ClientPlayNetworking.registerReceiver(Net.Play.TYPE, (p, x) -> start(p)); ClientPlayNetworking.registerReceiver(Net.Stop.TYPE, (p, x) -> stop()); ClientPlayNetworking.registerReceiver(Net.Blast.TYPE, (p, x) -> { if (movie != null && movie.nuke()) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); ClientPlayNetworking.registerReceiver(Net.Little.TYPE, (p, x) -> { }); ClientPlayNetworking.registerReceiver(Net.Naughty.TYPE, (p, x) -> { }); ClientPlayNetworking.registerReceiver(Net.Storm.TYPE, (p, x) -> { if (movie != null && movie.nuke()) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); });
