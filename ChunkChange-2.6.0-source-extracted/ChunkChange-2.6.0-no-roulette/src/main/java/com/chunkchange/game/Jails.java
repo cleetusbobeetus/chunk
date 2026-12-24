@@ -76,12 +76,39 @@ public final class Jails {
     /** @return why this event has to wait, or null. Gifts that take the player somewhere wait for the end of the jail, so none is lost. */
     public static String mustWait(String eventId, ServerPlayer p) {
         if (p == null) return null;
-        if (MOVES.contains(eventId) && isJailed(p.getUUID())) return "in jail, waits until it is over";
+        if (MOVES.contains(eventId) && (isJailed(p.getUUID()) || COMING.containsKey(p.getUUID()) || com.legendcinema.LegendCinema.coming(p, "jail"))) return "in jail, waits until it is over";
         if ("jail".equals(eventId) && !isJailed(p.getUUID()) && com.legendcinema.LegendCinema.busy(p)) return "a movie is playing, the jail waits for its end";
         return null;
     }
 
     // ------------------------------------------------------------------ building
+
+    /** Arrested in the movie, not locked up yet (they died, left or have no room for the cage): it is built as soon as it can be. */
+    private static final class Sentence {
+        final String jailer; final int seconds, max; int waited;
+        Sentence(String jailer, int seconds, int max) { this.jailer = jailer; this.seconds = seconds; this.max = max; }
+    }
+    private static final Map<UUID, Sentence> COMING = new HashMap<>();
+
+    /** The gift: the arrest as a movie (Legend Cinema), and on its cue the real cage; at once when there is no movie to show. @return "OK: ..." or "FAIL: ..." */
+    public static String arrest(ServerPlayer p, String jailer, int seconds, int maxSeconds) {
+        UUID id = p.getUUID();
+        int before = stops;
+        if (isJailed(id) || !room((ServerLevel) p.level(), feet(p))
+                || !com.legendcinema.LegendCinema.jail(p, jailer, () -> { if (before == stops) COMING.put(id, new Sentence(jailer, seconds, maxSeconds)); })) return jail(p, jailer, seconds, maxSeconds);
+        return "OK: Arrested by " + jailer;
+    }
+    private static void lockUp(MinecraftServer server) {
+        for (UUID id : new ArrayList<>(COMING.keySet())) {
+            Sentence s = COMING.get(id);
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p == null || p.isDeadOrDying() || p.isSpectator()) { if (++s.waited > AWAY_TICKS) COMING.remove(id); continue; }
+            String r = jail(p, s.jailer, s.seconds, s.max);
+            if (r.startsWith("OK") || ++s.waited > AWAY_TICKS) COMING.remove(id);
+        }
+    }
+    private static BlockPos feet(ServerPlayer p) { return BlockPos.containing(p.getX(), p.getY() + 0.5, p.getZ()); }     // on a slab or honey the feet are in the block above
+    private static boolean room(ServerLevel level, BlockPos c) { return c.getY() - 1 >= level.getMinY() && c.getY() + 3 <= level.getMinY() + level.getHeight() - 1; }
 
     /** Locks the player up, or adds the time when they already are. @return "OK: ..." or "FAIL: ..." */
     public static String jail(ServerPlayer p, String jailer, int seconds, int maxSeconds) {
@@ -93,8 +120,8 @@ public final class Jails {
             return "OK: Jail time extended by " + jailer + " (" + now.ticks / 20 + "s left, max " + maxSeconds + "s)";
         }
         ServerLevel level = (ServerLevel) p.level();
-        BlockPos c = BlockPos.containing(p.getX(), p.getY() + 0.5, p.getZ());     // on a slab or honey the feet are in the block above
-        if (c.getY() - 1 < level.getMinY() || c.getY() + 3 > level.getMinY() + level.getHeight() - 1) return "FAIL: Not enough vertical room to build the jail here";
+        BlockPos c = feet(p);
+        if (!room(level, c)) return "FAIL: Not enough vertical room to build the jail here";
         Cage cage = new Cage(level, c, jailer, Math.min(add, max));
         BlockState iron = Blocks.IRON_BLOCK.defaultBlockState(), bars = Blocks.IRON_BARS.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
         Map<BlockPos, BlockState> plan = new LinkedHashMap<>();
@@ -160,8 +187,9 @@ public final class Jails {
 
     /** @return true when a cage was taken down */
     public static boolean tick(MinecraftServer server) {
-        if (JAILS.isEmpty() && PRISONS.isEmpty()) return false;
         boolean changed = false;
+        if (!COMING.isEmpty()) { lockUp(server); changed = true; }
+        if (JAILS.isEmpty() && PRISONS.isEmpty()) return changed;
         for (Iterator<Map.Entry<UUID, Cage>> it = JAILS.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Cage> en = it.next();
             Cage c = en.getValue();
@@ -199,6 +227,10 @@ public final class Jails {
             try { c.level.setBlock(e.getKey(), e.getValue(), QUIET); } finally { working = before; }
         }
     }
+
+    /** A reset or an emergency stop: whoever is still being arrested in a movie is not locked up after it. (A new run keeps it: the gift was paid for.) */
+    public static void cancelArrests() { COMING.clear(); stops++; }
+    private static int stops;
 
     /** A new run, a reset, an emergency stop or the server's end: every cage goes at once. @return how many players were let out */
     public static int releaseAll() {

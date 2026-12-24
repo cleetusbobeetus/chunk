@@ -591,7 +591,7 @@ public final class ChunkChangeManager {
             String deny = protection((ServerLevel) p.level(), p.blockPosition().getX() >> 4, p.blockPosition().getZ() >> 4);
             if (deny != null) return Outcome.fail("Protected: " + deny);
         }
-        String r = Jails.jail(p, jailer, cfg().jailDuration, cfg().maxJailSeconds);
+        String r = Jails.arrest(p, jailer, cfg().jailDuration, cfg().maxJailSeconds);
         if (r.startsWith("FAIL")) return Outcome.fail(r.substring(6));
         used(ConfigData.EVENT_JAIL);
         dirty = true;
@@ -803,6 +803,7 @@ public final class ChunkChangeManager {
     public static Outcome reset(String by) {
         int jobCount = jobs.size(), jailCount = Jails.active();
         round.stop();
+        Jails.cancelArrests();
         jobs.clear();
         clearGuards.clear();
         Jails.releaseAll();
@@ -884,6 +885,7 @@ public final class ChunkChangeManager {
 
     /** Clears every bit of state. Called on server start and stop (singleplayer keeps statics). */
     public static void resetAll(MinecraftServer server) {
+        Jails.cancelArrests();
         Jails.releaseAll();
         jobs.clear();
         clearGuards.clear();

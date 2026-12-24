@@ -905,7 +905,7 @@ public final class GameManager {
             case "blindness" -> effect(pl, MobEffects.BLINDNESS, p);
             case "slowness" -> effect(pl, MobEffects.SLOWNESS, p);
             case "levitation" -> effect(pl, MobEffects.LEVITATION, p);
-            case "tp_nether" -> { return tpNether(pl); }
+            case "tp_nether" -> { return tpNether(pl, sender(p)); }
             case "tp_end" -> { return tpEnd(pl, sender(p)); }
             case "tp_random" -> {
                 int radius = i(p, "radius", 48, 8, 256);
@@ -1226,7 +1226,25 @@ public final class GameManager {
         level.addFreshEntity(bolt);
     }
 
-    private static boolean tpNether(ServerPlayer pl) {
+    /** Players who died while being sent to the Nether: they are sent when they respawn. */
+    private static final java.util.Set<UUID> NETHER_WAITING = new java.util.HashSet<>();
+
+    /** Santa's trapdoor (Legend Cinema), and on its cue the Nether; at once when there is no movie to show. */
+    private static boolean tpNether(ServerPlayer pl, String viewer) {
+        ServerLevel nether = server.getLevel(Level.NETHER);
+        if (nether == null || pl.level().dimension() == Level.NETHER) return false;
+        UUID who = pl.getUUID();
+        // The land there is made while the movie plays (the ticket ends by itself), or a first trip stops the server for seconds.
+        nether.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(
+                (int) Math.floor(pl.getX() / 8) >> 4, (int) Math.floor(pl.getZ() / 8) >> 4), 3);
+        return com.legendcinema.LegendCinema.nether(pl, viewer, () -> {
+            ServerPlayer now = server == null ? null : server.getPlayerList().getPlayer(who);
+            if (now == null) now = pl;
+            if (now.isDeadOrDying()) NETHER_WAITING.add(who);
+            else arriveInNether(now);
+        }) || arriveInNether(pl);
+    }
+    private static boolean arriveInNether(ServerPlayer pl) {
         ServerLevel nether = server.getLevel(Level.NETHER);
         if (nether == null || pl.level() == nether) return false;
         int x = (int) Math.floor(pl.getX() / 8), z = (int) Math.floor(pl.getZ() / 8);
@@ -1287,6 +1305,7 @@ public final class GameManager {
     /** Called after a respawn: sends a player who died while waiting for the End. */
     public static void onRespawn(ServerPlayer newPlayer) {
         if (Jails.isJailed(newPlayer.getUUID())) return;
+        if (NETHER_WAITING.remove(newPlayer.getUUID())) arriveInNether(newPlayer);
         String viewer = END_WAITING.remove(newPlayer.getUUID());
         if (viewer != null) arriveInEnd(newPlayer, viewer);
     }
