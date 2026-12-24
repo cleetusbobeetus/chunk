@@ -623,6 +623,88 @@ def little():
         for q in range(4): m.sphere((x + r.uniform(-.7, .7), y + h * (.55 + .16 * q), z + r.uniform(-.7, .7)), h * r.uniform(.24, .34), H(0x2C7F34) * r.uniform(.85, 1.2), 10, 8)
     m.ao(1.2, 7, .55).save()
 
-GEN = {f.__name__: f for f in (little, speedy, jenny, ball, santa, warroom, stadium, rocket, forge, village, props, theend)}
+# ================================================================== THE JAIL: a cell, a wall to be photographed at, a key, a policeman's glasses
+def jail():
+    r = random.Random(23); ST, DK = H(0x6E7480), H(0x3A3E47)
+    m = M('cell')      # its floor's middle at 0, 2.5 m across, 2.75 high
+    for y, h in ((-.06, .16), (2.70, .20)): m.box((0, y, 0), (2.66, h, 2.66), DK, 90, r=.03, grid=(5, 1) if y > 1 else (6, 6), noise=.12)
+    for k in range(8):
+        t = -1.2 + k * 2.4 / 7
+        for c in ((t, 1.2), (t, -1.2), (1.2, t), (-1.2, t)): m.tube([(c[0], 0, c[1]), (c[0], 2.62, c[1])], .042, ST, 112, 8)
+    for y in (.72, 1.94):
+        for sx in (-1, 1): m.box((0, y, sx * 1.2), (2.44, .10, .10), ST, 105, r=.02); m.box((sx * 1.2, y, 0), (.10, .10, 2.44), ST, 105, r=.02)
+    m.box((.69, .98, 1.25), (.25, .25, .10), H(0xC8952E), 118, r=.03); m.lathe([(0, 0), (.036, 0), (.036, .01), (0, .01)], H(0x14110C), 20, 14, c=(.69, 1.0, 1.297), R=rot(1.5708)); m.box((.69, .945, 1.302), (.026, .075, .008), H(0x14110C), 20)
+    m.ao(.5, 12, .5).save()
+    m = M('mugwall'); CR, LN = H(0xD9D2BE), H(0x33363C)      # the wall at z 0, looking at +z, a line every 20 cm, a long one every 60
+    m.box((0, 1.9, -.10), (7, 4.2, .2), CR, 14, r=0, grid=(14, 8), noise=.025)
+    for k in range(1, 19): L = k % 3 == 0; m.box((0, k * .2, .004), (6.8 if L else 6.4, .030 if L else .010, .008), LN if L else H(0x8A8576), 14, r=0)
+    m.box((0, -.05, 2.6), (7, .1, 5.4), H(0x4C5058), 60, r=0, grid=(10, 8), noise=.06); m.save()
+    m = M('slate'); m.box((0, 0, 0), (.86, .46, .035), H(0x15171B), 40, r=.01); [m.box((sx * .42, 0, .002), (.03, .48, .045), H(0xE8E4D8), 40, r=.01) for sx in (-1, 1)]; [m.box((0, sy * .23, .002), (.87, .03, .045), H(0xE8E4D8), 40, r=.01) for sy in (-1, 1)]; m.save()
+    m = M('key'); G = H(0xF0B83A); m.lathe([(.075, -.022), (.13, -.022), (.13, .022), (.075, .022), (.075, -.022)], G, 118, 24, c=(0, 0, 0), R=rot(1.5708)); m.tube([(0, -.12, 0), (0, -.56, 0)], .024, G, 118, 10); m.box((.075, -.52, 0), (.13, .055, .035), G, 118, r=.008); m.box((.060, -.42, 0), (.10, .055, .035), G, 118, r=.008); m.lathe([(.03, -.02), (.04, 0), (.03, .02)], G, 118, 14, c=(0, -.16, 0)); m.save()
+    m = M('shades'); BL = H(0x0B0C10)      # 1 across; the bridge at 0, looking at +z
+    for sx in (-1, 1): m.sphere((sx * .25, -.02, 0), .235, BL, 126, 22, (1, .78, .16)); m.tube([(sx * (.25 + .24 * math.cos(a)), -.02 + .19 * math.sin(a), .015) for a in np.linspace(0, 6.283, 25)], .016, G, 118, 6); m.tube([(sx * .49, .05, 0), (sx * .54, .05, -.10), (sx * .55, .02, -.46)], .017, G, 118, 6)
+    m.tube([(-.06, .07, .02), (0, .095, .03), (.06, .07, .02)], .017, G, 118, 6); m.save()
+    m = M('badge'); 
+    for k in range(5): a = k * 2 * math.pi / 5 + math.pi / 2; b = a + math.pi / 5; c = a - math.pi / 5; q = lambda t, d: [math.cos(t) * d, math.sin(t) * d, 0 if d else .10]; m.quad([q(a, .5), q(b, .21), q(0, 0), q(0, 0)], [-math.sin(a) * .35, math.cos(a) * .35, .87], G, 118); m.quad([q(a, .5), q(0, 0), q(c, .21), q(c, .21)], [math.sin(a) * .35, -math.cos(a) * .35, .87], G * .85, 118); m.sphere((math.cos(a) * .5, math.sin(a) * .5, 0), .055, G, 118, 10)
+    m.save()
+
+# ================================================================== THE NETHER: Santa's trapdoor, the long way down, and what waits there
+def nether():
+    r = random.Random(66); WD, W2, RD = H(0x8A5A30), H(0x6B4423), H(0xB5122A); NR = [H(0x6E2525), H(0x5A1C1E), H(0x7D302C), H(0x4A1518)]; LAVA = H(0xFF7A18)
+    m = M('trapstage')      # the top at y .9, a hole of 1.3 x 1.3 round 0 0, open at z +
+    def plank(x0, x1, z0, z1):
+        n = max(1, round((x1 - x0) / .28)); w = (x1 - x0) / n
+        for k in range(n): m.box((x0 + (k + .5) * w, .84, (z0 + z1) / 2), (w * .96, .12, z1 - z0), (WD if k % 2 else W2) * r.uniform(.88, 1.12), 22, r=.015, grid=(1, 4), noise=.07)
+    plank(-2.4, -.66, -1.5, 1.5); plank(.66, 2.4, -1.5, 1.5); plank(-.66, .66, -1.5, -.66); plank(-.66, .66, .66, 1.5)
+    for z in (-1.5, 1.5): m.box((0, .40, z), (4.8, .80, .08), RD, 14, r=.01, grid=(12, 2), noise=.05); m.box((0, .76, z * 1.02), (4.86, .10, .10), GOLD, 100, r=.02)
+    for x in (-2.4, 2.4): m.box((x, .40, 0), (.08, .80, 3.0), RD, 14, r=.01, grid=(8, 2), noise=.05); m.box((x * 1.012, .76, 0), (.10, .10, 3.06), GOLD, 100, r=.02)
+    for sx in (-1, 1): m.box((sx * .68, .42, 0), (.05, .80, 1.36), H(0x2A0A08), 10, r=0, paint=lambda f, u, v: (LAVA * (.25 + .5 * (1 - v)), 190) if v < .5 else None, grid=(1, 4)); m.box((0, .42, sx * .68), (1.36, .80, .05), H(0x2A0A08), 10, r=0, paint=lambda f, u, v: (LAVA * (.25 + .5 * (1 - v)), 190) if v < .5 else None, grid=(1, 4))
+    m.quad([[-.66, .03, -.66], [-.66, .03, .66], [.66, .03, .66], [.66, .03, -.66]], [0, 1, 0], LAVA, 245); m.ao(.4, 10, .45).save()
+    m = M('trapleaf')      # hinged at x 0, goes to +x; its top at y 0
+    for k in range(4): m.box((.08 + k * .163, -.05, 0), (.155, .10, 1.28), (WD if k % 2 else W2) * 1.05, 22, r=.012, noise=.06, grid=(1, 4))
+    for z in (-.42, .42): m.box((.33, .005, z), (.60, .03, .09), H(0x3C4048), 100, r=.01)
+    m.save()
+    m = M('leverbase'); m.box((0, .06, 0), (.50, .12, .34), H(0x3C4048), 100, r=.03); [m.box((0, .22, sz * .11), (.34, .30, .05), H(0x3C4048), 100, r=.03) for sz in (-1, 1)]; m.save()
+    m = M('leverarm'); m.tube([(0, 0, 0), (0, .86, 0)], .034, H(0x9AA0AA), 115, 10); m.sphere((0, .93, 0), .105, H(0xE01822), 110, 18); m.save()
+    # the way down: 24 m of it, the next piece fits on top
+    m = M('hellshaft'); n, R0, S = 26, 5.0, 1.0
+    for j in range(24):
+        for i in range(n):
+            a = (i + .5) / n * 2 * math.pi; d = R0 + r.uniform(-.55, .35); w = 2 * math.pi * R0 / n * 1.12; q = r.choice(NR) * r.uniform(.8, 1.15); hot = math.sin(i * .9 + 2.2 * math.sin(j * math.pi / 12)) > .93; crack = r.random() < .05
+            if hot or crack: q, al = LAVA * r.uniform(.8, 1.05), 235
+            else: al = 10
+            m.box((math.cos(a) * (d + .5), j * S + .5, math.sin(a) * (d + .5)), (1.0, S * 1.02, w), q, al, r=0, R=rot(0, -a, 0), noise=.10, grid=(1, 1) if al > 100 else (1, 2), skip='rightbottomtop' if r.random() < .6 else 'right')
+            if r.random() < .035: m.box((math.cos(a) * (d - .2), j * S + .5, math.sin(a) * (d - .2)), (.7, .7, .7), H(0xFFD890), 232, r=0, R=rot(0, -a, 0), grid=(2, 2), noise=.25)
+    m.save()
+    # the place: a cave floor of blocks round 0, a lake of lava, pillars, a wall and a fall of lava behind
+    m = M('hell'); S = .8; T = {}
+    from mathutils import noise as NZ
+    for i in range(-26, 27):
+        for j in range(-26, 27):
+            x, z = i * S, j * S; d = math.hypot(x, z * 1.1); y = round((.9 * NZ.noise(Vector((x * .16, z * .16, 5))) * min(1, max(0, d - 3) / 4) + max(0, d - 15) * .5) / .4) * .4
+            if d > 4.2 and NZ.noise(Vector((x * .11 + 4, z * .11, 1))) > .10 and d < 17: y = None      # the lake
+            T[i, j] = y
+    for (i, j), y in T.items():
+        x, z = i * S, j * S; h = S / 2
+        if y is None: m.quad([[x - h, -.55, z - h], [x - h, -.55, z + h], [x + h, -.55, z + h], [x + h, -.55, z - h]], [0, 1, 0], LAVA * r.uniform(.78, 1.08), 240); continue
+        q = r.choice(NR) * r.uniform(.85, 1.15); m.quad([[x - h, y, z - h], [x - h, y, z + h], [x + h, y, z + h], [x + h, y, z - h]], [0, 1, 0], q, 10)
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            o = T.get((i + dx, j + dz), y); o = -.6 if o is None else o
+            if o < y: sx, sz = -dz, dx; m.quad([[x + (dx - sx) * h, o, z + (dz - sz) * h], [x + (dx + sx) * h, o, z + (dz + sz) * h], [x + (dx + sx) * h, y, z + (dz + sz) * h], [x + (dx - sx) * h, y, z + (dz - sz) * h]], [dx, 0, dz], q * .7, 10)
+    for k in range(17):      # the walls round it, with pillars of basalt
+        a = k / 17 * 2 * math.pi + .1; 
+        for q in range(3): d = 17 + r.uniform(-1, 2.5) + q * 1.6; w = r.uniform(3, 5.5); h = r.uniform(8, 20); m.box((math.cos(a + q * .12) * d, h / 2 - 1, math.sin(a + q * .12) * d), (w, h, w), r.choice(NR) * .8, 10, r=0, R=rot(0, -a, 0), grid=(4, 9), noise=.22, skip='bottom')
+    for k in range(9): a = k * 2.4 + 1; d = 8 + k % 4 * 1.7; h = r.uniform(2.5, 7); [m.box((math.cos(a) * d + ox * .5, h * f / 2 - .5, math.sin(a) * d + oz * .5), (.52, h * f, .52), H(0x36343C) * r.uniform(.85, 1.2), 30, r=0, grid=(1, 6), noise=.18) for ox, oz, f in ((0, 0, 1), (1, 0, .7), (0, 1, .8), (-1, 0, .5))]
+    for x in (-7.5, 6.5): m.box((x, 7, -14.6), (2.2, 15, .6), LAVA, 240, r=0, grid=(5, 24), noise=.18)      # two falls of lava
+    for k in range(13): a, d = r.random() * 6.283, r.uniform(4, 14); y = r.uniform(8, 12); [m.box((math.cos(a) * d + r.uniform(-.6, .6), y - q * .5, math.sin(a) * d + r.uniform(-.6, .6)), (.7, .7, .7), H(0xFFD890), 230, r=0, grid=(2, 2), noise=.3) for q in range(4)]
+    m.ao(1.4, 8, .5).save()
+    m = M('horns')      # his head's middle at 0
+    for sx in (-1, 1): m.tube([(sx * .15, 0, 0), (sx * .22, .07, .01), (sx * .245, .16, .03), (sx * .215, .25, .05)], [.052, .044, .030, .006], H(0xC4101C), 105, 12)
+    m.save()
+    m = M('trident'); RG = H(0xD01420); m.tube([(0, -.95, 0), (0, .55, 0)], .024, H(0x2A1A1C), 60, 10); m.tube([(-.17, .92, 0), (-.17, .66, 0), (-.10, .56, 0), (0, .54, 0), (.10, .56, 0), (.17, .66, 0), (.17, .92, 0)], .024, RG, 110, 10); m.tube([(0, .52, 0), (0, .98, 0)], .024, RG, 110, 10)
+    for x, y in ((-.17, .92), (0, .98), (.17, .92)): m.lathe([(.055, 0), (0, .13)], RG, 110, 10, c=(x, y, 0))
+    m.save()
+
+GEN = {f.__name__: f for f in (jail, nether, little, speedy, jenny, ball, santa, warroom, stadium, rocket, forge, village, props, theend)}
 for k in ONLY or GEN: GEN[k]()
 print('DONE', flush=True)

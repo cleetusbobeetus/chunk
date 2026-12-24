@@ -13,5 +13,7 @@
   "gold": {"sounds": [{"name": "legendcinema:gold", "preload": true}]},
   "gold_quick": {"sounds": [{"name": "legendcinema:gold_quick", "preload": true}]},
   "elf_zip": {"sounds": [{"name": "legendcinema:elf_zip", "preload": true}]},
-  "dragon": {"sounds": [{"name": "legendcinema:dragon", "preload": true}]}
+  "dragon": {"sounds": [{"name": "legendcinema:dragon", "preload": true}]},
+  "jail": {"sounds": [{"name": "legendcinema:jail", "preload": true}]},
+  "nether": {"sounds": [{"name": "legendcinema:nether", "preload": true}]}
 }

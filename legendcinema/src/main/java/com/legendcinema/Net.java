@@ -42,7 +42,14 @@ public final class Net {
         public static final StreamCodec<FriendlyByteBuf, Little> CODEC = StreamCodec.unit(new Little());
         @Override public Type<Little> type() { return TYPE; }
     }
+    /** Never sent: a game that can receive this one knows the jail and Santa's trapdoor. */
+    public record Naughty() implements CustomPacketPayload {
+        public static final Type<Naughty> TYPE = new Type<>(id("naughty"));
+        public static final StreamCodec<FriendlyByteBuf, Naughty> CODEC = StreamCodec.unit(new Naughty());
+        @Override public Type<Naughty> type() { return TYPE; }
+    }
     static void register() {
+        PayloadTypeRegistry.playS2C().register(Naughty.TYPE, Naughty.CODEC);
         PayloadTypeRegistry.playS2C().register(Little.TYPE, Little.CODEC);
         PayloadTypeRegistry.playS2C().register(Storm.TYPE, Storm.CODEC);
         PayloadTypeRegistry.playS2C().register(Play.TYPE, Play.CODEC);

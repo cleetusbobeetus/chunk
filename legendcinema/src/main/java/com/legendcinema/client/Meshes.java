@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.system.MemoryUtil;
 
-import java.io.DataInputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -41,13 +40,18 @@ final class Meshes {
         t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); t.start();
     }
     private static InputStream open(String f) { InputStream in = Meshes.class.getResourceAsStream("/assets/legendcinema/mesh/" + f); if (in == null) throw new IllegalStateException("missing " + f); return in; }
+    /** The packed models (assets-src/lcm.mjs): every number is a step from the one before, one plane per byte. */
     private static Raw read(String name) throws Exception {
-        byte[] b; try (InputStream in = new DataInputStream(new GZIPInputStream(open(name + ".lcm"), 65536))) { b = in.readAllBytes(); }
-        ByteBuffer s = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN); s.getInt(); int nv = s.getInt(), ni = s.getInt(); float[] lo = new float[3], ex = new float[3];
+        byte[] b; try (InputStream in = new GZIPInputStream(open(name + ".lcm"), 65536)) { b = in.readAllBytes(); }
+        ByteBuffer s = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN); if (s.getInt() != 0x324D434C) throw new IllegalStateException(name + " is not a packed model"); int nv = s.getInt(), ni = s.getInt(); float[] lo = new float[3], ex = new float[3];
         for (int k = 0; k < 3; k++) lo[k] = s.getFloat(); for (int k = 0; k < 3; k++) ex[k] = s.getFloat();
-        ByteBuffer v = MemoryUtil.memAlloc(nv * 20);
-        for (int i = 0; i < nv; i++) { for (int k = 0; k < 3; k++) v.putFloat(lo[k] + (s.getShort() & 0xFFFF) / 65535f * ex[k]); byte nx = s.get(), ny = s.get(), nz = s.get(); v.putInt(s.getInt()); v.put(nx).put(ny).put(nz).put((byte) 0); }
-        boolean big = nv > 65535; ByteBuffer ib = MemoryUtil.memAlloc(ni * (big ? 4 : 2)); for (int i = 0; i < ni; i++) if (big) ib.putInt(s.getInt()); else ib.putShort(s.getShort());
+        ByteBuffer v = MemoryUtil.memAlloc(nv * 20); int[] p = new int[3]; byte[] c = new byte[7];
+        for (int i = 0; i < nv; i++) {
+            for (int k = 0; k < 3; k++) { int z = b[36 + k * nv + i] & 255 | (b[36 + (k + 3) * nv + i] & 255) << 8; p[k] = p[k] + (z >> 1 ^ -(z & 1)) & 0xFFFF; v.putFloat(lo[k] + p[k] / 65535f * ex[k]); }
+            for (int k = 0; k < 7; k++) c[k] += b[36 + (6 + k) * nv + i]; v.put(c, 3, 4).put(c, 0, 3).put((byte) 0);
+        }
+        boolean big = nv > 65535; int planes = big ? 4 : 2, q = 36 + nv * 13, top = 0; ByteBuffer ib = MemoryUtil.memAlloc(ni * planes);
+        for (int i = 0; i < ni; i++) { int d = 0; for (int k = 0; k < planes; k++) d |= (b[q + k * ni + i] & 255) << 8 * k; int j = top - d; if (j == top) top++; if (big) ib.putInt(j); else ib.putShort((short) j); }
         return new Raw(name, v.flip(), ib.flip(), big, ni);
     }
     /** Once a frame; {@code all}: a movie is about to start, so finish now. */

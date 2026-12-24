@@ -20,7 +20,9 @@ public final class Score {
         /** The angry little ones: the elf rides a candy bomb, the leprechaun comes down the rainbow for his gold. */
         ELF_NUKE("elf_nuke", 40, 40, 32), ELF_NUKE_QUICK("elf_nuke_quick", 20, 20, 12), GOLD("gold", 40, 40, 32), GOLD_QUICK("gold_quick", 20, 20, 12),
         /** Clear Inventory again: the little elf who is gone in three seconds (in the player's own world), and the dragon. */
-        ELF_ZIP("elf_zip", 8, 6, 0), DRAGON("dragon", 24, 17, 99);
+        ELF_ZIP("elf_zip", 8, 6, 0), DRAGON("dragon", 24, 17, 99),
+        /** Caught, photographed, locked up; and Santa's trapdoor. */
+        JAIL("jail", 18, 15, 99), NETHER("nether", 18, 15, 99);
         public final String id;
         public final double beats, cue, world;
         Movie(String id, double beats, double cue, double world) { this.id = id; this.beats = beats; this.cue = cue; this.world = world; }

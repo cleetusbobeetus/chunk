@@ -84,6 +84,9 @@ final class Elf {
         Quaternionf chest = bone[CHEST].getNormalizedRotation(new Quaternionf()); Vector3f rest = chest.transform(new Vector3f(side, 0, 0));
         for (int k = 0; k < 2; k++) { Vector3f from = k == 0 ? s : e, dir = new Vector3f(k == 0 ? e : end).sub(from).normalize(); float[] c = REST[a + k]; bone[a + k] = new Matrix4f().translation(from).rotate(new Quaternionf().rotationTo(rest, dir).mul(chest)).translate(-c[0], -c[1], -c[2]); } bone[a + 2] = bone[a + 1];
     }
+    /** His head's and his chest's own space, in rest pose metres: for a hat, a star. */
+    Matrix4f headAt() { return new Matrix4f(base).mul(bone[HEAD]); }
+    Matrix4f chestAt() { return new Matrix4f(base).mul(bone[CHEST]); }
     /** A place on his head in the world: x, y, z as in his rest pose. */
     Vector3f onHead(double x, double y, double z) { return new Matrix4f(base).mul(bone[HEAD]).transformPosition(new Vector3f((float) x, (float) y, (float) z)); }
     Vector3f palm(boolean right) { int a = right ? ARM_R : ARM_L; return new Matrix4f(base).mul(bone[a + 1]).transformPosition(new Vector3f((right ? -1 : 1) * (.241f + LOWER), .456f, 0)); }

@@ -81,6 +81,14 @@
   "dragon": {
    "song": "darktrap",
    "drop": 20
+  },
+  "jail": {
+   "song": "siren",
+   "drop": 16
+  },
+  "nether": {
+   "song": "dubstep",
+   "drop": 24
   }
  }
 }

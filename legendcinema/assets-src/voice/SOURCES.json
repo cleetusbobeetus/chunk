@@ -76,6 +76,25 @@
   "edits": "silence trimmed (4 ms before, 120 ms after), faded; OGG Vorbis q6, 48 kHz mono"
  },
  {
+  "file": "af_bella_say_cheese_a2ffac.ogg",
+  "group": "speech",
+  "title": "Say cheese!",
+  "text": "Say cheese!",
+  "voice": "af_bella",
+  "speed": 0.9,
+  "lang": "en-us",
+  "model": "Kokoro-82M v1.0 ONNX (kokoro-onnx 0.4.7)",
+  "author": "Kokoro-82M v1.0 (hexgrad), stock voice af_bella",
+  "licence": "Apache-2.0 (model and stock voices, hexgrad); the audio is our own output",
+  "page_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+  "seconds": 0.9,
+  "channels": 1,
+  "sample_rate": 48000,
+  "loop": false,
+  "lufs": -22.1,
+  "edits": "silence trimmed (4 ms before, 120 ms after), faded; OGG Vorbis q6, 48 kHz mono"
+ },
+ {
   "file": "af_bella_you_don_t_need_this_46a4a7.ogg",
   "group": "speech",
   "title": "You don't need this!",
@@ -92,6 +111,25 @@
   "sample_rate": 48000,
   "loop": false,
   "lufs": -21.6,
+  "edits": "silence trimmed (4 ms before, 120 ms after), faded; OGG Vorbis q6, 48 kHz mono"
+ },
+ {
+  "file": "af_bella_you_re_busted_8305ec.ogg",
+  "group": "speech",
+  "title": "You're busted!",
+  "text": "You're busted!",
+  "voice": "af_bella",
+  "speed": 0.8,
+  "lang": "en-us",
+  "model": "Kokoro-82M v1.0 ONNX (kokoro-onnx 0.4.7)",
+  "author": "Kokoro-82M v1.0 (hexgrad), stock voice af_bella",
+  "licence": "Apache-2.0 (model and stock voices, hexgrad); the audio is our own output",
+  "page_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+  "seconds": 1.06,
+  "channels": 1,
+  "sample_rate": 48000,
+  "loop": false,
+  "lufs": -21.8,
   "edits": "silence trimmed (4 ms before, 120 ms after), faded; OGG Vorbis q6, 48 kHz mono"
  },
  {
@@ -798,6 +836,25 @@
   "edits": "silence trimmed (4 ms before, 120 ms after), faded; OGG Vorbis q6, 48 kHz mono"
  },
  {
+  "file": "am_santa_you_re_on_the_naughty_list_fcc82d.ogg",
+  "group": "speech",
+  "title": "You're on the naughty list!",
+  "text": "You're on the naughty list!",
+  "voice": "am_santa",
+  "speed": 1.05,
+  "lang": "en-us",
+  "model": "Kokoro-82M v1.0 ONNX (kokoro-onnx 0.4.7)",
+  "author": "Kokoro-82M v1.0 (hexgrad), stock voice am_santa",
+  "licence": "Apache-2.0 (model and stock voices, hexgrad); the audio is our own output",
+  "page_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+  "seconds": 1.35,
+  "channels": 1,
+  "sample_rate": 48000,
+  "loop": false,
+  "lufs": -21.5,
+  "edits": "silence trimmed (4 ms before, 120 ms after), faded; OGG Vorbis q6, 48 kHz mono"
+ },
+ {
   "file": "bm_george_come_back_here_ye_wee_thief_409d13.ogg",
   "group": "speech",
   "title": "Come back here, ye wee thief!",
@@ -890,6 +947,25 @@
   "sample_rate": 48000,
   "loop": false,
   "lufs": -20.1,
+  "edits": "silence trimmed (4 ms before, 120 ms after), faded; OGG Vorbis q6, 48 kHz mono"
+ },
+ {
+  "file": "bm_george_welcome_to_the_nether_eae754.ogg",
+  "group": "speech",
+  "title": "Welcome to the Nether!",
+  "text": "Welcome to the Nether!",
+  "voice": "bm_george",
+  "speed": 0.95,
+  "lang": "en-us",
+  "model": "Kokoro-82M v1.0 ONNX (kokoro-onnx 0.4.7)",
+  "author": "Kokoro-82M v1.0 (hexgrad), stock voice bm_george",
+  "licence": "Apache-2.0 (model and stock voices, hexgrad); the audio is our own output",
+  "page_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+  "seconds": 1.68,
+  "channels": 1,
+  "sample_rate": 48000,
+  "loop": false,
+  "lufs": -20.5,
   "edits": "silence trimmed (4 ms before, 120 ms after), faded; OGG Vorbis q6, 48 kHz mono"
  }
 ]

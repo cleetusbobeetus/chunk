@@ -62,7 +62,7 @@ public final class LegendCinema implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(e instanceof ServerPlayer p) || !watching(p) || src.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> d.register(Commands.literal("cinema").requires(c -> c.hasPermission(2))
                 .then(Commands.literal("stop").executes(c -> { int n = stopAll(); c.getSource().sendSuccess(() -> Component.literal(n + " movie(s) stopped"), false); return n; }))
-                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop")).then(preview("elf")).then(preview("moon")).then(preview("moon_quick")).then(preview("elf_nuke")).then(preview("elf_nuke_quick")).then(preview("gold")).then(preview("gold_quick")).then(preview("elf_zip")).then(preview("dragon"))
+                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop")).then(preview("elf")).then(preview("moon")).then(preview("moon_quick")).then(preview("elf_nuke")).then(preview("elf_nuke_quick")).then(preview("gold")).then(preview("gold_quick")).then(preview("elf_zip")).then(preview("dragon")).then(preview("jail")).then(preview("nether"))
                 .then(Commands.literal("next").then(ride("hop")).then(ride("short")).then(nuke("moon")).then(nuke("classic")).then(nuke("elf_nuke")).then(nuke("gold")).then(clear("elf")).then(clear("elf_zip")).then(clear("dragon")))));
         LOG.info("[LegendCinema] ready");
     }
@@ -94,6 +94,8 @@ public final class LegendCinema implements ModInitializer {
 
     /** True while a movie plays or waits for this player. */
     public static boolean busy(ServerPlayer p) { Deque<Show> q = QUEUES.get(p.getUUID()); return q != null && !q.isEmpty(); }
+    /** True while this movie plays or waits for them and its effect has not happened yet. */
+    public static boolean coming(ServerPlayer p, String id) { Deque<Show> q = QUEUES.get(p.getUUID()); if (q != null) for (Show s : q) if (!s.cued && s.movie.id.equals(id)) return true; return false; }
     public static boolean watching(ServerPlayer p) { Deque<Show> q = QUEUES.get(p.getUUID()); return q != null && !q.isEmpty() && q.peek().started >= 0; }
 
     /** True while anybody watches: a game can hold what would be unfair meanwhile (One Block's crumbling island). */
@@ -119,6 +121,17 @@ public final class LegendCinema implements ModInitializer {
         if (!canWatch(p) || p.isDeadOrDying() || queued(p, Score.Movie.SANTA) || queued(p, Score.Movie.SANTA_HOP)) return false;
         boolean hop = nextRide.isEmpty() ? java.util.concurrent.ThreadLocalRandom.current().nextBoolean() : nextRide.equals("hop"); nextRide = "";
         return play(p, hop ? Score.Movie.SANTA_HOP : Score.Movie.SANTA, viewer, p.position(), 1, arrive, true) != null;
+    }
+    private static boolean knowsNaughty(ServerPlayer p) { return canWatch(p) && ServerPlayNetworking.canSend(p, Net.Naughty.TYPE); }
+    /** The arrest. The real jail is built on the cue, round wherever they stand. @return false if the caller should build it now */
+    public static boolean jail(ServerPlayer p, String viewer, Runnable lock) {
+        if (!knowsNaughty(p) || p.isDeadOrDying() || queued(p, Score.Movie.JAIL)) return false;
+        return play(p, Score.Movie.JAIL, viewer, p.position(), 0, lock, true) != null;
+    }
+    /** Santa's trapdoor to the Nether. The player is moved under the last shot. @return false if the caller should move them now */
+    public static boolean nether(ServerPlayer p, String viewer, Runnable arrive) {
+        if (!knowsNaughty(p) || p.isDeadOrDying() || queued(p, Score.Movie.NETHER)) return false;
+        return play(p, Score.Movie.NETHER, viewer, p.position(), 1, arrive, true) != null;
     }
     /** The nuke: one of four, and nobody knows which: Speedy's kick, TO THE MOON, the angry elf or the angry leprechaun. The caller follows {@link Show#age()} and does the damage itself at {@link #impactTick}. */
     public static Show nuke(ServerPlayer p, String viewer, Vec3 target, int radius) {
