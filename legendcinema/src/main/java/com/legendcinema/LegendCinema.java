@@ -62,12 +62,16 @@ public final class LegendCinema implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(e instanceof ServerPlayer p) || !watching(p) || src.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> d.register(Commands.literal("cinema").requires(c -> c.hasPermission(2))
                 .then(Commands.literal("stop").executes(c -> { int n = stopAll(); c.getSource().sendSuccess(() -> Component.literal(n + " movie(s) stopped"), false); return n; }))
-                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa"))));
+                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop"))
+                .then(Commands.literal("next").then(ride("hop")).then(ride("short")))));
         LOG.info("[LegendCinema] ready");
     }
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> preview(String id) {
         return Commands.literal(id).executes(c -> preview(c.getSource().getPlayerOrException(), id)).then(Commands.argument("player", EntityArgument.player()).executes(c -> preview(EntityArgument.getPlayer(c, "player"), id)));
     }
+    /** "hop" or "short": the next ride to the End is that one, once (/cinema next). Empty: nobody knows which. */
+    private static String nextRide = "";
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> ride(String which) { return Commands.literal(which).executes(c -> { nextRide = which; c.getSource().sendSuccess(() -> Component.literal("the next ride to the End: " + which), false); return 1; }); }
     /** Only the pictures: no kit, no bomb, no End. */
     private static int preview(ServerPlayer p, String id) { return play(p, Score.Movie.of(id), "PREVIEW", p.position(), 20, null, false) == null ? 0 : 1; }
 
@@ -95,10 +99,11 @@ public final class LegendCinema implements ModInitializer {
         if (!canWatch(p) || p.isDeadOrDying() || wearsKit(p) && seenLately(p, "god_kit") || queued(p, Score.Movie.GOD_KIT)) return false;
         return play(p, Score.Movie.GOD_KIT, viewer, p.position(), 0, give, true) != null;
     }
-    /** Santa's ride. The player is moved under the last shot, so the loading screen is never seen. @return false if the caller should move them now */
+    /** Santa's ride: the one with Speedy or the hop with Jenny, and nobody knows which. The player is moved under the last shot, so the loading screen is never seen. @return false if the caller should move them now */
     public static boolean santa(ServerPlayer p, String viewer, Runnable arrive) {
-        if (!canWatch(p) || p.isDeadOrDying() || queued(p, Score.Movie.SANTA)) return false;
-        return play(p, Score.Movie.SANTA, viewer, p.position(), 1, arrive, true) != null;
+        if (!canWatch(p) || p.isDeadOrDying() || queued(p, Score.Movie.SANTA) || queued(p, Score.Movie.SANTA_HOP)) return false;
+        boolean hop = nextRide.isEmpty() ? java.util.concurrent.ThreadLocalRandom.current().nextBoolean() : nextRide.equals("hop"); nextRide = "";
+        return play(p, hop ? Score.Movie.SANTA_HOP : Score.Movie.SANTA, viewer, p.position(), 1, arrive, true) != null;
     }
     /** The nuke. The caller follows {@link Show#age()} and does the damage itself at {@link #impactTick}. */
     public static Show nuke(ServerPlayer p, String viewer, Vec3 target, int radius) {
