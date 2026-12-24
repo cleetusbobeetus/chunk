@@ -116,7 +116,7 @@ public final class LegendCinema implements ModInitializer {
         boolean all = ServerPlayNetworking.canSend(p, Net.Little.TYPE); String which = !all ? "elf" : nextClear.isEmpty() ? pick(p, "clear", "elf", "elf_zip", "dragon") : nextClear; nextClear = "";
         return play(p, Score.Movie.of(which), viewer, p.position(), 0, clear, true) != null;
     }
-    /** Santa's ride: the one with Speedy or the hop with Jenny, and nobody knows which. The player is moved under the last shot, so the loading screen is never seen. @return false if the caller should move them now */
+    /** Santa's ride: the one with the host or the hop with Jenny, and nobody knows which. The player is moved under the last shot, so the loading screen is never seen. @return false if the caller should move them now */
     public static boolean santa(ServerPlayer p, String viewer, Runnable arrive) {
         if (!canWatch(p) || p.isDeadOrDying() || queued(p, Score.Movie.SANTA) || queued(p, Score.Movie.SANTA_HOP)) return false;
         boolean hop = nextRide.isEmpty() ? java.util.concurrent.ThreadLocalRandom.current().nextBoolean() : nextRide.equals("hop"); nextRide = "";
@@ -133,7 +133,7 @@ public final class LegendCinema implements ModInitializer {
         if (!knowsNaughty(p) || p.isDeadOrDying() || queued(p, Score.Movie.NETHER)) return false;
         return play(p, Score.Movie.NETHER, viewer, p.position(), 1, arrive, true) != null;
     }
-    /** The nuke: one of four, and nobody knows which: Speedy's kick, TO THE MOON, the angry elf or the angry leprechaun. The caller follows {@link Show#age()} and does the damage itself at {@link #impactTick}. */
+    /** The nuke: one of four, and nobody knows which: the host's show, TO THE MOON, the angry elf or the angry leprechaun. The caller follows {@link Show#age()} and does the damage itself at {@link #impactTick}. */
     public static Show nuke(ServerPlayer p, String viewer, Vec3 target, int radius) {
         if (!canWatch(p) || p.isDeadOrDying()) return null;
         List<String> can = new ArrayList<>(List.of("classic")); if (ServerPlayNetworking.canSend(p, Net.Storm.TYPE)) can.add("moon"); if (ServerPlayNetworking.canSend(p, Net.Little.TYPE)) { can.add("elf_nuke"); can.add("gold"); }      // an older game does not know them yet

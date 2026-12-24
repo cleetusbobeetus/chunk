@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 
 /** What the picture takes from the soundtrack itself (written by assets-src/score.mjs): 100 times a second how hard it hits, and how loud each character speaks. */
 final class Cues {
-    static final int HIT = 0, SPEEDY = 1, SANTA = 2, BOSS = 3;
+    static final int HIT = 0, HOST = 1, SANTA = 2, BOSS = 3;
     private static byte[] data = new byte[0]; private static double now;
     private Cues() {}
     static void load(String movie) {

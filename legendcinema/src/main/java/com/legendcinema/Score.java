@@ -27,7 +27,7 @@ public final class Score {
         public final double beats, cue, world;
         Movie(String id, double beats, double cue, double world) { this.id = id; this.beats = beats; this.cue = cue; this.world = world; }
         /** The quick nuke is the full one with the middle cut out: its beat -> the beat of the full movie. */
-        public double film(double b) { return this == NUKE_QUICK ? (b < 4 ? b + 5 : b + 20) : this == MOON_QUICK ? (b < 6 ? b + 8 : b < 10 ? b + 18 : b < 12 ? b + 22 : b + 28) : this == SANTA ? cut(b) : this == ELF_NUKE_QUICK ? (b < 4 ? b + 10 : b < 8 ? b + 12 : b + 20) : this == GOLD_QUICK ? (b < 3 ? b + 7 : b < 4 ? b + 11.4 : b < 8 ? b + 12 : b + 20) : b; }
+        public double film(double b) { return this == NUKE_QUICK ? (b < 4 ? b + 5 : b < 6 ? b + 14 : b + 20) : this == MOON_QUICK ? (b < 6 ? b + 8 : b < 10 ? b + 18 : b < 12 ? b + 22 : b + 28) : this == SANTA ? cut(b) : this == ELF_NUKE_QUICK ? (b < 4 ? b + 10 : b < 8 ? b + 12 : b + 20) : this == GOLD_QUICK ? (b < 3 ? b + 7 : b < 4 ? b + 11.4 : b < 8 ? b + 12 : b + 20) : b; }
         public boolean santa() { return this == SANTA || this == SANTA_HOP; }
         /** It ends with the bomb. */
         public boolean nuke() { return world > 0 && world < 99; }

@@ -43,7 +43,7 @@ final class WorldShots {
     static void daylight(Stage s) { Level l = Minecraft.getInstance().level; double k = l.dimensionType().hasSkyLight() ? clamp(Math.cos(l.getSunAngle(1)) * 2 + .35) : .5; s.sun(.4, .8, .35); s.sunCol.set(2.2f, 2.0f, 1.7f).mul((float) (.25 + .75 * k)); s.sky.set(.42f, .5f, .62f).mul((float) (.3 + .7 * k)); }
     static void effects(Stage s, double b, Vec3 c) {
         double t = b * Score.BEAT; daylight(s); Vec3 w = ball(b).subtract(c), g = T.subtract(c); Vector3f h = new Vector3f((float) w.x, (float) w.y, (float) w.z), dir = new Vector3f((float) (T.x - S.x), (float) (T.y - S.y), (float) (T.z - S.z)).normalize(); boolean own = b >= 32 && b < 36;
-        if (!own) { double z = b < 32 ? 2.6 : 1.9; s.draw("warball", new Matrix4f().translate(h).rotateY((float) (t * 2)).rotateX((float) (t * 5)).scale((float) z)).glow(.6); Fx.trail(s, h, dir, 34, z * 1.35, 80, t, .4); s.puff(Stage.GLOW, h.x, h.y, h.z, z * 6, 1, .55, .2, .8, 0, 0, 0); s.puff(Stage.GLOW, h.x, h.y, h.z, z * 2, 1, .9, .7, .9, 0, 0, 0); s.light0(h.x, h.y, h.z, 30, 14, 7, 2.5); }
+        if (!own) { double z = b < 32 ? 2.6 : 1.9; NukeMovie.nose(s, new Vector3f(h).add(new Vector3f(dir).mul((float) (z * 1.6))), dir, z * .30, t, .25); Fx.trail(s, h, dir, 34, z * 1.35, 80, t, .4); s.puff(Stage.GLOW, h.x, h.y, h.z, z * 6, 1, .55, .2, .8, 0, 0, 0); s.puff(Stage.GLOW, h.x, h.y, h.z, z * 2, 1, .9, .7, .9, 0, 0, 0); s.light0(h.x, h.y, h.z, 30, 14, 7, 2.5); }
         // the cannon in orbit marks the spot
         double on = ease(28.5, 29, b), z = (.16 + .34 * ease(29, 39, b)) * (1 + .3 * beat(b * 2)); if (!own) { s.beam(g.x, g.y - .5, g.z, g.x + 8, g.y + 420, g.z + 8, z * 3.2, 1, .10, .06, .8 * on); }
         for (int k = 0; k < 3; k++) { double q = (b * .5 + k / 3.0) % 1; for (int i = 0; i < 40; i++) { double a = i / 40.0 * TAU + b, r = 9 * (1 - q) + .4; s.puff(Stage.SPARK, g.x + Math.cos(a) * r, g.y + .25, g.z + Math.sin(a) * r, .20, 1, .2, .12, on * q, 0, 0, 0); } }
@@ -60,7 +60,7 @@ final class WorldShots {
         if (f >= 32 && f < 36) {
             int c = 0xE0B8FFD8, r = (int) (h * (.13 - .05 * (f - 32) / 4)), o = Math.max(1, h / 360); g.fill(cx - r, cy - o, cx - r / 3, cy + o, c); g.fill(cx + r / 3, cy - o, cx + r, cy + o, c); g.fill(cx - o, cy - r, cx + o, cy - r / 3, c); g.fill(cx - o, cy + r / 3, cx + o, cy + r, c);
             int m = (int) (h * .10), l = h / 26; int[][] q = {{x0 + m / 3, m, 1, 1}, {x0 + col - m / 3, m, -1, 1}, {x0 + m / 3, h - m, 1, -1}, {x0 + col - m / 3, h - m, -1, -1}}; for (int[] p : q) { g.fill(Math.min(p[0], p[0] + p[2] * l), p[1] - o, Math.max(p[0], p[0] + p[2] * l), p[1] + o, c); g.fill(p[0] - o, Math.min(p[1], p[1] + p[3] * l), p[0] + o, Math.max(p[1], p[1] + p[3] * l), c); }
-            CineClient.text(g, "BALL CAM", .17, .04, 0xB8FFD8, 1, 0.5); CineClient.text(g, String.format("ALT %04d M", Math.max(0, (int) (ball(f).y - T.y))), .80, .045, 0xB8FFD8, 1, .5); CineClient.text(g, "TARGET LOCKED", .86, .04, ((int) (f * 4) & 1) == 0 ? 0xFF6A50 : 0xB8FFD8, CineClient.show(f, 33, 36), .5);
+            CineClient.text(g, "NUKE CAM", .17, .04, 0xB8FFD8, 1, 0.5); CineClient.text(g, String.format("ALT %04d M", Math.max(0, (int) (ball(f).y - T.y))), .80, .045, 0xB8FFD8, 1, .5); CineClient.text(g, "TARGET LOCKED", .86, .04, ((int) (f * 4) & 1) == 0 ? 0xFF6A50 : 0xB8FFD8, CineClient.show(f, 33, 36), .5);
         }
         for (int k = 3; k > 0; k--) CineClient.text(g, String.valueOf(k), .24, .22, k == 1 ? 0xFF4030 : 0xFFFFFF, CineClient.show(f, 40 - k, 41 - k), b);
     }

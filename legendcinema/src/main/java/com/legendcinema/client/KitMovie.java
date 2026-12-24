@@ -7,7 +7,7 @@ import org.joml.Vector3f;
 
 import static com.legendcinema.client.K.*;
 
-/** THE GOD KIT, 18 beats: a forge wakes up, the armour flies onto the streamer one hot piece per beat, Speedy volleys the sword over, and the kit is theirs on the white flash. */
+/** THE GOD KIT, 18 beats: a forge wakes up, the armour flies onto the streamer one hot piece per beat, the host volleys the sword over, and the kit is theirs on the white flash. */
 final class KitMovie {
     private KitMovie() {}
     private static final double[] ON = {7, 6, 5, 4};      // helmet, chestplate, leggings, boots
@@ -34,8 +34,8 @@ final class KitMovie {
             for (int q = -1; q < 2; q += 2) { Vector3f e = r.head.transformPosition(new Vector3f(q * .118f, .235f, .33f)); double g = god * (.75 + .4 * k); s.puff(Stage.GLOW, e.x, e.y, e.z, .13, .72, .35, 1, g, 0, 0, 0); s.puff(Stage.SPARK, e.x, e.y, e.z, .12, .85, .6, 1, g, 0, 0, 0); }
             for (int i = 0; i < 60; i++) { double u = (Fx.r(i, 11) + t * .8) % 1, a = Fx.r(i, 12) * TAU + u * 3, d = .55 + .25 * Fx.r(i, 13); s.puff(Stage.SPARK, Math.cos(a) * d, y + u * 2.6, Math.sin(a) * d, .06, .66, .3, 1, god * Math.sin(u * Math.PI), 0, 0, i); } s.light1(0, 2.6, 1.2, 3.4, 1.1 * god, .5 * god, 2.4 * god);
         }
-        // Speedy at the anvil: a volley, and the sword is on its way
-        if (b > 7.6) { double jump = b > 10 && b < 15 ? .22 * Math.abs(Math.sin(b * Math.PI)) : 0; Rig p = new Rig(PAL.get(b)); p.add("up", jump).add("hy", 4 * wob(t * 2, 3)); boolean near = b < 10.6; double px = near ? -.15 : -3.1, pz = near ? 6.4 : -2.4, yaw = near ? 180 : 52; p.at(px, 0, pz, yaw).speedy(s); }
+        // the host at the anvil: a volley, and the sword is on its way
+        if (b > 7.6) { double jump = b > 10 && b < 15 ? .22 * Math.abs(Math.sin(b * Math.PI)) : 0; Rig p = new Rig(PAL.get(b)); p.add("up", jump).add("hy", 4 * wob(t * 2, 3)); boolean near = b < 10.6; double px = near ? -.15 : -3.1, pz = near ? 6.4 : -2.4, yaw = near ? 180 : 52; p.at(px, 0, pz, yaw).beast(s); }
         if (b > 8.4) { Matrix4f m; double sz = 1.35;
             if (b < 9.3) m = new Matrix4f().translate(.15f, (float) (.55 + .5 * Math.sin((b - 8.4) / .9 * Math.PI)), 5.55f).rotateZ((float) (b * 4)).translate(0, -.6f, 0);
             else if (b < 10) { double q = (b - 9.3) / .7; Vector3f h = Rig.pos(new Rig(HERO.get(10)).at(0, y, 0, 0).handR); m = new Matrix4f().translate((float) lerp(.15, h.x, q), (float) (lerp(.7, h.y, q) + 1.5 * Math.sin(q * Math.PI)), (float) lerp(5.5, h.z, q)).rotateX((float) (-q * TAU * 2 - .5)).translate(0, (float) (-.6 * (1 - q)), 0); Vector3f c = m.transformPosition(new Vector3f(0, .5f, 0)); for (int i = 0; i < 16; i++) s.puff(Stage.SPARK, c.x + Fx.rr(i, 1) * .2, c.y + Fx.rr(i, 2) * .2, c.z + i * .16, .13, .8, .45, 1, 1 - i / 16.0, 0, 0, i); }
