@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **No voice after a nuke (ChunkChange 2.6.47 and the other games, Legend Cinema, owner 2026-12-23).** "What just happened to my world?!" is gone from the explosion sound (`blast.ogg`), the only place it was in. Do not bring it back.
 - **Speedy's new voice, no more GOAL shout (ChunkChange 2.6.46 and the other games, Legend Cinema, owner 2026-12-23).** Only the soundtracks of the nuke, the quick nuke and the God Kit changed: Speedy has his new voice, he no longer shouts GOAL, and the hits have new sounds. The pictures and the gifts are the same. Made with `score.mjs` from the unshipped bigger movie update (kept in J:/anychunk).
 - **Two quick rides to the End (ChunkChange 2.6.45, Legend Cinema, owner 2026-12-23).** Teleport to End plays one of two at random: 13 seconds with Speedy, or under 8 seconds: Santa says "Merry Christmas!", the streamer and Jenny hop into the sleigh, through the portal and down on the End. The 35 second ride is gone. `/cinema next hop|short` picks the next one for a test. The soundtracks were made with `score.mjs` from the unshipped bigger movie update (kept in J:/anychunk).
 - **A nuke that ends the round no longer crashes the server (ChunkChange 2.6.44 and the other games, owner 2026-12-23).** When the blast killed the player and a new round started in the same moment, the list of running effects changed while it was being read. Seen in ONE BLOCK; same code in all of them.

@@ -328,7 +328,7 @@ const MOVIES = {
     F.s('real/wind_rush_loop_1', .8, { on: 'start', db: -3, sp: .7, len: 9, rise: 1.6, fade: 6, loop: true }).s('real/thunder_rolling_1', 3, { on: 'start', db: -5, sp: .75, len: 20, fade: 12, wet: -10 }).s('real/thunder_rolling_2', 8, { on: 'start', db: -9, sp: .7, len: 18, fade: 12 }); for (let i = 0; i < 6; i++) F.s('made/debris_shower_' + (1 + i), 2 + i * 1.7, { on: 'start', db: -9 - i * 1.6, sp: .85, len: 5, fade: 3, pan: i % 2 ? .4 : -.4 }); 
     // the thirty burning pieces of Blast.java (thrown): each one's thud when it comes down, a heap of blocks behind it
     const h = n => { const q = Math.sin(n * 127.1 + 311.7) * 43758.5453; return q - Math.floor(q); }, r = (i, k) => h(i * 7.31 + k * 13.7); for (let i = 0; i < 30; i++) { const b = (.05 + 2 * (.75 + .8 * r(i, 63)) / .62) / (60 / 140), a = r(i, 61) * 2 * Math.PI, pan = .7 * Math.cos(a), big = r(i, 62) * 4; F.s('impact/heavy_' + (1 + i % 6), b, { db: -5 + big, sp: .7, wet: -9, pan }).s('impact/stone_' + (1 + (i * 5) % 6), b, { db: -6 + big, sp: .75, wet: -9, pan }).s(boom(58, .35), b, { db: -9 + big, on: 'start' }).s('made/campfire_crackle_' + (1 + i % 6), b, { on: 'start', db: -13, len: 2, fade: 1.4, pan }); if (i % 3 === 0) F.s('air/whoosh_' + (1 + i % 6), b - .35, { on: 'top', db: -8, sp: .6, pan }); }
-    zane(F, 'still_here', 13.2, { db: 3 }); return F.done('blast', -12.5);
+    return F.done('blast', -12.5);
   },
 };
 /** The dragon: three roars on top of each other, two of them far too slow. */
