@@ -37,10 +37,11 @@ details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:
 #rngcanvas{width:100%;background:#000;border-radius:8px;border:1px solid var(--line);display:block}
 .orow{border:1px solid var(--line);border-left:4px solid var(--red);border-radius:7px;padding:5px;margin:5px 0;display:grid;gap:4px}
 .orow.H{border-left-color:var(--green)}.orow.R{border-left-color:var(--gold)}.orow.off{opacity:.45}
-.ol1{display:grid;grid-template-columns:auto 1fr 78px 56px 58px auto;gap:4px;align-items:center}
+.ol1{display:grid;grid-template-columns:auto 1fr 78px 66px 12px auto;gap:4px;align-items:center}
 .ol2{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:4px;align-items:center}
 .otab input,.otab select{width:100%;padding:3px;font-size:11px;min-width:0}.otab input[type=checkbox]{width:auto}
-.pct{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;text-align:right}
+.pct{font-weight:700}.otab .chance{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;font-size:12px}
+.wsum{margin-top:6px;padding:6px 8px;border-radius:6px;font-weight:700;border:1px solid var(--green);color:#7ee2a8;background:#10251a}.wsum.top{position:sticky;top:38px;z-index:3}.wsum.bad{border-color:var(--red);color:#ffb3b3;background:#3a1518}button:disabled{opacity:.4;cursor:not-allowed}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}.form label{display:flex;flex-direction:column;font-size:11px;color:var(--muted)}
 .form input,.form select{margin-top:2px}.hist div{padding:2px 0;border-bottom:1px solid #1a1f2c;font-size:12px}
 .al h3 b{color:#33e1ff}#alcanvas{width:100%;background:#000;border-radius:8px;border:1px solid var(--line);display:block}
@@ -85,11 +86,14 @@ details summary{cursor:pointer;color:var(--muted)}kbd{background:#222838;border:
   <select id="rngforce" style="max-width:150px"><option value="">random outcome</option></select>
   <button class="r" id="rngstop">Stop RNG</button><button id="rnglocal" title="Animate here only">&#9654; local preview</button></div>
  <div class="hist" id="rnghist" style="margin-top:6px;max-height:110px;overflow:auto"></div>
- <details style="margin-top:8px"><summary>Outcomes &amp; exact probabilities <span id="rngshare" class="pill"></span></summary>
+ <details style="margin-top:8px"><summary>Outcomes &amp; chances <span id="rngshare" class="pill"></span></summary>
+  <div class="small muted" style="margin-top:6px">Type each outcome's chance of landing. The ticked ones must add up to 100%.</div>
+  <div class="wsum top"></div>
   <div id="otab" class="otab"></div>
+  <div class="wsum"></div>
   <div class="row" style="margin-top:6px"><button id="oadd">+ Outcome</button><button id="oeven">Reset to 70/30 defaults</button><button class="g" id="osave">Save outcomes</button></div>
  </details>
- <details style="margin-top:8px"><summary>Look, timing &amp; sounds</summary><div class="form" id="rngform"></div>
+ <details style="margin-top:8px"><summary>Look, timing &amp; sounds</summary><div class="form" id="rngform"></div><div class="wsum onlybad"></div>
   <div class="row" style="margin-top:6px"><button class="g" id="ssave">Save look &amp; timing</button><button id="stest">Save + preview in game</button></div></details>
 </section>
 <section class="card al"><h3><b>USERNAME ALERTS</b> <span id="alstate" class="pill"></span><span class="sp"></span>
@@ -246,29 +250,37 @@ function buildForm(){const f=$('rngform');f.replaceChildren();RFIELDS.forEach(([
  if(t==='sel'){i=el('select');a.forEach(v=>{const o=el('option','',v);o.value=v;i.append(o)});}else{i=el('input');i.type=t==='num'?'number':t==='bool'?'checkbox':t==='color'?'color':'text';if(t==='num'){i.min=a;i.max=b;i.step=c;}}
  const v=getp(RCFG,p);if(t==='bool')i.checked=!!v;else i.value=v;i.dataset.p=p;i.dataset.t=t;lab.append(i);f.append(lab);});}
 function readForm(){$('rngform').querySelectorAll('[data-p]').forEach(i=>{const t=i.dataset.t;let v=t==='bool'?i.checked:i.value;if(t==='num')v=+v;if(i.dataset.p==='style.visibleCells')v=+v;setp(RCFG,i.dataset.p,v);});}
-function pctOf(o){const tot=(RCFG.outcomes||[]).filter(x=>x.enabled&&x.weight>0).reduce((a,x)=>a+(+x.weight),0);return (!o.enabled||o.weight<=0||!tot)?0:o.weight/tot*100;}
+const fmtP=x=>String(+(+x).toFixed(4));
+// the wheel only works at 100% (0.01 of rounding is fine); the server checks the same and answers the same
+function wheelTotal(){return (RCFG.outcomes||[]).filter(x=>x.enabled&&x.weight>0).reduce((a,x)=>a+x.weight,0);}
+function wheelProblem(t){const d=100-t;if(Math.abs(d)<=0.01+1e-9)return '';return 'You are at '+fmtP(t)+'%. '+(d>0?'Add '+fmtP(d)+'% to':'Take '+fmtP(-d)+'% off')+' any outcome to reach 100%.';}
+function showTotal(){const bad=wheelProblem(wheelTotal());document.querySelectorAll('.wsum').forEach(e=>{e.textContent=bad||'Total: 100%. Ready to save.';e.classList.toggle('bad',!!bad);e.style.display=bad||!e.classList.contains('onlybad')?'':'none';});
+ ['osave','ssave','stest'].forEach(b=>{$(b).disabled=!!bad;$(b).title=bad;});}
 function readOutcomes(){return [...$('otab').children].map(r=>{const f=r._f;const params={};f.pr.value.trim().split(/\s+/).filter(Boolean).forEach(kv=>{const i=kv.indexOf('=');if(i>0)params[kv.slice(0,i)]=kv.slice(i+1)});
  return Object.assign({},r._o,{enabled:f.on.checked,name:f.nm.value,kind:f.kd.value,helpful:f.hp.checked,icon:f.ic.value.trim(),event:f.ev.value,params,weight:+f.wt.value||0,rarity:f.ra.value,message:f.ms.value});});}
-function refreshPct(){RCFG.outcomes=readOutcomes();[...$('otab').children].forEach((r,i)=>{const o=RCFG.outcomes[i];r._f.pc.textContent=pctOf(o).toFixed(2)+'%';
+function refreshPct(){RCFG.outcomes=readOutcomes();[...$('otab').children].forEach((r,i)=>{const o=RCFG.outcomes[i];
   r.className='orow '+(o.kind==='HELPFUL'?'H':o.kind==='RARE'?'R':'')+(o.enabled&&o.weight>0?'':' off');});
  const tot=RCFG.outcomes.filter(x=>x.enabled&&x.weight>0).reduce((a,x)=>a+x.weight,0);const h=RCFG.outcomes.filter(x=>x.enabled&&x.weight>0&&x.helpful).reduce((a,x)=>a+x.weight,0);
+ showTotal();
  $('rngshare').textContent=tot?('chaos '+(100-h/tot*100).toFixed(1)+'% / helpful '+(h/tot*100).toFixed(1)+'%'):'no outcomes';
  const fs=$('rngforce');const cur=fs.value;fs.replaceChildren(el('option','','random outcome'));fs.firstChild.value='';RCFG.outcomes.forEach(o=>{const op=el('option','',o.name);op.value=o.id;fs.append(op)});fs.value=cur;}
 function outRow(o){const r=el('div','orow');$('otab').append(r);const mk=(t,v,ph)=>{const i=el('input');i.type=t;if(t==='checkbox')i.checked=v;else i.value=v;if(ph)i.placeholder=ph;i.oninput=refreshPct;i.onchange=refreshPct;return i;};
- const on=mk('checkbox',o.enabled!==false),nm=mk('text',o.name||'','name on reel'),hp=mk('checkbox',!!o.helpful),ic=mk('text',o.icon||'minecraft:barrier','icon item id'),wt=mk('number',o.weight??1);wt.min=0;wt.step='any';wt.title='weight';
+ const on=mk('checkbox',o.enabled!==false),nm=mk('text',o.name||'','name on reel'),hp=mk('checkbox',!!o.helpful),ic=mk('text',o.icon||'minecraft:barrier','icon item id'),wt=mk('number',o.weight??0);wt.min=0;wt.max=100;wt.step='any';wt.className='chance';wt.title='chance of landing, in %';
  const kd=el('select');['DANGER','HELPFUL','RARE'].forEach(k=>{const op=el('option','',k);op.value=k;kd.append(op)});kd.value=o.kind||'DANGER';kd.onchange=refreshPct;
  const ev=el('select');CAT.filter(e=>e.id!=='rng_spin').forEach(e=>{const op=el('option','',e.label);op.value=e.id;ev.append(op)});ev.value=o.event||'lightning';
- const pr=mk('text',Object.entries(o.params||{}).map(([k,v])=>k+'='+v).join(' '),'params k=v');const pc=el('span','pct');const del=el('button','','✕');del.title='remove';del.onclick=()=>{r.remove();refreshPct();};
+ const pr=mk('text',Object.entries(o.params||{}).map(([k,v])=>k+'='+v).join(' '),'params k=v');const pc=el('span','pct','%');const del=el('button','','✕');del.title='remove';del.onclick=()=>{r.remove();refreshPct();};
  const hl=el('label','ev small');hl.append(hp,el('span','','helpful'));
  const ra=el('select');[['','auto rarity'],['COMMON','COMMON'],['UNCOMMON','UNCOMMON'],['RARE','RARE'],['LEGENDARY','LEGENDARY'],['MYTHIC','MYTHIC']].forEach(([v,t])=>{const op=el('option','',t);op.value=v;ra.append(op)});ra.value=o.rarity||'';
  const ms=mk('text',o.message||'','reveal text e.g. {USER} UNLEASHED A WARDEN!');
- const l1=el('div','ol1');l1.append(on,nm,kd,wt,pc,del);const l2=el('div','ol2');l2.append(ev,pr,ic,hl);const l3=el('div','ol2');l3.append(ra,ms);r.append(l1,l2,l3);r._o=o;r._f={on,nm,kd,hp,ic,ev,pr,wt,pc,ra,ms};}
+ const l1=el('div','ol1');l1.append(on,nm,kd,wt,pc,del);const l2=el('div','ol2');l2.append(ev,pr,ic,hl);const l3=el('div','ol2');l3.append(ra,ms);r.append(l1,l2,l3);r._o=o;r._f={on,nm,kd,hp,ic,ev,pr,wt,ra,ms};}
 async function loadRng(){RCFG=await get('/rngconfig');$('otab').replaceChildren();(RCFG.outcomes||[]).forEach(outRow);buildForm();refreshPct();}
-$('oadd').onclick=()=>{outRow({enabled:true,name:'NEW OUTCOME',kind:'DANGER',helpful:false,icon:'minecraft:tnt',event:'lightning',params:{},weight:1});refreshPct();};
-$('oeven').onclick=()=>{if(!confirm('Replace all outcomes with the default 70/30 list?'))return;RCFG.outcomes=null;api('rngconfig',{json:JSON.stringify(Object.assign({},RCFG,{outcomes:undefined}))}).then(loadRng);};
-$('osave').onclick=async()=>{RCFG.outcomes=readOutcomes();await api('rngconfig',{json:JSON.stringify(RCFG)});loadRng();};
-$('ssave').onclick=async()=>{readForm();RCFG.outcomes=readOutcomes();await api('rngconfig',{json:JSON.stringify(RCFG)});loadRng();};
-$('stest').onclick=async()=>{readForm();RCFG.outcomes=readOutcomes();await api('rngconfig',{json:JSON.stringify(RCFG)});await api('rng',{action:'preview',outcome:$('rngforce').value});loadRng();};
+$('oadd').onclick=()=>{outRow({enabled:true,name:'NEW OUTCOME',kind:'DANGER',helpful:false,icon:'minecraft:tnt',event:'lightning',params:{},weight:0});refreshPct();};
+$('oeven').onclick=()=>{if(!confirm('Replace all outcomes and chances with the default list?'))return;RCFG.outcomes=null;api('rngconfig',{json:JSON.stringify(Object.assign({},RCFG,{outcomes:undefined}))}).then(loadRng);};
+// reload only what was really saved: a refused wheel stays on screen to be corrected
+async function saveRng(){RCFG.outcomes=readOutcomes();const m=await api('rngconfig',{json:JSON.stringify(RCFG)});return /^(RNG settings saved|Saved)/.test(m||'');}
+$('osave').onclick=async()=>{if(await saveRng())loadRng();};
+$('ssave').onclick=async()=>{readForm();if(await saveRng())loadRng();};
+$('stest').onclick=async()=>{readForm();if(!await saveRng())return;await api('rng',{action:'preview',outcome:$('rngforce').value});loadRng();};
 $('rngspin').onclick=()=>api('rng',{action:'spin',viewer:'streamer'});
 $('rngprev').onclick=()=>api('rng',{action:'preview',outcome:$('rngforce').value});
 $('rngstop').onclick=()=>api('rng',{action:'stop'});

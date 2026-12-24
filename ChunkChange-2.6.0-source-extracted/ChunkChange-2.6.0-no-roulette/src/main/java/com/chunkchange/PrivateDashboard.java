@@ -269,6 +269,8 @@ public final class PrivateDashboard {
                 };
             }
             case "rngconfig": {
+                String bad = com.chunkchange.rng.RngManager.saveProblem(b.get("json").getAsString());
+                if (bad != null) return "Not saved: " + bad;   // the last good wheel keeps running
                 List<String> fixes = com.chunkchange.rng.RngManager.applyConfigJson(b.get("json").getAsString());
                 return fixes.isEmpty() ? "RNG settings saved" : "Saved with corrections: " + String.join("; ", fixes);
             }

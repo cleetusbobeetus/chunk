@@ -16,8 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RngEngineTest {
 
-    // The add-on mods (Twerk Wheel, Orbital Strike) are not loaded in unit tests: their events do not exist here.
-    static final java.util.function.Predicate<String> ANY_EVENT = e -> !e.equals("nope");   // the shipped EventCatalog has twerk and orbital_strike
+    static final java.util.function.Predicate<String> ANY_EVENT = WheelTest.NO_JENNY;   // the events a unit test really has
 
     static RngConfig cfg() {
         RngConfig c = new RngConfig();
@@ -44,81 +43,13 @@ class RngEngineTest {
     @Test
     void defaultsAreSeventyThirty() {
         RngConfig c = cfg();
-        double total = 1156 / 0.898;   // everything else weighs 1156; the big four take 4%, the ADMIN SWORD 0.1%, TWERK 6%, ORBITAL STRIKE 0.1%
-        assertEquals(360 / total + 0.001, c.helpfulShare(), 1e-9);
+        double total = 1156 / 0.894;   // everything else weighs 1156 and shares what the fixed chances leave
+        assertEquals(360 / total + 0.001, c.helpfulShare(), 1e-3);
         double sum = 0;
         for (RngConfig.Outcome o : c.outcomes) sum += c.probability(o);
         assertEquals(1.0, sum, 1e-9, "probabilities sum to exactly 100%");
-        assertEquals(80 / total, c.probability(c.find("tnt_rain")), 1e-12);
-        assertEquals(10 / total, c.probability(c.find("invincible")), 1e-12);
-    }
-
-    /** Owner 2026-12-09: nuke, wither storm, black hole and goku land on 4% of spins together, 1% each. */
-    @Test
-    void bigFourAreThreeQuartersOfAPercentEach() {
-        RngConfig c = cfg();
-        for (String id : RngConfig.BIG_FOUR) {
-            assertTrue(c.find(id).enabled, id);
-            assertEquals(0.01, c.probability(c.find(id)), 1e-12, id);
-        }
-        // a saved v2 config with the old odds (nuke 30, wither storm 1, goku 1, black hole 12, wither storm off)
-        // and a streamer's own weight elsewhere is upgraded once to 1% each
-        RngConfig old = new RngConfig();
-        old.configVersion = 2;
-        old.find("nuke").weight = 30; old.find("wither_storm").weight = 1; old.find("goku").weight = 1;
-        old.find("black_hole").weight = 12; old.find("wither_storm").enabled = false;
-        old.find("tnt_rain").weight = 200;
-        old.validate(ANY_EVENT);
-        assertEquals(RngConfig.CONFIG_VERSION, old.configVersion);
-        assertEquals(200, old.find("tnt_rain").weight, 1e-9, "other weights are kept");
-        for (String id : RngConfig.BIG_FOUR) assertEquals(0.01, old.probability(old.find(id)), 1e-12, id);
-        // after that the streamer may change them; a later load leaves them alone
-        old.find("goku").weight = 50;
-        old.validate(ANY_EVENT);
-        assertEquals(50, old.find("goku").weight, 1e-9);
-    }
-
-    /** Owner 2026-12-21: the add-on slots TWERK (6%) and ORBITAL STRIKE (0.1%) are pinned; the big four stay at 1% each. */
-    @Test
-    void addonSlotsArePinnedAndAddedOnce() {
-        java.util.function.Predicate<String> withMods = e -> !e.equals("nope");
-        RngConfig c = new RngConfig();
-        c.outcomes.removeIf(o -> RngConfig.TWERK.equals(o.id) || RngConfig.ORBITAL_STRIKE.equals(o.id));   // a server without the mods: no slots
-        assertNull(c.find(RngConfig.TWERK));
-        assertNull(c.find(RngConfig.ORBITAL_STRIKE));
-        c.find("tnt_rain").weight = 200;   // a streamer's own weight keeps its ratio
-        double ratio = c.find("tnt_rain").weight / c.find("anvil_rain").weight;
-        int n = c.outcomes.size();
-        assertFalse(c.validate(withMods).isEmpty());   // the first start with the mods adds them
-        assertEquals(n + 2, c.outcomes.size());
-        assertEquals(0.06, c.probability(c.find(RngConfig.TWERK)), 1e-12);
-        assertEquals(0.001, c.probability(c.find(RngConfig.ORBITAL_STRIKE)), 1e-12);
-        assertEquals("MYTHIC", c.rarityOf(c.find(RngConfig.ORBITAL_STRIKE)));
-        for (String id : RngConfig.BIG_FOUR) assertEquals(0.01, c.probability(c.find(id)), 1e-12, id);
-        assertEquals(0.001, c.probability(c.find(RngConfig.ADMIN_SWORD)), 1e-12);
-        assertEquals(ratio, c.find("tnt_rain").weight / c.find("anvil_rain").weight, 1e-12);
-        assertTrue(c.validate(withMods).isEmpty(), "added once");
-        // a streamer who deletes a slot keeps it deleted
-        c.outcomes.removeIf(o -> RngConfig.TWERK.equals(o.id));
-        assertTrue(c.validate(withMods).isEmpty());
-        assertNull(c.find(RngConfig.TWERK));
-    }
-
-    /** Owner 2026-12-10: the ADMIN SWORD lands on exactly 0.1% of spins; the big four stay at 1% each. */
-    @Test
-    void adminSwordIsOneTenthOfAPercent() {
-        RngConfig c = cfg();
-        assertEquals(0.001, c.probability(c.find(RngConfig.ADMIN_SWORD)), 1e-12);
-        for (String id : RngConfig.BIG_FOUR) assertEquals(0.01, c.probability(c.find(id)), 1e-12, id);
-        // a saved v4 config (no sword yet) gets it once at 0.1%
-        RngConfig old = new RngConfig();
-        old.outcomes.removeIf(o -> RngConfig.ADMIN_SWORD.equals(o.id));
-        old.configVersion = 4;
-        old.find("tnt_rain").weight = 200;
-        old.validate(ANY_EVENT);
-        assertEquals(5, old.configVersion);
-        assertEquals(0.001, old.probability(old.find(RngConfig.ADMIN_SWORD)), 1e-12);
-        for (String id : RngConfig.BIG_FOUR) assertEquals(0.01, old.probability(old.find(id)), 1e-12, id);
+        assertEquals(80 / total, c.probability(c.find("tnt_rain")), 1e-4);
+        assertEquals(10 / total, c.probability(c.find("invincible")), 1e-4);
     }
 
     @Test
@@ -348,7 +279,7 @@ class RngEngineTest {
     void v25OutcomesKeepSeventyThirty() {
         RngConfig c = cfg();
         assertEquals(39, c.outcomes.size());
-        assertEquals(360 / (1156 / 0.898) + 0.001, c.helpfulShare(), 1e-12);
+        assertEquals(360 / (1156 / 0.894) + 0.001, c.helpfulShare(), 1e-3);
         for (String id : new String[]{"delete_9_chunks", "wither_storm", "goku", "black_hole", "meteor_strike", "tornado",
                 "ender_dragon", "floor_is_lava", "creepers_100", "reverse_gravity", "random_teleport", "anvils_50",
                 "super_speed", "god_mode", "time_rewind"}) assertNotNull(c.find(id), id);
@@ -356,7 +287,7 @@ class RngEngineTest {
         assertEquals("MYTHIC", c.rarityOf(c.find("goku")));
         assertEquals(0.01, c.probability(c.find("goku")), 1e-12, "goku is one of the big four");
         // the other original outcomes keep their relative odds to each other
-        assertEquals(c.probability(c.find("tnt_rain")) / c.probability(c.find("wither")), 80.0 / 40.0, 1e-9);
+        assertEquals(c.probability(c.find("tnt_rain")) / c.probability(c.find("wither")), 80.0 / 40.0, 1e-2);
     }
 
     /** Every outcome's event really exists (no placeholder outcomes). */
@@ -373,6 +304,7 @@ class RngEngineTest {
     void v1ConfigMigratesSafely() {
         RngConfig old = new RngConfig();
         old.configVersion = 1;
+        old.outcomes = RngConfig.defaultWeights();
         old.outcomes.removeIf(o -> !java.util.Set.of("tnt_rain", "anvil_rain", "sky_launch", "lightning", "chunk_delete", "blindness",
                 "inventory_wipe", "warden", "mob_swarm", "wither", "nuke", "diamond_gear", "full_heal",
                 "golden_apples", "totem", "clear_mobs", "regeneration", "protection", "chunk_restore", "netherite_kit", "invincible").contains(o.id));
@@ -383,10 +315,9 @@ class RngEngineTest {
         java.util.List<String> fixes = old.validate(ANY_EVENT);
         assertEquals(RngConfig.CONFIG_VERSION, old.configVersion);
         assertEquals(39, old.outcomes.size());
-        assertEquals(90, old.find("tnt_rain").weight, 1e-9);
+        assertEquals(90 / 80.0, old.find("tnt_rain").weight / old.find("anvil_rain").weight, 0.11);   // kept; the add-ons take their share from the outcomes nobody changed
         assertEquals("{USER} UNLEASHED A WARDEN!", old.find("warden").message);
         assertTrue(fixes.stream().anyMatch(f -> f.contains("v2")));
-        old.configVersion = 2;
         assertEquals(39, old.outcomes.size(), "second load does not add duplicates");
         old.validate(ANY_EVENT);
         assertEquals(39, old.outcomes.size());

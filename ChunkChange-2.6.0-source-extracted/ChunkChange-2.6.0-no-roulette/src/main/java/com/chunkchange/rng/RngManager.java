@@ -86,7 +86,13 @@ public final class RngManager {
     public static RngConfig config() { return cfg; }
     public static String configJson() { return GSON.toJson(cfg); }
 
-    /** Replace the RNG config from dashboard JSON. @return corrections */
+    /** Why this wheel from the dashboard cannot be saved (it must add up to 100%), or null. */
+    public static String saveProblem(String json) {
+        RngConfig c = GSON.fromJson(json, RngConfig.class);
+        return c == null ? "Empty wheel." : c.saveProblem(EventCatalog::exists);
+    }
+
+    /** Replace the RNG config from JSON (dashboard, add-on mods). @return corrections */
     public static synchronized List<String> applyConfigJson(String json) {
         RngConfig c = GSON.fromJson(json, RngConfig.class);
         if (c == null) throw new IllegalArgumentException("empty RNG config");

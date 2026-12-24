@@ -19,39 +19,30 @@ public final class RngConfig {
 
     /** CS:GO-style rarity tiers, lowest to highest. */
     public static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "LEGENDARY", "MYTHIC");
-    public static final int CONFIG_VERSION = 5;
+    public static final int CONFIG_VERSION = 6;   // 6: weights are percent (see WheelPercents)
 
     /** The four big events (owner, 2026-12-09): 4% of spins together, exactly 1% each. */
     public static final List<String> BIG_FOUR = List.of("nuke", "wither_storm", "black_hole", "goku");
     public static final double BIG_FOUR_CHANCE = 0.01;
 
     /**
-     * Turns the BIG_FOUR on and sets their weights so each one has exactly BIG_FOUR_CHANCE of the enabled total,
-     * whatever the other outcomes weigh: w = others * p / (1 - 4p).
+     * Old files only (relative weights): turns the BIG_FOUR on and sets their weights so each one has exactly
+     * BIG_FOUR_CHANCE of the enabled total and the ADMIN SWORD 0.1%, whatever the other outcomes weigh.
      */
-    public static void pinBigFour(List<Outcome> list) {
+    static void pinBigFour(List<Outcome> list) {
         double others = 0;
-        for (Outcome o : list) if (o != null && o.enabled && !pinned(o.id)) others += o.weight;
-        boolean sword = false, twerk = false, orbital = false;
+        boolean sword = false;
         for (Outcome o : list) {
             if (o == null) continue;
             if (ADMIN_SWORD.equals(o.id)) sword = true;
-            if (TWERK.equals(o.id)) twerk = true;
-            if (ORBITAL_STRIKE.equals(o.id)) orbital = true;
+            else if (o.enabled && !BIG_FOUR.contains(o.id)) others += o.weight;
         }
-        // total = others / (1 - 4% - 0.1% - 6% - 0.1%): each big one is 1% of it, the ADMIN SWORD 0.1%, and the add-on
-        // slots (when the wheel has them) TWERK 6% and ORBITAL STRIKE 0.1%
-        double total = others / (1 - BIG_FOUR.size() * BIG_FOUR_CHANCE - (sword ? ADMIN_SWORD_CHANCE : 0)
-                - (twerk ? TWERK_CHANCE : 0) - (orbital ? ORBITAL_STRIKE_CHANCE : 0));
-        for (Outcome o : list) if (o != null && BIG_FOUR.contains(o.id)) { o.enabled = true; o.weight = total * BIG_FOUR_CHANCE; }
-        for (Outcome o : list) if (o != null && ADMIN_SWORD.equals(o.id)) { o.enabled = true; o.weight = total * ADMIN_SWORD_CHANCE; }
-        for (Outcome o : list) if (o != null && TWERK.equals(o.id)) { o.enabled = true; o.weight = total * TWERK_CHANCE; }
-        for (Outcome o : list) if (o != null && ORBITAL_STRIKE.equals(o.id)) { o.enabled = true; o.weight = total * ORBITAL_STRIKE_CHANCE; }
-    }
-
-    /** The outcomes with a fixed share of spins (pinBigFour). */
-    private static boolean pinned(String id) {
-        return BIG_FOUR.contains(id) || ADMIN_SWORD.equals(id) || TWERK.equals(id) || ORBITAL_STRIKE.equals(id);
+        double total = others / (1 - BIG_FOUR.size() * BIG_FOUR_CHANCE - (sword ? ADMIN_SWORD_CHANCE : 0));
+        for (Outcome o : list) {
+            if (o == null) continue;
+            if (BIG_FOUR.contains(o.id)) { o.enabled = true; o.weight = total * BIG_FOUR_CHANCE; }
+            if (ADMIN_SWORD.equals(o.id)) { o.enabled = true; o.weight = total * ADMIN_SWORD_CHANCE; }
+        }
     }
 
     /** The ADMIN SWORD (Sharpness 1000) on the wheel: exactly 0.1% of spins (owner, 2026-12-10). */
@@ -59,33 +50,47 @@ public final class RngConfig {
     public static final double ADMIN_SWORD_CHANCE = 0.001;
 
     /**
-     * The add-on mods' wheel slots (owner, 2026-12-21), the same share of spins as the mods give themselves on AnyChunk's
-     * wheel: TWERK (Twerk Wheel mod) 6%, ORBITAL STRIKE (Orbital Strike mod) 0.1%. Pinned like the big four.
+     * The add-on mods' wheel slots, only on a server that has the mod: TWERK 6% (owner, 2026-12-21), ORBITAL STRIKE 0.5%
+     * (was 0.1%) and JENNY 3% (owner, 2026-12-24).
      */
-    public static final String TWERK = "twerk", ORBITAL_STRIKE = "orbital_strike";
-    public static final double TWERK_CHANCE = 0.06, ORBITAL_STRIKE_CHANCE = 0.001;
+    public static final String TWERK = "twerk", ORBITAL_STRIKE = "orbital_strike", JENNY = "jenny";
+    public static final double TWERK_CHANCE = 0.06, ORBITAL_STRIKE_CHANCE = 0.005, JENNY_CHANCE = 0.03;
+
+    /** The outcomes with a chance of their own on the default wheel, in percent; the others share the rest. */
+    static final Map<String, Double> FIXED = fixed();
+
+    private static Map<String, Double> fixed() {
+        Map<String, Double> m = new LinkedHashMap<>();
+        for (String id : BIG_FOUR) m.put(id, 1.0);
+        m.put(ADMIN_SWORD, 0.1);
+        m.put(TWERK, 6.0);
+        m.put(ORBITAL_STRIKE, 0.5);
+        m.put(JENNY, 3.0);
+        return m;
+    }
 
     /**
-     * Adds the TWERK and ORBITAL STRIKE slots once each: the first time the server has the mod (its event exists) and the
-     * wheel lacks the slot. {@code done} records each slot once added or found, so a slot the streamer deletes stays deleted.
-     * The caller runs pinBigFour when something was added.
-     * @return how many slots were added
+     * Adds the add-on slots once each: the first time the server has the mod (its event exists) and the wheel lacks the
+     * slot. {@code done} records each slot once added or found, so a slot the streamer deletes stays deleted.
+     * @return the slots that were added; the caller gives them their chance
      */
-    public static int addAddonSlots(List<Outcome> list, java.util.function.Predicate<String> eventExists, List<String> done) {
-        int added = 0;
-        for (String id : List.of(TWERK, ORBITAL_STRIKE)) {
+    static List<Outcome> addAddonSlots(List<Outcome> list, Predicate<String> eventExists, List<String> done) {
+        List<Outcome> added = new ArrayList<>();
+        for (String id : List.of(TWERK, ORBITAL_STRIKE, JENNY)) {
             if (done.contains(id)) continue;
             boolean have = false;
             for (Outcome o : list) if (o != null && (id.equals(o.id) || id.equals(o.event))) have = true;
             if (have) { done.add(id); continue; }
             if (!eventExists.test(id)) continue;
-            Outcome o = TWERK.equals(id)
-                    ? new Outcome(TWERK, "TWERK", Kind.DANGER, false, "minecraft:music_disc_pigstep", TWERK, 0).r("", "{USER} MADE YOU TWERK!")
-                    : new Outcome(ORBITAL_STRIKE, "ORBITAL STRIKE", Kind.RARE, false, "minecraft:end_crystal", ORBITAL_STRIKE, 0).r("MYTHIC", "{USER} CALLED IN AN ORBITAL STRIKE!");
+            Outcome o = switch (id) {
+                case TWERK -> new Outcome(TWERK, "TWERK", Kind.DANGER, false, "minecraft:music_disc_pigstep", TWERK, 0).r("", "{USER} MADE YOU TWERK!");
+                case ORBITAL_STRIKE -> new Outcome(ORBITAL_STRIKE, "ORBITAL STRIKE", Kind.RARE, false, "minecraft:end_crystal", ORBITAL_STRIKE, 0).r("MYTHIC", "{USER} CALLED IN AN ORBITAL STRIKE!");
+                default -> new Outcome(JENNY, "JENNY", Kind.HELPFUL, true, "minecraft:splash_potion", JENNY, 0).r("RARE", "{USER} SENT YOU JENNY!");
+            };
             if (TWERK.equals(id)) o.color = "#FF3BD4";
             list.add(o);
             done.add(id);
-            added++;
+            added.add(o);
         }
         return added;
     }
@@ -100,7 +105,7 @@ public final class RngConfig {
         public String icon = "minecraft:tnt";   // any item id
         public String event = "lightning";      // ChunkChange event id (see EventCatalog)
         public Map<String, String> params = new LinkedHashMap<>();
-        public double weight = 1;          // relative chance
+        public double weight = 1;          // chance in percent; the switched-on outcomes add up to 100
         public String color = "";          // optional "#RRGGBB" override
         public String rarity = "";         // COMMON, UNCOMMON, RARE, LEGENDARY, MYTHIC ("" = automatic from chance)
         public String message = "";        // reveal line, e.g. "{USER} UNLEASHED A WARDEN!" ("" = generic)
@@ -197,11 +202,22 @@ public final class RngConfig {
     public List<String> addonSlots = new ArrayList<>();
 
     // ---------------- defaults (~70% chaos / 30% helpful) ----------------
-    public static List<Outcome> defaultOutcomes() {
+    /** The default wheel in percent, exactly 100 together. */
+    public static List<Outcome> defaultOutcomes() { return defaultOutcomes(com.chunkchange.game.EventCatalog::exists); }
+
+    static List<Outcome> defaultOutcomes(Predicate<String> eventExists) {
+        List<Outcome> l = defaultWeights();
+        addAddonSlots(l, eventExists, new ArrayList<>());   // TWERK, ORBITAL STRIKE and JENNY when their mods are installed
+        WheelPercents.share(l, FIXED);
+        return l;
+    }
+
+    /** The default wheel as relative weights: what files older than the percent wheel hold. */
+    static List<Outcome> defaultWeights() {
         List<Outcome> l = new ArrayList<>();
         // chaos = 70
         // weights are x10 of v1 (chaos 700 : helpful 300 originally); the 15 v2.5 outcomes add chaos 140 : helpful 60,
-        // so the balance stays exactly 70% / 30%.  Probability = weight / total enabled weight.
+        // so the balance stays exactly 70% / 30%.  defaultOutcomes() turns them into percent.
         // ---- chaos (v1) ----
         l.add(new Outcome("tnt_rain", "TNT RAIN", Kind.DANGER, false, "minecraft:tnt", "tnt_rain", 80).r("", "{USER} MADE IT RAIN TNT!"));
         l.add(new Outcome("anvil_rain", "ANVIL RAIN", Kind.DANGER, false, "minecraft:anvil", "anvil_rain", 80).r("", "{USER} DROPPED ANVILS ON YOU!"));
@@ -243,8 +259,7 @@ public final class RngConfig {
         l.add(new Outcome("super_speed", "SUPER SPEED", Kind.HELPFUL, true, "minecraft:sugar", "effect", 30, "effect", "minecraft:speed", "seconds", "20", "level", "4").r("", "{USER} GAVE YOU SUPER SPEED!"));
         l.add(new Outcome("god_mode", "GOD MODE", Kind.RARE, true, "minecraft:beacon", "god_mode", 15, "seconds", "20").r("LEGENDARY", "{USER} GAVE YOU GOD MODE!"));
         l.add(new Outcome("time_rewind", "TIME REWIND", Kind.HELPFUL, true, "minecraft:clock", "time_rewind", 15, "seconds", "10").r("RARE", "{USER} REWOUND TIME!"));
-        addAddonSlots(l, com.chunkchange.game.EventCatalog::exists, new ArrayList<>());   // TWERK and ORBITAL STRIKE when their mods are installed (owner, 2026-12-21)
-        pinBigFour(l);   // nuke, wither storm, black hole and goku: 1% each, 4% together
+        pinBigFour(l);   // nuke, wither storm, black hole and goku: 1% each, 4% together (owner, 2026-12-09)
         return l;
     }
 
@@ -297,6 +312,21 @@ public final class RngConfig {
     public Outcome find(String id) {
         for (Outcome o : outcomes) if (o.id.equalsIgnoreCase(id)) return o;
         return null;
+    }
+
+    private static boolean known(Outcome o, Predicate<String> eventExists) {
+        return o.event != null && eventExists.test(o.event) && !"rng_spin".equals(o.event);
+    }
+
+    /**
+     * Why a wheel sent by the dashboard cannot be saved, or null. Only a wheel of 100% is saved; the last good one keeps
+     * running until then. Call before validate, which would scale it.
+     */
+    public String saveProblem(Predicate<String> eventExists) {
+        if (configVersion > 0 && configVersion < CONFIG_VERSION) return "This page is from before the update. Close it and open the dashboard again.";
+        List<Outcome> l = new ArrayList<>();
+        if (outcomes != null) for (Outcome o : outcomes) if (o != null && known(o, eventExists)) l.add(o);
+        return WheelPercents.problem(WheelPercents.total(l));
     }
 
     /** @param eventExists checks that an event id is real (EventCatalog::exists) */
@@ -367,13 +397,13 @@ public final class RngConfig {
         if (outcomes == null) outcomes = new ArrayList<>();
         boolean hasV25 = false;
         for (Outcome o : outcomes) if (o != null && ("wither_storm".equals(o.id) || "time_rewind".equals(o.id) || "god_mode".equals(o.id))) hasV25 = true;
-        if (configVersion < 2 && hasV25) { pinBigFour(outcomes); configVersion = CONFIG_VERSION; }   // fresh defaults: nothing to migrate
+        if (configVersion < 2 && hasV25) configVersion = CONFIG_VERSION;   // fresh defaults: nothing to migrate
         if (configVersion < 2) {
             // v1 weights summed to 100; v2 defaults use 10x finer weights so the 15 new outcomes fit in while
             // the chaos/helpful balance stays exactly 70/30. Scale old weights, then add the new outcomes.
             for (Outcome o : outcomes) if (o != null) o.weight = o.weight * 10;
             int added = 0;
-            for (Outcome d : defaultOutcomes()) {
+            for (Outcome d : defaultWeights()) {
                 boolean have = false;
                 for (Outcome o : outcomes) if (o != null && d.id.equalsIgnoreCase(o.id)) { have = true; break; }
                 if (!have) { outcomes.add(d); added++; }
@@ -390,7 +420,7 @@ public final class RngConfig {
             for (String id : BIG_FOUR) {
                 boolean have = false;
                 for (Outcome o : outcomes) if (o != null && id.equalsIgnoreCase(o.id)) { have = true; break; }
-                if (!have) for (Outcome d : defaultOutcomes()) if (id.equals(d.id)) outcomes.add(d);
+                if (!have) for (Outcome d : defaultWeights()) if (id.equals(d.id)) outcomes.add(d);
             }
             pinBigFour(outcomes);
             fixes.add("upgraded RNG config to v4: nuke, wither storm, black hole and goku at 1% each (4% together)");
@@ -400,26 +430,45 @@ public final class RngConfig {
             // v5: the ADMIN SWORD at 0.1% (owner, 2026-12-10)
             boolean have = false;
             for (Outcome o : outcomes) if (o != null && ADMIN_SWORD.equalsIgnoreCase(o.id)) { have = true; break; }
-            if (!have) for (Outcome d : defaultOutcomes()) if (ADMIN_SWORD.equals(d.id)) outcomes.add(d);
+            if (!have) for (Outcome d : defaultWeights()) if (ADMIN_SWORD.equals(d.id)) outcomes.add(d);
             pinBigFour(outcomes);
             fixes.add("upgraded RNG config to v5: the ADMIN SWORD at 0.1%");
             configVersion = 5;
         }
         if (addonSlots == null) addonSlots = new ArrayList<>();
-        int addonsAdded = addAddonSlots(outcomes, eventExists, addonSlots);   // the first start with the add-on mod
-        if (addonsAdded > 0) {
-            pinBigFour(outcomes);
-            fixes.add(addonsAdded + " add-on slot(s) added to the wheel (TWERK 6%, ORBITAL STRIKE 0.1%)");
+        for (java.util.Iterator<Outcome> it = outcomes.iterator(); it.hasNext(); ) {
+            Outcome o = it.next();
+            if (o == null) { it.remove(); continue; }
+            if (o.id == null) o.id = o.event;
+            if (known(o, eventExists)) continue;
+            it.remove();
+            addonSlots.remove(o.event);   // an add-on that is gone today gets its slot back when its mod is back
+            fixes.add("removed outcome '" + o.name + "': unknown event " + o.event);
         }
+        Set<String> untouched = new java.util.HashSet<>();
+        boolean tidy = false;
+        if (configVersion < CONFIG_VERSION) {
+            // the percent wheel (owner, 2026-12-24): every outcome keeps the chance it had, ORBITAL STRIKE goes from 0.1% to
+            // 0.5% unless the streamer changed it, and the room for it comes from outcomes nobody changed
+            Outcome strike = find(ORBITAL_STRIKE);
+            boolean raise = strike != null && WheelPercents.atOldTenth(strike, outcomes);
+            untouched = WheelPercents.fromWeights(outcomes, defaultWeights());
+            if (raise && strike.enabled) WheelPercents.give(outcomes, strike, FIXED.get(ORBITAL_STRIKE), untouched, FIXED.keySet());
+            else if (raise) strike.weight = FIXED.get(ORBITAL_STRIKE);
+            fixes.add("upgraded RNG config to v" + CONFIG_VERSION + ": the wheel is in percent" + (raise ? ", ORBITAL STRIKE 0.5%" : ""));
+            configVersion = CONFIG_VERSION;
+            tidy = true;
+        }
+        for (Outcome o : addAddonSlots(outcomes, eventExists, addonSlots)) {   // the first start with the add-on mod
+            WheelPercents.give(outcomes, o, FIXED.get(o.id), untouched, FIXED.keySet());
+            fixes.add("added " + o.name + " to the wheel at " + WheelPercents.fmt(o.weight) + "%");
+            tidy = true;
+        }
+        if (tidy) WheelPercents.tidy(outcomes);
         if (outcomes.size() > 100) { outcomes = new ArrayList<>(outcomes.subList(0, 100)); fixes.add("outcomes capped at 100"); }
         Set<String> ids = new LinkedHashSet<>();
         List<Outcome> clean = new ArrayList<>();
         for (Outcome o : outcomes) {
-            if (o == null) continue;
-            if (o.event == null || !eventExists.test(o.event) || "rng_spin".equals(o.event)) {
-                fixes.add("removed outcome '" + (o == null ? "?" : o.name) + "': unknown event " + o.event);
-                continue;
-            }
             if (o.id == null || o.id.isBlank()) o.id = o.event;
             o.id = o.id.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_\\-]", "_");
             String base = o.id;
@@ -429,7 +478,7 @@ public final class RngConfig {
             if (o.kind == null) o.kind = Kind.DANGER;
             if (o.icon == null || !o.icon.matches("[a-z0-9_.\\-]+:[a-z0-9_./\\-]+")) o.icon = "minecraft:barrier";
             if (o.params == null) o.params = new LinkedHashMap<>();
-            o.weight = clampD(o.weight, 0, 1_000_000);
+            o.weight = clampD(o.weight, 0, 100);
             if (o.color == null || (!o.color.isEmpty() && !o.color.matches("#[0-9a-fA-F]{6}"))) o.color = "";
             o.rarity = o.rarity == null ? "" : o.rarity.trim().toUpperCase(Locale.ROOT);
             if (!o.rarity.isEmpty() && !RARITIES.contains(o.rarity)) o.rarity = "";
@@ -439,6 +488,10 @@ public final class RngConfig {
             clean.add(o);
         }
         outcomes = clean;
+        if (totalWeight() > 0 && !WheelPercents.full(totalWeight())) {   // a file edited by hand, or an add-on that is gone
+            fixes.add("the wheel added up to " + WheelPercents.fmt(totalWeight()) + "%: scaled to 100%");
+            WheelPercents.scale(outcomes);
+        }
         if (totalWeight() <= 0) fixes.add("no enabled outcome has a weight > 0 - spins will be refused");
         return fixes;
     }
