@@ -58,8 +58,8 @@ final class KitMovie {
         else { double u = (b - 12) / 6, a = -.65 + 1.25 * ease(0, 1, u); s.view(Math.sin(a) * (3.2 + u), .62 + .5 * u, Math.cos(a) * (3.4 + u), 0, 1.72, 0, 54 + 6 * hit(12, .8, b)); s.roll = (float) (.05 * Math.sin(u * 4)); }
         s.fade = (float) (1 - ramp(0, .5, b)); s.flash = (float) Math.max(Math.min(1, s.flash), b < 15 ? in(14.4, 15, b) : hit(15, 2.2, b)); s.flashCol.set(1, .96f, 1);
     }
-    private static void piece(Stage s, Rig g, int i, double heat, double on) {
-        if (on <= .02) return; var A = CineClient.armour(false); var B = CineClient.armour(true);
+    static void piece(Stage s, Rig g, int i, double heat, double on) {
+        if (on <= .02) return; var A = CineClient.armour(g.metal[i], false); var B = CineClient.armour(g.metal[i], true);
         switch (i) { case 0 -> Rig.q(s, "arm_head", g.head, A, heat, 0); case 1 -> { Rig.q(s, "arm_body", g.body, A, heat, 0); Rig.q(s, "arm_uarm_r", g.uarmR, A, heat, 0); Rig.q(s, "arm_uarm_l", g.uarmL, A, heat, 0); }
             case 2 -> { Rig.q(s, "arm_waist", g.body, B, heat, 0); Rig.q(s, "arm_uleg_r", g.ulegR, B, heat, 0); Rig.q(s, "arm_uleg_l", g.ulegL, B, heat, 0); Rig.q(s, "arm_lleg_r", g.llegR, B, heat, 0); Rig.q(s, "arm_lleg_l", g.llegL, B, heat, 0); } default -> { Rig.q(s, "boot_l_r", g.llegR, A, heat, 0); Rig.q(s, "boot_l_l", g.llegL, A, heat, 0); } }
     }

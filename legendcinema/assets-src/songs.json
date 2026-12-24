@@ -46,6 +46,10 @@
    "homeDrop": 58,
    "dance": "naughty",
    "danceDrop": 34
+  },
+  "elf": {
+   "song": "naughty",
+   "drop": 34
   }
  }
 }

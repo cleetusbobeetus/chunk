@@ -34,6 +34,7 @@ final class Meshes {
         Thread t = new Thread(() -> {
             try (InputStream in = open("index.txt")) {
                 for (String n : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\s+")) if (!n.isBlank() && !n.equals("index.txt")) READY.add(read(n));
+                try (InputStream e = new GZIPInputStream(open("elf.elf"), 65536)) { Elf.read(e.readAllBytes()); }
             } catch (Throwable e) { LegendCinema.LOG.error("[LegendCinema] a model could not be read", e); }
             loaded = true;
         }, "LegendCinema models");
@@ -58,11 +59,15 @@ final class Meshes {
         Mesh old = MESHES.put(name, new Mesh(RenderSystem.getDevice().createBuffer(() -> "cinema " + name, GpuBuffer.USAGE_VERTEX, v), RenderSystem.getDevice().createBuffer(() -> "cinema " + name + " index", GpuBuffer.USAGE_INDEX, i), big ? VertexFormat.IndexType.INT : VertexFormat.IndexType.SHORT, count));
         if (old != null) { old.vb.close(); old.ib.close(); }
     }
+    /** A mesh somebody else keeps (the elf, whose points move). */
+    static void use(String name, Mesh m) { MESHES.put(name, m); }
     static boolean ready() { return loaded && READY.isEmpty(); }
     static Mesh get(String name) { return MESHES.get(name); }
 
     /** An item's picture as a solid thing: every pixel a little block. Its handle's end is the origin and it points up (+y), one metre long. */
-    static void item(String name, String texture, int glint) {
+    static boolean item(String name, String texture, int glint) { return item(name, texture, glint, .62f); }
+    /** deep: half its thickness in pixels; 8 makes a block of a block's picture. */
+    static boolean item(String name, String texture, int glint, float deep) {
         try (InputStream in = Minecraft.getInstance().getResourceManager().open(ResourceLocation.withDefaultNamespace(texture)); NativeImage im = NativeImage.read(in)) {
             int n = im.getWidth(), cap = n * n * 24; ByteBuffer v = MemoryUtil.memAlloc(cap * 20), ib = MemoryUtil.memAlloc(n * n * 36 * 4); int q = 0; float s = (float) (1 / (n * Math.sqrt(2))), c = (float) Math.sqrt(.5);
             int[][] F = {{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
@@ -73,14 +78,14 @@ final class Meshes {
                     float[] u = f[2] != 0 ? new float[]{1, 0, 0} : f[0] != 0 ? new float[]{0, 1, 0} : new float[]{1, 0, 0}, w = f[2] != 0 ? new float[]{0, 1, 0} : new float[]{0, 0, 1};
                     int[][] E = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
                     for (int[] e : E) {
-                        float px = x + .5f + (f[0] + u[0] * e[0] + w[0] * e[1]) * .5f, py = n - y - .5f + (f[1] + u[1] * e[0] + w[1] * e[1]) * .5f, pz = (f[2] + u[2] * e[0] + w[2] * e[1]) * .62f;
+                        float px = x + .5f + (f[0] + u[0] * e[0] + w[0] * e[1]) * .5f, py = n - y - .5f + (f[1] + u[1] * e[0] + w[1] * e[1]) * .5f, pz = (f[2] + u[2] * e[0] + w[2] * e[1]) * deep;
                         v.putFloat((px - py) * c * s).putFloat((px + py) * c * s).putFloat(pz * s * 1.1f); float k = f[2] != 0 ? 1 : .72f; v.put((byte) (r * k)).put((byte) (g * k)).put((byte) (b * k)).put((byte) glint);
                         v.put((byte) ((f[0] - f[1]) * c * 127)).put((byte) ((f[0] + f[1]) * c * 127)).put((byte) (f[2] * 127)).put((byte) 0);
                     }
                     for (int k : new int[]{0, 1, 2, 0, 2, 3}) ib.putInt(q * 4 + k); q++;
                 }
             }
-            v.flip(); ib.flip(); put(name, v, ib, true, q * 6); MemoryUtil.memFree(v); MemoryUtil.memFree(ib);
-        } catch (Exception e) { LegendCinema.LOG.warn("[LegendCinema] no {} model: {}", name, e.toString()); }
+            v.flip(); ib.flip(); put(name, v, ib, true, q * 6); MemoryUtil.memFree(v); MemoryUtil.memFree(ib); return true;
+        } catch (Exception e) { LegendCinema.LOG.warn("[LegendCinema] no {} model: {}", name, e.toString()); return false; }
     }
 }

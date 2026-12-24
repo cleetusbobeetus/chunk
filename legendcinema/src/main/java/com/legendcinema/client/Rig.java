@@ -102,13 +102,15 @@ final class Rig {
     Rig player(Stage s, float[] armour, float[] heat, double glint) {
         var sk = CineClient.skin(); var t = sk.body().texturePath(); boolean slim = sk.model() == net.minecraft.world.entity.player.PlayerModelType.SLIM; String e = slim ? "_slim" : "";
         p(s, "skin_body", body, t); p(s, "skin_head", head, t); p(s, "skin_uarm" + e + "_r", uarmR, t); p(s, "skin_uarm" + e + "_l", uarmL, t); p(s, "skin_farm" + e + "_r", farmR, t); p(s, "skin_farm" + e + "_l", farmL, t); p(s, "skin_uleg_r", ulegR, t); p(s, "skin_uleg_l", ulegL, t); p(s, "skin_lleg_r", llegR, t); p(s, "skin_lleg_l", llegL, t);
-        if (armour == null) return this; var A = CineClient.armour(false); var B = CineClient.armour(true);
-        if (armour[0] >= 1) q(s, "arm_head", head, A, heat[0], glint);
+        if (armour == null) return this; var A = CineClient.armour(metal[1], false); var B = CineClient.armour(metal[2], true); var F = CineClient.armour(metal[3], false);
+        if (armour[0] >= 1) q(s, "arm_head", head, CineClient.armour(metal[0], false), heat[0], glint);
         if (armour[1] >= 1) { q(s, "arm_body", body, A, heat[1], glint); q(s, "arm_uarm_r", uarmR, A, heat[1], glint); q(s, "arm_uarm_l", uarmL, A, heat[1], glint); q(s, "arm_farm_r", farmR, A, heat[1], glint); q(s, "arm_farm_l", farmL, A, heat[1], glint); }
         if (armour[2] >= 1) { q(s, "arm_waist", body, B, heat[2], glint); q(s, "arm_uleg_r", ulegR, B, heat[2], glint); q(s, "arm_uleg_l", ulegL, B, heat[2], glint); q(s, "arm_lleg_r", llegR, B, heat[2], glint); q(s, "arm_lleg_l", llegL, B, heat[2], glint); }
-        if (armour[3] >= 1) { q(s, "boot_u_r", ulegR, A, heat[3], glint); q(s, "boot_u_l", ulegL, A, heat[3], glint); q(s, "boot_l_r", llegR, A, heat[3], glint); q(s, "boot_l_l", llegL, A, heat[3], glint); }
+        if (armour[3] >= 1) { q(s, "boot_u_r", ulegR, F, heat[3], glint); q(s, "boot_u_l", ulegL, F, heat[3], glint); q(s, "boot_l_r", llegR, F, heat[3], glint); q(s, "boot_l_l", llegL, F, heat[3], glint); }
         return this;
     }
+    /** What each piece of the armour is made of: helmet, chestplate, leggings, boots. */
+    static final String[] NETHERITE = {"netherite", "netherite", "netherite", "netherite"}; String[] metal = NETHERITE;
     private void p(Stage s, String m, Matrix4f at, net.minecraft.resources.ResourceLocation t) { d(s, m, at).skin(t); }
-    static void q(Stage s, String m, Matrix4f at, net.minecraft.resources.ResourceLocation t, double heat, double glint) { Stage.Draw d = s.draw(m, at).skin(t).glint(glint).gloss(.22); { double k = Math.min(1, heat * 2.5); d.tint(K.lerp(.42, .88, k), K.lerp(.40, .26 + .16 * heat * heat, k), K.lerp(.46, .04 + .08 * heat * heat, k)).hot(Math.min(1, heat * heat * 1.3)); } }
+    static void q(Stage s, String m, Matrix4f at, net.minecraft.resources.ResourceLocation t, double heat, double glint) { Stage.Draw d = s.draw(m, at).skin(t).glint(glint).gloss(.22); { double k = Math.min(1, heat * 2.5); String of = t.getPath(); if (!of.endsWith("netherite.png")) { if (of.endsWith("leather.png")) d.tint(.40, .16, .07); else d.tint(.56, .56, .60); } else d.tint(K.lerp(.42, .88, k), K.lerp(.40, .26 + .16 * heat * heat, k), K.lerp(.46, .04 + .08 * heat * heat, k)).hot(Math.min(1, heat * heat * 1.3)); } }
 }

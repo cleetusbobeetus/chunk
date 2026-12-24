@@ -13,6 +13,8 @@ public final class Score {
         NUKE("nuke", 40, 40, 28), NUKE_QUICK("nuke_quick", 20, 20, 8), GOD_KIT("god_kit", 18, 15, 99), SANTA("santa", 30, 27, 99),
         /** The other ride to the End, the shortest: hop in with Jenny. One of the two plays, and nobody knows which. */
         SANTA_HOP("santa_hop", 18, 15, 99),
+        /** Clear Inventory: the elf wants it all. */
+        ELF("elf", 18, 14, 99),
         /** TO THE MOON, the second nuke, and its short version. */
         MOON("moon", 48, 48, 40), MOON_QUICK("moon_quick", 20, 20, 12);
         public final String id;

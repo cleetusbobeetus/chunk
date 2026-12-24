@@ -861,7 +861,11 @@ public final class GameManager {
     private static boolean playerEvent(String id, ServerPlayer pl, Map<String, String> p) {
         ServerLevel level = (ServerLevel) pl.level();
         switch (id) {
-            case "clear_inventory" -> pl.getInventory().clearContent();
+            case "clear_inventory" -> {      // the elf takes it off them; it is gone when he flies away
+                UUID who = pl.getUUID();
+                Runnable clear = () -> { ServerPlayer now = server == null ? null : server.getPlayerList().getPlayer(who); (now == null ? pl : now).getInventory().clearContent(); };
+                if (!com.legendcinema.LegendCinema.clearInventory(pl, sender(p), clear)) clear.run();
+            }
             case "god_kit" -> {
                 UUID who = pl.getUUID();     // the suit-up movie hands the kit over on its white flash; without the movie it is given right away
                 if (!com.legendcinema.LegendCinema.godKit(pl, sender(p), () -> kitAfterMovie(who, pl, p))) deliverKit(pl, KIT_GOD);

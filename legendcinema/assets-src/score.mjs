@@ -119,6 +119,8 @@ const slam = (F, b, { size = 1, body = 'impact/heavy_1', blast = 'made/huge_blas
   const d = 5 * (size - 1); if (suck) { const r = get(blast).map(c => resample(c, 1.3).slice(0, Math.round(suck * BEAT)).reverse()); F.s(r, b - .02, { on: 'end', db: -9 + d, rise: suck * .8, len: suck, fade: .02 }); }
   F.s(crack(), b, { db: -1 + d }).s(air(1 + size, 'air' + Math.round(b)), b, { on: 'start', db: -4 + d, wet: -12 }).s(body, b, { db: 2 + d, sp: .9, fx: [['sat', { drive: 5, mix: .4 }]], wet: -9, duck: duck ?? 5 + d, hold: .15, mark }).s(blast, b, { db: -4 + d, hp: 220, sp: 1.05, wet: -9, len: 3, fade: 2.5 }).s(blast, b, { db: -3 + d, sp: .82, wet: -10, len: tail ? 5 : 1.6, fade: tail ? 4 : 1 }).s(boom(hz, .8 + .45 * size), b, { db: -2 + d, on: 'start' }); if (tail) F.s('made/debris_shower_' + (1 + Math.round(b) % 6), b + .25, { on: 'start', db: -17 + d, len: 4, fade: 3 }); return F;
 };
+/** Candy Factory Legends' elf sounds (its pack A5), read when somebody needs them. */
+const ELF = new Proxy({}, { get: (o, n) => o[n] ??= toMono(readSound(path.join(HERE, 'voice/elf', n + '.ogg'))) });
 /** A pass-by: two layers, the deep one a little behind. */
 const whoosh = (F, b, d = -5, i = 1, o = {}) => F.s('air/whoosh_' + i, b, { on: 'top', db: d, wet: -14, ...o }).s('air/whoosh-slow_' + i, b + .06, { on: 'top', db: d - 5, sp: .7, ...o });
 /** Santa's bark: big dogs, one an octave down, a roar and a sub under them, thrown into the mountains. */
@@ -323,6 +325,26 @@ const MOVIES = {
     santaMoves(F); return F.done('santa');
   },
   /** The bomb itself, in the world, after the movie: 12 seconds that end the movie's riser. */
+  elf() {
+    // CLEAR INVENTORY (ElfMovie.java). One real sound to a hit, a breath of quiet before it. His small noises are Candy Factory Legends' own elf sounds.
+    const F = new Film(18, .5), S = song(P.elf.song), wee = (n, b, db = -6, sp = 1) => F.s([0, 1].map(() => Float64Array.from(ELF[n])), b, { bus: 'vo', on: 'start', db, sp, wet: -16 }), line = (t, b, o = {}) => say(F, t, b, { voice: 'af_bella', speed: .75, up: 1.34, db: 8, wet: -24, ...o });
+    F.play(S, P.elf.drop, 4, 0, 14, { cut: [[0, 500], [2, 900], [3.4, 3500], [3.95, 20000], [14, 20000]] }).level([[0, -5], [1.95, -5], [2.05, -30], [3.6, -30], [3.9, -30], [4, -2], [4.86, -2], [4.88, -24], [5, -2], [5.86, -2], [5.88, -24], [6, -2], [8.84, -3], [8.86, -22], [9, -2], [9.7, -5], [9.85, -28], [11.95, -28], [12.1, -5], [13.3, -6], [13.95, -14], [14, -60]]);
+    F.s('real/amb_winter_quiet_loop_1', 0, { on: 'start', db: -15, len: 18, loop: true, fade: 1.5 }); stamp(F, .32, -9); stamp(F, .62, -9);
+    F.s('air/whoosh-slow_2', 1.05, { on: 'top', db: -8, sp: 1.3 }).s('magic/fairy_1', .85, { on: 'start', db: -9, len: 1.2, fade: .6 }); wee('elf_hello_02', 1.3, -5); F.s('magic/sparkle_3', 1.5, { on: 'start', db: -14, len: .6 });
+    cut(F, 2, -7); swing(F, 2.18, -5, 1.1); line('Give me that!', 2.12);
+    const rip = (i, b, tear, clang, sp) => { cut(F, b - .5, -10); move(F, b - .42, -9); F.s('friction/rope_' + (1 + i), b - .4, { on: 'start', db: -9, len: .3, fade: .05 }); if (i) wee('elf_work_0' + (1 + i), b - .4, -8);
+      F.s(tear, b, { db: 1, wet: -14, duck: 5, hold: .15, mark: 'rip' }).s(clang, b, { db: 3, sp, wet: -9 }).s(boom(56, .5), b, { db: -3, on: 'start' }); swing(F, b + .16, -8, .95, i % 2 ? .4 : -.4); F.s('magic/sparkle_' + (1 + i), b + .4, { on: 'start', db: -13, len: .5 }); };
+    rip(0, 4, 'cut/tear-cloth_1', 'made/steel_clang_1', 1.05); rip(1, 5, 'cut/tear-cloth_3', 'made/steel_clang_3', .85); rip(2, 6, 'cut/tear-cloth_5', 'made/steel_clang_5', .95);
+    // upside down: three shakes, and what falls out
+    cut(F, 6.5, -10); wee('elf_work_01', 6.72, -8, .95); swing(F, 6.92, -3, .8); F.s('comic/slide-whistle_1', 6.62, { on: 'start', db: -12, len: .5, fade: .1 });
+    [7.5, 8, 8.5].forEach((b, i) => { F.s('impact/cloth_' + (2 + i), b - .15, { db: 0, sp: .8 }).s('comic/spring_' + (1 + i), b - .18, { on: 'start', db: -6, len: .4, mark: 'shake' }); wee(['elf_wow_01', 'elf_work_02', 'elf_wow_03'][i], b - .16, -9); [0, 1, 2].forEach(q => F.s(['impact/metal-tin_', 'impact/wood_', 'impact/crystal_'][q] + (1 + i), b + .22 + q * .09, { db: -8 - q * 2, pan: (q - 1) * .4 })); });
+    F.s('cut/pluck_2', 9, { db: 4, wet: -12, duck: 6, hold: .15, mark: 'boots' }).s('comic/bonk_2', 9, { db: 0 }).s(boom(60, .4), 9, { db: -4, on: 'start' }); F.s('real/body_fall_1', 9.25, { db: 2, mark: 'fall' }).s('made/snow_crunch_5', 9.25, { db: 2, sp: .6 }).s(boom(48, .6), 9.25, { db: -2, on: 'start' }); for (let i = 0; i < 6; i++) F.s('magic/sparkle_' + (1 + i), 9.3 + i * .09, { on: 'start', db: -13 + i, len: .4 });
+    cut(F, 9.9, -11); line("You don't need this!", 9.92);
+    cut(F, 12, -11); wee('elf_cheer', 12.1, -2); ring(F, 12, 13, -13, .25); F.s('comic/spring_5', 13.1, { on: 'start', db: -8, len: .35, sp: .8 });
+    F.s('comic/slide-whistle_2', 13.4, { on: 'start', db: -5, len: .6, fade: .08 }).s('air/whoosh_3', 13.45, { on: 'top', db: 2, wet: -8 }).s('real/firework_small_1', 13.42, { on: 'start', db: -10, len: .5 });
+    F.s('real/hand_bell_1', 14, { db: 3, sp: 1.7, wet: -5, len: 3, fade: 2, mark: 'gone' }).s('magic/shimmer_1', 14, { on: 'start', db: -10, len: 1.6, fade: 1 }); stamp(F, 14.25, -7); stamp(F, 14.6, -8);
+    F.s('stinger/fail_2', 14.75, { on: 'start', db: -5, wet: -10, len: 3, fade: .8 }).s('real/wind_rush_loop_1', 14.2, { on: 'start', db: -15, len: 4, rise: 1, fade: 1, loop: true }).s('crowd/laugh_3', 15.2, { on: 'start', db: -10, len: 2.8, rise: .2, fade: 1 }); move(F, 15, -11); return F.done('elf');
+  },
   blast() {
     const F = new Film(30); slam(F, 0, { size: 1.6, body: 'impact/explosion_2', blast: 'made/huge_blast_1', hz: 38, suck: 0, mark: 'blast' }); F.s(air(5, 'world', 8000, 500), 0, { on: 'start', db: 0, wet: -8 }).s(air(4, 'world2', 3000, 300), 1.6, { on: 'start', db: -7, rise: .6 }).s('made/huge_blast_2', .3, { db: -3, hp: 300, wet: -8, len: 6, fade: 5 }).s('made/huge_blast_5', 1.2, { db: -7, hp: 250, wet: -8, len: 6, fade: 5, pan: .3 }).s('real/thunder_close_1', 0, { db: 4, len: 8, fade: 6, wet: -8 }).s('made/huge_blast_4', .12, { db: 2, sp: .55, len: 12, fade: 9, wet: -10 }).s('made/huge_blast_6', .5, { db: -2, sp: .45, lp: 900, len: 16, fade: 12 }).s(boom(34, 4, 1.2), .05, { db: -1, on: 'start' }).s(boom(30, 5, .4), 1.6, { db: -9, on: 'start' });
     F.s('real/wind_rush_loop_1', .8, { on: 'start', db: -3, sp: .7, len: 9, rise: 1.6, fade: 6, loop: true }).s('real/thunder_rolling_1', 3, { on: 'start', db: -5, sp: .75, len: 20, fade: 12, wet: -10 }).s('real/thunder_rolling_2', 8, { on: 'start', db: -9, sp: .7, len: 18, fade: 12 }); for (let i = 0; i < 6; i++) F.s('made/debris_shower_' + (1 + i), 2 + i * 1.7, { on: 'start', db: -9 - i * 1.6, sp: .85, len: 5, fade: 3, pan: i % 2 ? .4 : -.4 }); 

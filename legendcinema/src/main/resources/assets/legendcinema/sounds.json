@@ -4,6 +4,7 @@
   "god_kit": {"sounds": [{"name": "legendcinema:god_kit", "preload": true}]},
   "santa": {"sounds": [{"name": "legendcinema:santa", "preload": true}]},
   "santa_hop": {"sounds": [{"name": "legendcinema:santa_hop", "preload": true}]},
+  "elf": {"sounds": [{"name": "legendcinema:elf", "preload": true}]},
   "blast": {"sounds": [{"name": "legendcinema:blast", "preload": true}]},
   "moon": {"sounds": [{"name": "legendcinema:moon", "preload": true}]},
   "moon_quick": {"sounds": [{"name": "legendcinema:moon_quick", "preload": true}]}

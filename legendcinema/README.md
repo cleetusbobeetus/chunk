@@ -10,14 +10,16 @@ RANDOM VOTE (JENNY MOD gets it with AnyChunk's jar), so nobody installs it by ha
 | `moon` | Nuke, the other one (half of them): the rocket man rides to the moon, hits the firmament and comes back down with the bomb | 48 beats, 20.6 s |
 | `moon_quick` | the same again within a short time | 20 beats, 8.6 s |
 | `god_kit` | God Kit: the suit-up; the kit is given on the white flash (beat 15) | 18 beats |
+| `elf` | Clear Inventory: an elf says "Give me that!", rips off helmet, chest, legs and boots, shakes the bag empty, "You don't need this!"; everything is gone at beat 14 | 18 beats, 7.7 s |
 | `santa` | Teleport to End: the volley, the long fall, the barks, Jenny's dance, Speedy's crush, the streamer drives, the dogfight, the drop; the player is moved at beat 77 | 82 beats |
 
-- **Preview:** `/cinema nuke|nuke_quick|moon|moon_quick|god_kit|santa [player]`, `/cinema stop`. Pictures only: no bomb, no kit, no End.
-- **For the games:** `LegendCinema.nuke / blast / cancel / godKit / santa`. Each says no when the player's game cannot show the movie; then the game does what it did before.
+- **Preview:** `/cinema nuke|nuke_quick|moon|moon_quick|god_kit|santa|elf [player]`, `/cinema stop`. Pictures only: no bomb, no kit, no End.
+- **For the games:** `LegendCinema.nuke / blast / cancel / godKit / santa / clearInventory`. Each says no when the player's game cannot show the movie; then the game does what it did before.
 - **Time:** 140 BPM, 1 beat = 0.42857 s. The picture follows the sound card's own clock. The plans are in `*Movie.java`, the sound plan in `assets-src/score.mjs`.
 - **Never** change a beat in only one of the two: the kick, the catch and every bark start within a few milliseconds of their picture.
 - **New jar for the games:** `gradlew remapJar`, copy `build/libs/legendcinema-fabric-*.jar` to each game's `libs/legendcinema-<version>.jar`, build the game.
   Build with no `--refresh-dependencies`: with JDK 21 it leaves a Minecraft jar without client classes in the shared cache (repair: `J:/anymob`, JDK 25, `gradlew compileJava --refresh-dependencies`).
 - **Sound:** `node assets-src/score.mjs [movie]`. The songs are in `assets-src/songs.json` (BioSim Engine's beat maker and Suno Pro songs from the owner's library).
   The streamer speaks in the studio's Zane voice (`assets-src/voice/zane`, made with `C:/lul-tools/scripts/voice`; owner: always). Speedy's lines are a stock voice (Kokoro, Apache-2.0) made louder and higher. It is nobody's cloned voice; keep it that way unless there is written permission.
-- **Tests:** `gradlew runClientGameTest` with FILM_SHOTS, FILM_RUN, FILM_EDGE or FILM_GAME (see `src/gametest`).
+- **The elf** is Candy Factory Legends' green elf worker (our own model), packed by `assets-src/pack_elf.py` (Blender) into `mesh/elf.elf`. He takes the armour the player really wears (iron when they wear none) and what is really in their bag.
+- **Tests:** `gradlew runClientGameTest` with FILM_SHOTS, FILM_RUN, FILM_EDGE, FILM_GAME or FILM_BAG (Clear Inventory on a real server) (see `src/gametest`).

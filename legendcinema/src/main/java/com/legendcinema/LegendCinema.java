@@ -62,7 +62,7 @@ public final class LegendCinema implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(e instanceof ServerPlayer p) || !watching(p) || src.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> d.register(Commands.literal("cinema").requires(c -> c.hasPermission(2))
                 .then(Commands.literal("stop").executes(c -> { int n = stopAll(); c.getSource().sendSuccess(() -> Component.literal(n + " movie(s) stopped"), false); return n; }))
-                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop")).then(preview("moon")).then(preview("moon_quick"))
+                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop")).then(preview("elf")).then(preview("moon")).then(preview("moon_quick"))
                 .then(Commands.literal("next").then(ride("hop")).then(ride("short")).then(nuke("moon")).then(nuke("classic")))));
         LOG.info("[LegendCinema] ready");
     }
@@ -101,6 +101,11 @@ public final class LegendCinema implements ModInitializer {
     public static boolean godKit(ServerPlayer p, String viewer, Runnable give) {
         if (!canWatch(p) || p.isDeadOrDying() || wearsKit(p) && seenLately(p, "god_kit") || queued(p, Score.Movie.GOD_KIT)) return false;
         return play(p, Score.Movie.GOD_KIT, viewer, p.position(), 0, give, true) != null;
+    }
+    /** Clear Inventory: the elf takes the armour off the player piece by piece and empties their bag. Everything is gone in the moment he flies off. @return false if the caller should clear it now */
+    public static boolean clearInventory(ServerPlayer p, String viewer, Runnable clear) {
+        if (!canWatch(p) || p.isDeadOrDying() || queued(p, Score.Movie.ELF)) return false;
+        return play(p, Score.Movie.ELF, viewer, p.position(), 0, clear, true) != null;
     }
     /** Santa's ride: the one with Speedy or the hop with Jenny, and nobody knows which. The player is moved under the last shot, so the loading screen is never seen. @return false if the caller should move them now */
     public static boolean santa(ServerPlayer p, String viewer, Runnable arrive) {
