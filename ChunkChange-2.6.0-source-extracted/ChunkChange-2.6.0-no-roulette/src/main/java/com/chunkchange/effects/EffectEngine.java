@@ -17,7 +17,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -201,8 +200,9 @@ public final class EffectEngine {
                 undo = null;
             }
         }
-        for (Iterator<CinematicEffect> it = ACTIVE.iterator(); it.hasNext(); ) {
-            CinematicEffect fx = it.next();
+        // a copy: a blast can kill the player and so start a new round, which ends every effect while we are still in here
+        for (CinematicEffect fx : new ArrayList<>(ACTIVE)) {
+            if (!ACTIVE.contains(fx)) continue;
             boolean alive;
             try {
                 alive = fx.tick(budget);
@@ -212,7 +212,7 @@ public final class EffectEngine {
                 alive = false;
             }
             if (!alive) {
-                it.remove();
+                if (!ACTIVE.remove(fx)) continue;
                 GameManager.feed("event", fx.typeId() + " #" + fx.strikeId() + " finished");
             }
         }
