@@ -247,11 +247,11 @@ const MOVIES = {
   nuke() {
     const F = new Film(40), S = song(P.nuke.song); F.play(S, P.nuke.drop, 8, 0, 39.9, { cut: [[0, 900], [6, 5200], [7.7, 9000], [7.95, 20000], [16.6, 20000], [17, 700], [21.5, 1600], [21.98, 20000], [35, 20000], [39.8, 500]] }).level([[0, -4], [7.4, -2], [7.5, -16], [7.98, -16], [8, 0], [16.5, 0], [17, -3], [21.6, -3], [21.7, -18], [21.98, -18], [22, 0], ...dive]);
     nukeEffects(F); nukeMoves(F); F.hit(S, 'riser', 8, -8).hit(S, 'drop', 8, -6).hit(S, 'fill', 12, -9).hit(S, 'fill3', 22, -6).hit(S, 'drop', 22, -6).hit(S, 'riser', 40, -4);
-    say(F, 'Chat! Chat, watch this!', 3.6); say(F, 'Boom!', 8.35, { db: 1 }); say(F, "Let's go!", 12.4); say(F, 'Watch this!', 19.4, { far: 5200 }); say(F, "Goal!", 22.7, { speed: .8, up: 1.2 }); say(F, 'Oh my God!', 30.2); zane(F, 'oh_no', 32.5); return F.done('nuke');
+    say(F, 'Chat! Chat, watch this!', 3.6); say(F, 'Boom!', 8.35, { db: 1 }); say(F, "Let's go!", 12.4); say(F, 'Watch this!', 19.4, { far: 5200 }); say(F, "Goal!", 22.7, { speed: .8, up: 1.2 }); say(F, 'Oh my God!', 30.2); zane(F, 'speed_no', 32.5); return F.done('nuke');
   },
   nuke_quick() {
     const F = new Film(20), S = song(P.nuke_quick.song); F.where = f => (f >= 5 && f < 9 ? f - 5 : f >= 24 ? f - 20 : null); F.play(S, P.nuke_quick.drop, 4, 0, 19.9, { cut: [[0, 2500], [2.9, 9000], [3, 20000], [15, 20000], [19.8, 500]] }).level([[0, -3], [2.7, -2], [2.8, -16], [2.98, -16], [3, 0], ...dive.map(([b, d]) => [b - 20, d])]);
-    nukeEffects(F); nukeMoves(F); F.hit(S, 'drop', 8, -6).hit(S, 'fill2', 24, -6).hit(S, 'riser', 40, -4); say(F, 'Again!', 5.4); say(F, 'Oh my God!', 30.2); zane(F, 'oh_no', 32.5); return F.done('nuke_quick');
+    nukeEffects(F); nukeMoves(F); F.hit(S, 'drop', 8, -6).hit(S, 'fill2', 24, -6).hit(S, 'riser', 40, -4); say(F, 'Again!', 5.4); say(F, 'Oh my God!', 30.2); zane(F, 'speed_no', 32.5); return F.done('nuke_quick');
   },
   god_kit() {
     const F = new Film(18, 1), S = song(P.god_kit.song); F.play(S, P.god_kit.drop, 4, 0, 19, { cut: [[0, 400], [3.4, 3500], [3.95, 20000], [18, 20000]] }).level([[0, -4], [3.4, -2], [3.6, -16], [3.98, -16], [4, 0], [11.3, 0], [11.5, -26], [11.98, -26], [12, 1], [15.5, 0], [17, -3], [18.7, -60]]);
