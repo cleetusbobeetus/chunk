@@ -62,13 +62,16 @@ public final class LegendCinema implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(e instanceof ServerPlayer p) || !watching(p) || src.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> d.register(Commands.literal("cinema").requires(c -> c.hasPermission(2))
                 .then(Commands.literal("stop").executes(c -> { int n = stopAll(); c.getSource().sendSuccess(() -> Component.literal(n + " movie(s) stopped"), false); return n; }))
-                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop"))
-                .then(Commands.literal("next").then(ride("hop")).then(ride("short")))));
+                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop")).then(preview("moon")).then(preview("moon_quick"))
+                .then(Commands.literal("next").then(ride("hop")).then(ride("short")).then(nuke("moon")).then(nuke("classic")))));
         LOG.info("[LegendCinema] ready");
     }
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> preview(String id) {
         return Commands.literal(id).executes(c -> preview(c.getSource().getPlayerOrException(), id)).then(Commands.argument("player", EntityArgument.player()).executes(c -> preview(EntityArgument.getPlayer(c, "player"), id)));
     }
+    /** "moon" or "classic": the next nuke is that one, once (/cinema next). Empty: nobody knows which. */
+    private static String nextNuke = "";
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> nuke(String which) { return Commands.literal(which).executes(c -> { nextNuke = which; c.getSource().sendSuccess(() -> Component.literal("the next nuke: " + which), false); return 1; }); }
     /** "hop" or "short": the next ride to the End is that one, once (/cinema next). Empty: nobody knows which. */
     private static String nextRide = "";
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> ride(String which) { return Commands.literal(which).executes(c -> { nextRide = which; c.getSource().sendSuccess(() -> Component.literal("the next ride to the End: " + which), false); return 1; }); }
@@ -105,10 +108,12 @@ public final class LegendCinema implements ModInitializer {
         boolean hop = nextRide.isEmpty() ? java.util.concurrent.ThreadLocalRandom.current().nextBoolean() : nextRide.equals("hop"); nextRide = "";
         return play(p, hop ? Score.Movie.SANTA_HOP : Score.Movie.SANTA, viewer, p.position(), 1, arrive, true) != null;
     }
-    /** The nuke. The caller follows {@link Show#age()} and does the damage itself at {@link #impactTick}. */
+    /** The nuke: one of two, and nobody knows which: Speedy's kick or TO THE MOON. The caller follows {@link Show#age()} and does the damage itself at {@link #impactTick}. */
     public static Show nuke(ServerPlayer p, String viewer, Vec3 target, int radius) {
         if (!canWatch(p) || p.isDeadOrDying()) return null;
-        return play(p, seenLately(p, "nuke") ? Score.Movie.NUKE_QUICK : Score.Movie.NUKE, viewer, target, radius, null, false);
+        boolean moon = nextNuke.isEmpty() ? java.util.concurrent.ThreadLocalRandom.current().nextBoolean() : nextNuke.equals("moon"); nextNuke = "";
+        if (moon && !ServerPlayNetworking.canSend(p, Net.Storm.TYPE)) moon = false;      // an older game does not know it yet
+        return play(p, moon ? seenLately(p, "moon") ? Score.Movie.MOON_QUICK : Score.Movie.MOON : seenLately(p, "nuke") ? Score.Movie.NUKE_QUICK : Score.Movie.NUKE, viewer, target, radius, null, false);
     }
     public static int impactTick(Show s) { return Score.ticks(s.movie.cue); }
     /** The nuke landed: ends its movie (the player can be hurt from now on) and shows the blast to everyone near. */
@@ -136,7 +141,7 @@ public final class LegendCinema implements ModInitializer {
         QUEUES.computeIfAbsent(p.getUUID(), k -> new ArrayDeque<>()).add(s);
         return s;
     }
-    private static void mark(Deque<Show> q, Show s) { QUEUES.forEach((id, x) -> { if (x == q) LAST.put(id + (s.movie == Score.Movie.NUKE_QUICK ? "nuke" : s.movie.id), now); }); }
+    private static void mark(Deque<Show> q, Show s) { QUEUES.forEach((id, x) -> { if (x == q) LAST.put(id + (s.movie == Score.Movie.NUKE_QUICK ? "nuke" : s.movie == Score.Movie.MOON_QUICK ? "moon" : s.movie.id), now); }); }
     private static void tell(UUID id) { ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(id); if (canWatch(p)) ServerPlayNetworking.send(p, new Net.Stop()); }
 
     private static void tick() {

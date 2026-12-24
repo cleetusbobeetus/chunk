@@ -43,7 +43,7 @@ public final class CineClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(c -> Meshes.start());
         // the server only sends movies to a game that says it can show them, so a card that cannot is simply never asked
         ClientPlayConnectionEvents.JOIN.register((h, s, c) -> { if (!Gfx.works()) return;
-            ClientPlayNetworking.registerReceiver(Net.Play.TYPE, (p, x) -> start(p)); ClientPlayNetworking.registerReceiver(Net.Stop.TYPE, (p, x) -> stop()); ClientPlayNetworking.registerReceiver(Net.Blast.TYPE, (p, x) -> { if (movie == Score.Movie.NUKE || movie == Score.Movie.NUKE_QUICK) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); });
+            ClientPlayNetworking.registerReceiver(Net.Play.TYPE, (p, x) -> start(p)); ClientPlayNetworking.registerReceiver(Net.Stop.TYPE, (p, x) -> stop()); ClientPlayNetworking.registerReceiver(Net.Blast.TYPE, (p, x) -> { if (movie != null && movie.world < 99) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); ClientPlayNetworking.registerReceiver(Net.Storm.TYPE, (p, x) -> { if (movie != null && movie.world < 99) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); });
         ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> c.execute(() -> { stop(); Blast.end(); }));
     }
     static ResourceLocation id(String p) { return ResourceLocation.fromNamespaceAndPath(LegendCinema.ID, p); }
@@ -69,7 +69,7 @@ public final class CineClient implements ClientModInitializer {
         Score.Movie m = Score.Movie.of(p.movie()); if (m == null) return; stop(); Minecraft mc = Minecraft.getInstance(); if (mc.player == null) return;
         Meshes.upload(true); movie = m; viewer = p.viewer(); at = new Vec3(p.x(), p.y(), p.z()); radius = p.radius(); t = 0; heard = -1; off = offMax = 0; asked = 0; held = 0; last = System.nanoTime() / 1e9; frames = 0; worst = total = 0; WorldShots.begin(at);
         if (mc.screen != null && !(mc.screen instanceof PauseScreen)) mc.setScreen(null);
-        mc.getMusicManager().stopPlaying(); away = m.santa() && p.radius() > 0; from = mc.level.dimension(); sound = play(m.id); LegendCinema.LOG.info("[LegendCinema] {} by a viewer: playing", m.id);
+        mc.getMusicManager().stopPlaying(); away = m.santa() && p.radius() > 0; from = mc.level.dimension(); Cues.load(m.moon() ? m.id : ""); sound = play(m.id); LegendCinema.LOG.info("[LegendCinema] {} by a viewer: playing", m.id);
     }
     public static void stop() {
         if (movie == null) return; costs(); if (sound != null) Minecraft.getInstance().getSoundManager().stop(sound); if (frames > 0) LegendCinema.LOG.info("[LegendCinema] {} ended at beat {}: {} frames, {} fps, longest {} ms, picture x{}, sound and picture {} ms apart (most {})", movie.id, String.format("%.1f", beat()), frames, Math.round(frames / Math.max(.001, total)), Math.round(worst * 1000), Gfx.quality, asked == 0 ? "-" : Math.round(off / asked * 1000), Math.round(offMax * 1000));
@@ -102,7 +102,7 @@ public final class CineClient implements ClientModInitializer {
     /** True while our picture hides the whole world: then the game need not draw it. Not after a teleport: the new place must load. */
     public static boolean covered() { return movie != null && !(Minecraft.getInstance().screen instanceof PauseScreen) && beat() < Math.min(movie.world, movie.cue) - 2; }
     private static boolean outside() { return movie != null && beat() >= movie.world; }
-    public static double[] worldCamera(float partial) { return outside() ? WorldShots.camera(film(), partial) : null; }
+    public static double[] worldCamera(float partial) { return !outside() ? null : movie.moon() ? MoonShots.camera(film(), partial) : WorldShots.camera(film(), partial); }
     public static float worldFov() { return outside() ? (float) WorldShots.fov : 0; }
     public static double[] quake() { return movie == null ? Blast.quake() : null; }
 
@@ -110,7 +110,7 @@ public final class CineClient implements ClientModInitializer {
     public static void world() {
         if (worldView == null) return; boolean shots = outside(); if (!shots && !Blast.on()) return; Vec3 c = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         fx.reset(shots ? beat() * Score.BEAT : Blast.age()); fx.givenView = worldView; fx.givenProj = worldProj; fx.cam.set(0, 0, 0); Matrix4f v = worldView; fx.right.set(v.m00(), v.m10(), v.m20()); fx.up.set(v.m01(), v.m11(), v.m21()); fx.fwd.set(-v.m02(), -v.m12(), -v.m22());
-        if (shots) WorldShots.effects(fx, film(), c); if (Blast.on()) Blast.effects(fx, c); Gfx.inWorld(fx);
+        if (shots) { if (movie.moon()) MoonShots.effects(fx, film(), c); else WorldShots.effects(fx, film(), c); } if (Blast.on()) Blast.effects(fx, c); Gfx.inWorld(fx);
     }
 
     /** Over everything else on the screen. */
@@ -118,12 +118,12 @@ public final class CineClient implements ClientModInitializer {
         Minecraft mc = Minecraft.getInstance(); if (mc.player == null) return; GuiGraphics g = new GuiGraphics(mc, gui); int w = g.guiWidth(), h = g.guiHeight();
         if (movie == null) { double f = Blast.flash(); if (f > .004) { gui.nextStratum(); g.fill(0, 0, w, h, (int) (Math.min(1, f) * 255) << 24 | 0xFFF6E4); } return; }
         if (mc.screen instanceof PauseScreen) return;
-        double b = beat(), f = film(); long built = System.nanoTime(); stage.reset(b * Score.BEAT); GpuTextureView v; float alpha = 1;
-        if (outside()) { WorldShots.look(stage, f); v = Gfx.lens(stage); }
-        else { switch (movie) { case NUKE, NUKE_QUICK -> NukeMovie.shoot(stage, f); case GOD_KIT -> KitMovie.shoot(stage, b); case SANTA -> SantaMovie.shoot(stage, b); case SANTA_HOP -> SantaHop.shoot(stage, b); } if (movie.world > 90) alpha = (float) (1 - K.ease(movie.beats - 1.1, movie.beats - .05, b)); stage.aim(); if (TIME) org.lwjgl.opengl.GL11.glFinish(); long t0 = System.nanoTime(); v = Gfx.picture(stage); long t1 = System.nanoTime(); if (TIME) { org.lwjgl.opengl.GL11.glFinish(); long t2 = System.nanoTime(); cost((int) b, (t0 - built) / 1e6, (t1 - t0) / 1e6, (t2 - t0) / 1e6); } }
+        double b = beat(), f = film(); long built = System.nanoTime(); stage.reset(b * Score.BEAT); Cues.at(b * Score.BEAT); GpuTextureView v; float alpha = 1;
+        if (outside()) { if (movie.moon()) MoonShots.look(stage, f); else WorldShots.look(stage, f); v = Gfx.lens(stage); }
+        else { switch (movie) { case NUKE, NUKE_QUICK -> NukeMovie.shoot(stage, f); case MOON, MOON_QUICK -> MoonMovie.shoot(stage, f); case GOD_KIT -> KitMovie.shoot(stage, b); case SANTA -> SantaMovie.shoot(stage, b); case SANTA_HOP -> SantaHop.shoot(stage, b); } if (movie.moon()) stage.shake(1.6 * Cues.get(Cues.HIT)); if (movie.world > 90) alpha = (float) (1 - K.ease(movie.beats - 1.1, movie.beats - .05, b)); stage.aim(); if (TIME) org.lwjgl.opengl.GL11.glFinish(); long t0 = System.nanoTime(); v = Gfx.picture(stage); long t1 = System.nanoTime(); if (TIME) { org.lwjgl.opengl.GL11.glFinish(); long t2 = System.nanoTime(); cost((int) b, (t0 - built) / 1e6, (t1 - t0) / 1e6, (t2 - t0) / 1e6); } }
         gui.nextStratum(); gui.submitBlitToCurrentLayer(new BlitRenderState(alpha < 1 ? RenderPipelines.GUI_TEXTURED : RenderPipelines.GUI_OPAQUE_TEXTURED_BACKGROUND, TextureSetup.singleTexture(v), new Matrix3x2f(), 0, 0, w, h, 0, 1, 1, 0, (int) (alpha * 255) << 24 | 0xFFFFFF, null));
         gui.nextStratum(); double bars = .055 * h * K.ease(0, .8, b) * alpha; int k = (int) Math.round(bars); if (k > 0) { g.fill(0, 0, w, k, 0xFF000000); g.fill(0, h - k, w, h, 0xFF000000); }
-        switch (movie) { case NUKE, NUKE_QUICK -> NukeMovie.words(g, movie, b, f, viewer); case GOD_KIT -> KitMovie.words(g, b, viewer); case SANTA -> SantaMovie.words(g, b, viewer); case SANTA_HOP -> SantaHop.words(g, b, viewer); }
+        switch (movie) { case NUKE, NUKE_QUICK -> NukeMovie.words(g, movie, b, f, viewer); case MOON, MOON_QUICK -> MoonMovie.words(g, movie, b, f, viewer); case GOD_KIT -> KitMovie.words(g, b, viewer); case SANTA -> SantaMovie.words(g, b, viewer); case SANTA_HOP -> SantaHop.words(g, b, viewer); }
     }
 
     /** -Dlegendcinema.time=true: what a picture costs, per beat (scene, sending it, until the card is done), in ms. */

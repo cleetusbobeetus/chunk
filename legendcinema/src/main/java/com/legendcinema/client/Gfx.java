@@ -47,6 +47,7 @@ final class Gfx {
     private static RenderPipeline.Builder full(String name) { return base(name).withVertexShader(ResourceLocation.withDefaultNamespace("core/screenquad")).withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false); }
     private static final RenderPipeline LIT = lit("lit", MESH).build(), LIT_SKIN = lit("lit_skin", SKIN).withShaderDefine("TEXTURED").withSampler("Skin").build(), EARTH = lit("earth", MESH).withShaderDefine("EARTH").build(),
             GLASS = lit("glass", MESH).withShaderDefine("GLASS").withDepthWrite(false).withBlend(new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE_MINUS_SRC_ALPHA, SourceFactor.ZERO, DestFactor.ONE)).build(),
+            FIRM = lit("firmament", MESH).withShaderDefine("FIRM").withDepthWrite(false).withBlend(new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE_MINUS_SRC_ALPHA, SourceFactor.ZERO, DestFactor.ONE)).build(),
             SHADOW = base("shadow").withVertexShader(id("core/lit")).withFragmentShader(id("core/shadow")).withShaderDefine("SHADOW").withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER).withVertexFormat(MESH, VertexFormat.Mode.TRIANGLES).withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST).withDepthWrite(true).withDepthBias(1.5f, 2f).build(),
             SHADOW_SKIN = base("shadow_skin").withVertexShader(id("core/lit")).withFragmentShader(id("core/shadow")).withShaderDefine("SHADOW").withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER).withVertexFormat(SKIN, VertexFormat.Mode.TRIANGLES).withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST).withDepthWrite(true).withDepthBias(1.5f, 2f).build(),
             SKY = full("sky").withFragmentShader(id("core/sky")).build(),
@@ -55,7 +56,7 @@ final class Gfx {
             BRIGHT = full("bright").withFragmentShader(id("core/bright")).withSampler("Src").build(), HALF = full("half").withFragmentShader(id("core/bright")).withShaderDefine("PLAIN").withSampler("Src").build(),
             BLUR_X = full("blur_x").withFragmentShader(id("core/blur")).withShaderDefine("ACROSS").withSampler("Src").build(), BLUR_Y = full("blur_y").withFragmentShader(id("core/blur")).withSampler("Src").build(),
             POST = full("post").withFragmentShader(id("core/post")).withSampler("Src").withSampler("BloomA").withSampler("BloomB").build();
-    private static final RenderPipeline[] ALL = {LIT, LIT_SKIN, EARTH, GLASS, SHADOW, SHADOW_SKIN, SKY, SMOKE, LIGHT, BRIGHT, HALF, BLUR_X, BLUR_Y, POST};
+    private static final RenderPipeline[] ALL = {LIT, LIT_SKIN, EARTH, GLASS, FIRM, SHADOW, SHADOW_SKIN, SKY, SMOKE, LIGHT, BRIGHT, HALF, BLUR_X, BLUR_Y, POST};
 
     /** A picture in the graphics card. */
     private static final class Tex {
@@ -150,7 +151,8 @@ final class Gfx {
         try (RenderPass r = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "cinema scene", c, own ? OptionalInt.of(0) : OptionalInt.empty(), z, own ? OptionalDouble.of(1) : OptionalDouble.empty())) {
             if (own) { r.setPipeline(SKY); r.setUniform("Cine", u); r.draw(0, 3); }
             RenderPipeline[] P = {LIT, LIT_SKIN, EARTH};
-            for (int k = 0; k < 3; k++) { boolean set = false; for (int i = 0; i < tr.length; i++) { Stage.Draw d = s.draws.get(i); int kind = d.earth ? 2 : d.skin != null ? 1 : 0; if (d.glass || kind != k) continue; if (!set) { set = true; r.setPipeline(P[k]); r.setUniform("Cine", u); r.bindSampler("ShadowMap", shadowD.v); } if (k == 1) r.bindSampler("Skin", skins.get(i)); one(r, d, tr[i]); } }
+            for (int k = 0; k < 3; k++) { boolean set = false; for (int i = 0; i < tr.length; i++) { Stage.Draw d = s.draws.get(i); int kind = d.earth ? 2 : d.skin != null ? 1 : 0; if (d.glass || d.firm || kind != k) continue; if (!set) { set = true; r.setPipeline(P[k]); r.setUniform("Cine", u); r.bindSampler("ShadowMap", shadowD.v); } if (k == 1) r.bindSampler("Skin", skins.get(i)); one(r, d, tr[i]); } }
+            { boolean set = false; for (int i = 0; i < tr.length; i++) if (s.draws.get(i).firm) { if (!set) { set = true; r.setPipeline(FIRM); r.setUniform("Cine", u); r.bindSampler("ShadowMap", shadowD.v); } one(r, s.draws.get(i), tr[i]); } }
             for (int k = 0; k < 2; k++) { int from = k == 0 ? 0 : split[0], num = (k == 0 ? split[0] : split[1] - split[0]); if (num <= 0) continue; r.setPipeline(k == 0 ? SMOKE : LIGHT); r.setUniform("Cine", u); r.setVertexBuffer(0, quads[turn]); r.setIndexBuffer(qi, seq.type()); r.drawIndexed(0, from * 6, num * 6, 1); }
             boolean set = false; for (int i = 0; i < tr.length; i++) if (s.draws.get(i).glass) { if (!set) { set = true; r.setPipeline(GLASS); r.setUniform("Cine", u); r.bindSampler("ShadowMap", shadowD.v); } one(r, s.draws.get(i), tr[i]); }
         }

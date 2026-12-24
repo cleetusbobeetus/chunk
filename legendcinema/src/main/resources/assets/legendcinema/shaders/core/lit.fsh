@@ -27,6 +27,41 @@ float land(vec3 d) {
     return s + (fbm3(d * 5.0) - 0.5) * 0.75;
 }
 #endif
+#ifdef FIRM
+// THE FIRMAMENT: a dome of old glass with a star map set in gold, and the waters above it. The water is HydroEngine's (its noise with a slope,
+// its three waves and its foam lace, from water.fsh), seen from below through the glass; a blow runs through it in rings.
+// ColorModulator: how far it is cracked (m), how far it shows (m), glimmer; a: seconds since the blow
+vec3 noised(vec2 p) {
+    vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+    float a = hash2(i), b = hash2(i + vec2(1, 0)), c = hash2(i + vec2(0, 1)), d = hash2(i + vec2(1, 1));
+    return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y, du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx));
+}
+vec2 waves(vec2 p, float t) { vec2 s = noised(p * 0.75 + vec2(t * 0.16, t * 0.11)).yz * 0.050; s += noised(p * 1.7 + vec2(-t * 0.24, t * 0.19)).yz * 0.042; s += noised(mat2(0.8, 0.6, -0.6, 0.8) * p * 3.9 + vec2(t * 0.42, -t * 0.35)).yz * 0.026; return s; }
+float lace(vec2 p, float t) { float a = noised(p * 6.0 + vec2(t * 0.4, -t * 0.3)).x, b = noised(p * 14.0 - vec2(t * 0.5, t * 0.6)).x, c = noised(p * 31.0 + t).x; return (1.0 - abs(a * 2.0 - 1.0)) * 0.42 + (1.0 - abs(b * 2.0 - 1.0)) * 0.36 + c * 0.22; }
+vec2 rnd2(vec2 i) { return vec2(hash2(i), hash2(i + 41.7)); }
+float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
+void main() {
+    float cracked = ColorModulator.r, shows = ColorModulator.g, glim = ColorModulator.b, age = ColorModulator.a, t = CamPos.w; vec2 p = vLocal.xz; float r = length(p), px = max(length(fwidth(p)), 0.002); vec3 V = normalize(CamPos.xyz - vWorld); bool above = dot(normalize(vNormal), V) < 0.0;
+    float front = shows, on = smoothstep(front, front - 2.0 - front * 0.18, r), rim = exp(-abs(r - front) / (0.35 + front * 0.03)) * step(0.01, front);
+    // the blow, running out through the water in rings
+    float w = age * 17.0, ring = age > 0.0 ? sin((r - w) * 1.5) * exp(-pow((r - w * 0.72) / (4.0 + age * 5.0), 2.0)) * exp(-age * 0.55) : 0.0; vec2 dir = p / max(r, 0.01);
+    vec2 sl = waves(p * 0.55, t) * 1.7 + dir * ring * 0.42; vec3 N = normalize(vec3(sl.x, above ? 1.0 : -1.0, sl.y)); float nv = clamp(dot(N, V), 0.0, 1.0), fres = 0.04 + 0.96 * pow(1.0 - nv, 4.0);
+    // light on three depths of moving water behind the glass
+    vec2 ray = -V.xz / max(abs(V.y), 0.12); float fade = 1.0 / (1.0 + px * 7.0), c1 = 0.0; for (int k = 0; k < 3; k++) { float d = 1.2 + float(k) * 3.4; vec2 q = p + ray * d + sl * d * 1.6; float a = noised(q * 0.55 + t * 0.10).x, b = noised(q * 0.62 - t * 0.13 + 7.0).x; c1 += pow(1.0 - abs(a - b), 9.0) * (0.55 - 0.13 * float(k)); }
+    float deep = noised((p + ray * 20.0) * 0.045 + t * 0.03).x; vec3 water = mix(vec3(0.005, 0.035, 0.10), vec3(0.015, 0.16, 0.26), deep) + vec3(0.10, 0.52, 0.66) * c1 * (0.35 + 0.65 * fade) * 0.55; water += vec3(0.5, 0.8, 0.9) * max(ring, 0.0) * 0.5;
+    // the star map: circles, lines from the middle, stars joined up
+    float gold = 0.0, an = atan(p.y, p.x); for (int k = 1; k < 7; k++) { float R = 5.5 * pow(1.9, float(k)) - 4.0; gold = max(gold, smoothstep(0.05 + R * 0.0012 + px, 0.0, abs(r - R) - 0.03)); }
+    float sp = abs(fract(an / 6.2831853 * 12.0) - 0.5) * 2.0; gold = max(gold, smoothstep(px * 1.2 + 0.05, 0.0, (1.0 - sp) * 0.2618 * r - 0.02) * step(6.45, r) * 0.7); float tick = abs(fract(an / 6.2831853 * 72.0) - 0.5) * 2.0; gold = max(gold, smoothstep(px + 0.05, 0.0, (1.0 - tick) * 0.0436 * r) * step(abs(r - 15.0), 0.75));
+    float cell = r < 60.0 ? 7.0 : 26.0; vec2 g = floor(p / cell); float star = 0.0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 i = g + vec2(x, y), a = (i + 0.15 + 0.7 * rnd2(i)) * cell, j = i + (hash2(i + 9.3) > 0.5 ? vec2(1, 0) : vec2(0, 1)), b = (j + 0.15 + 0.7 * rnd2(j)) * cell; if (hash2(i + 3.1) > 0.34) gold = max(gold, smoothstep(px * 1.2 + 0.04, 0.0, seg(p, a, b) - 0.012) * 0.75); float e = length(p - a), s4 = abs(p.x - a.x) * abs(p.y - a.y); star += smoothstep(0.20 + px, 0.05, e) + exp(-e * 2.2 / cell * 7.0) * 0.30 + smoothstep(0.02, 0.0, s4) * smoothstep(0.9, 0.0, e) * 0.6; }
+    // broken: a web of cracks round the blow
+    float cr = 0.0; if (cracked > 0.0 && r < cracked * 1.4) { vec2 u = vec2(an / 6.2831853 * 14.0, log(r + 0.35) * 3.6); vec2 ui = floor(u), uf = fract(u); float m1 = 9.0, m2 = 9.0; vec2 n1 = vec2(0); for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 o = vec2(x, y), id = vec2(mod(ui.x + o.x + 14.0, 14.0), ui.y + o.y); vec2 q = o + 0.1 + 0.8 * rnd2(id) - uf; float dd = dot(q, q); if (dd < m1) { m2 = m1; m1 = dd; n1 = id; } else if (dd < m2) m2 = dd; }
+        float edge = (sqrt(m2) - sqrt(m1)) * (r + 0.35) * 0.30, reach = cracked * (0.55 + 0.75 * hash2(vec2(floor(u.x), 5.0))); cr = smoothstep(0.007 + px * 1.1 + 0.006 * r, 0.0, edge) * (above ? 0.6 : 1.0) * smoothstep(reach, reach * 0.7, r); water = mix(water, vec3(0.55, 0.85, 0.95) * (0.3 + 0.7 * hash2(n1)), 0.30 * smoothstep(reach * 0.6, 0.0, r)); }
+    vec3 H = normalize(SunDir.xyz * vec3(1, sign(V.y) * sign(SunDir.y), 1) + V); float spec = pow(max(dot(N, H), 0.0), 220.0) * 2.5; vec3 au = vec3(1.0, 0.66, 0.22);
+    vec3 col = water + vec3(0.16, 0.30, 0.42) * fres + au * gold * (0.42 + 0.5 * glim) + vec3(1.0, 0.80, 0.45) * star * 0.8 + spec + vec3(0.92, 0.98, 1.0) * cr * 2.4 + vec3(0.5, 0.85, 1.0) * rim * 2.2; col += vec3(0.7, 0.95, 1.0) * exp(-r * 0.5) * exp(-age * 1.4) * step(0.0001, age) * 3.0;
+    float body = above ? 0.16 + 0.35 * fres : 0.62 + 0.30 * fres, al = on * clamp(body + gold * 0.8 + star * 0.6 + cr + max(ring, 0.0) * 0.3, 0.0, 0.97); al = max(al, clamp(rim * 0.9, 0.0, 1.0)); al = max(al, glim * 0.10 * (fres * 4.0 + c1) * step(0.001, glim)); al *= smoothstep(560.0, 380.0, r);
+    fragColor = vec4(tone(col), al);
+}
+#else
 void main() {
     vec4 c = vColor;
 #ifdef TEXTURED
@@ -61,3 +96,4 @@ void main() {
     fragColor = vec4(tone(col), clamp(glow, 0.0, 1.0));
 #endif
 }
+#endif

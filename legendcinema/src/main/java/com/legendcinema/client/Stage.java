@@ -11,7 +11,7 @@ import java.util.List;
 /** Everything one picture needs: where the camera is, the light, the models, the particles. A movie fills it anew for every frame. */
 final class Stage {
     static final class Draw {
-        final String mesh; final Matrix4f m; ResourceLocation skin; float r = 1, g = 1, b = 1, hot, glow, glint, gloss, hop; boolean shadow = true, glass, earth;
+        final String mesh; final Matrix4f m; ResourceLocation skin; float r = 1, g = 1, b = 1, hot, glow, glint, gloss, hop; boolean shadow = true, glass, earth, firm;
         Draw(String mesh, Matrix4fc m) { this.mesh = mesh; this.m = new Matrix4f(m); }
         Draw tint(double r, double g, double b) { this.r = (float) r; this.g = (float) g; this.b = (float) b; return this; }
         /** glowing hot in the tint colour, 0..1 */
@@ -23,6 +23,8 @@ final class Stage {
         Draw skin(ResourceLocation s) { skin = s; return this; }
         Draw noShadow() { shadow = false; return this; }
         Draw glass() { glass = true; shadow = false; return this; }
+        /** The dome over the world: seconds since it was hit, how far it is cracked and how far it shows (m), how much it glimmers. */
+        Draw firm(double age, double cracks, double shows, double glimmer) { firm = true; shadow = false; return tint(cracks, shows, glimmer).hot(age); }
         Draw earth() { earth = true; shadow = false; return this; }
     }
     static final int SMOKE = 0, GLOW = 1, SPARK = 2, RING = 3, FLAME = 4, SNOW = 5, BEAM = 6, SOLID = 7, FIREBALL = 8;

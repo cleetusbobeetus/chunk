@@ -29,7 +29,15 @@ public final class Net {
                 b -> new Blast(b.readDouble(), b.readDouble(), b.readDouble(), b.readVarInt()));
         @Override public Type<Blast> type() { return TYPE; }
     }
+    /** A game that can receive this one knows TO THE MOON. For now it is an ordinary blast. */
+    public record Storm(double x, double y, double z, int radius) implements CustomPacketPayload {
+        public static final Type<Storm> TYPE = new Type<>(id("storm"));
+        public static final StreamCodec<FriendlyByteBuf, Storm> CODEC = StreamCodec.of((b, p) -> { b.writeDouble(p.x); b.writeDouble(p.y); b.writeDouble(p.z); b.writeVarInt(p.radius); },
+                b -> new Storm(b.readDouble(), b.readDouble(), b.readDouble(), b.readVarInt()));
+        @Override public Type<Storm> type() { return TYPE; }
+    }
     static void register() {
+        PayloadTypeRegistry.playS2C().register(Storm.TYPE, Storm.CODEC);
         PayloadTypeRegistry.playS2C().register(Play.TYPE, Play.CODEC);
         PayloadTypeRegistry.playS2C().register(Stop.TYPE, Stop.CODEC);
         PayloadTypeRegistry.playS2C().register(Blast.TYPE, Blast.CODEC);

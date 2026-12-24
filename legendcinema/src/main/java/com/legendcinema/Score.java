@@ -12,13 +12,16 @@ public final class Score {
     public enum Movie {
         NUKE("nuke", 40, 40, 28), NUKE_QUICK("nuke_quick", 20, 20, 8), GOD_KIT("god_kit", 18, 15, 99), SANTA("santa", 30, 27, 99),
         /** The other ride to the End, the shortest: hop in with Jenny. One of the two plays, and nobody knows which. */
-        SANTA_HOP("santa_hop", 18, 15, 99);
+        SANTA_HOP("santa_hop", 18, 15, 99),
+        /** TO THE MOON, the second nuke, and its short version. */
+        MOON("moon", 48, 48, 40), MOON_QUICK("moon_quick", 20, 20, 12);
         public final String id;
         public final double beats, cue, world;
         Movie(String id, double beats, double cue, double world) { this.id = id; this.beats = beats; this.cue = cue; this.world = world; }
         /** The quick nuke is the full one with the middle cut out: its beat -> the beat of the full movie. */
-        public double film(double b) { return this == NUKE_QUICK ? (b < 4 ? b + 5 : b + 20) : this == SANTA ? cut(b) : b; }
+        public double film(double b) { return this == NUKE_QUICK ? (b < 4 ? b + 5 : b + 20) : this == MOON_QUICK ? (b < 6 ? b + 8 : b < 10 ? b + 18 : b < 12 ? b + 22 : b + 28) : this == SANTA ? cut(b) : b; }
         public boolean santa() { return this == SANTA || this == SANTA_HOP; }
+        public boolean moon() { return this == MOON || this == MOON_QUICK; }
         public static Movie of(String id) { for (Movie m : values()) if (m.id.equals(id)) return m; return null; }
     }
     /** Santa's ride: {from this beat of the movie, plays this beat of its scenes}. The soundtrack has the same list. */

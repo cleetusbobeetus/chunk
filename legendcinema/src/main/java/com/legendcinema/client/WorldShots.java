@@ -20,10 +20,10 @@ final class WorldShots {
     static double fov = 60; private static Vec3 T = Vec3.ZERO, S = Vec3.ZERO, low, out = new Vec3(0, 0, 1);
 
     static void begin(Vec3 target) {
-        T = target; low = null; Entity p = Minecraft.getInstance().player; Vec3 d = target.subtract(p.position()).multiply(1, 0, 1); if (d.length() < 3) d = p.getLookAngle().multiply(1, 0, 1); if (d.length() < .01) d = new Vec3(0, 0, 1); out = d.normalize(); S = T.add(out.scale(150)).add(0, 150, 0);
+        T = target; low = null; Entity p = Minecraft.getInstance().player; Vec3 d = target.subtract(p.position()).multiply(1, 0, 1); if (d.length() < 3) d = p.getLookAngle().multiply(1, 0, 1); if (d.length() < .01) d = new Vec3(0, 0, 1); out = d.normalize(); MoonShots.begin(T, out); S = T.add(out.scale(150)).add(0, 150, 0);
     }
     private static Vec3 ball(double b) { double u = Math.pow(ramp(28, 40, b), 1.12); return S.lerp(T, u); }
-    private static Vec3 clear(Level l, Entity e, Vec3 from, Vec3 to) { HitResult h = l.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, e)); if (h.getType() == HitResult.Type.MISS) return to; Vec3 d = to.subtract(from); double k = Math.max(.15, h.getLocation().distanceTo(from) - .35) / d.length(); return from.add(d.scale(k)); }
+    static Vec3 clear(Level l, Entity e, Vec3 from, Vec3 to) { HitResult h = l.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, e)); if (h.getType() == HitResult.Type.MISS) return to; Vec3 d = to.subtract(from); double k = Math.max(.15, h.getLocation().distanceTo(from) - .35) / d.length(); return from.add(d.scale(k)); }
 
     static double[] camera(double b, float partial) {
         Minecraft mc = Minecraft.getInstance(); Entity e = mc.player; Level l = mc.level; Vec3 p = e.getPosition(partial), pos, look; double t = b * Score.BEAT;
@@ -38,7 +38,7 @@ final class WorldShots {
         double k = b < 32 ? .5 : b < 36 ? .9 : .8 + 2.4 * (b - 36) / 4; Vec3 d = look.subtract(pos).normalize();
         return new double[]{pos.x, pos.y, pos.z, Mth.wrapDegrees(Math.atan2(-d.x, d.z) / D + k * .6 * Math.sin(t * 61)), Mth.clamp(-Math.asin(Mth.clamp(d.y, -1, 1)) / D + k * .6 * Math.sin(t * 73), -89.9, 89.9)};
     }
-    private static Vec3 rot(Vec3 v, double a) { double c = Math.cos(a), s = Math.sin(a); return new Vec3(v.x * c - v.z * s, v.y, v.x * s + v.z * c); }
+    static Vec3 rot(Vec3 v, double a) { double c = Math.cos(a), s = Math.sin(a); return new Vec3(v.x * c - v.z * s, v.y, v.x * s + v.z * c); }
 
     static void daylight(Stage s) { Level l = Minecraft.getInstance().level; double k = l.dimensionType().hasSkyLight() ? clamp(Math.cos(l.getSunAngle(1)) * 2 + .35) : .5; s.sun(.4, .8, .35); s.sunCol.set(2.2f, 2.0f, 1.7f).mul((float) (.25 + .75 * k)); s.sky.set(.42f, .5f, .62f).mul((float) (.3 + .7 * k)); }
     static void effects(Stage s, double b, Vec3 c) {
