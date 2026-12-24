@@ -1,5 +1,6 @@
 package com.chunkchange;
 
+import com.chunkchange.game.Jails;
 import com.chunkchange.game.RestoreJournal;
 import com.chunkchange.game.Snapshots;
 import com.google.gson.Gson;
@@ -58,21 +59,6 @@ public final class ChunkChangeManager {
     // ---- cooldowns ----
     private static final Cooldowns cooldowns = new Cooldowns();
     private static long tickCounter = 0;
-
-    // ---- jail state ----
-    private static final class Jail {
-        final ServerLevel level;
-        final BlockPos center;
-        String jailer;
-        int ticks;
-        String journalId = "";
-        final Map<BlockPos, BlockState> saved = new LinkedHashMap<>();
-        Jail(ServerLevel level, BlockPos center, String jailer, int ticks) {
-            this.level = level; this.center = center; this.jailer = jailer; this.ticks = ticks;
-        }
-    }
-    private static final Map<UUID, Jail> jails = new HashMap<>();
-    private static final Set<BlockPos> jailProtected = new HashSet<>();
 
     // ---- chunk jobs (spread over ticks so the server never freezes) ----
     /** A unit of chunk work processed a little at a time inside the per-tick budget. */
@@ -178,7 +164,7 @@ public final class ChunkChangeManager {
                             pos.set(cx * 16 + x, wy, cz * 16 + z);
                             if (!keep.isEmpty() && keep.contains(pos)) continue;          // target's space
                             if (!players.isEmpty() && players.contains(pos)) continue;    // anyone in the chunk
-                            if (!jailProtected.isEmpty() && jailProtected.contains(pos)) continue; // cages/prisons
+                            if (Jails.isProtected(level, pos)) continue; // cages/prisons
                             if (connect) {
                                 BlockState fixed = Block.updateFromNeighbourShapes(newState, level, pos);
                                 level.setBlock(pos, fixed, 2);
@@ -223,9 +209,9 @@ public final class ChunkChangeManager {
                     for (int z = 0; z < 16; z++) {
                         for (int x = 0; x < 16; x++) {
                             BlockState st = section.getBlockState(x, ly, z);
-                            if (st.isAir() || untouchable(st) || st.is(Blocks.BEDROCK) || st.hasBlockEntity()) continue;
+                            if (st.isAir() || untouchable(st) || st.is(Blocks.BEDROCK) || st.is(Blocks.LAVA) || st.is(Blocks.COBWEB) || st.hasBlockEntity()) continue;
                             BlockPos pos = new BlockPos(cx * 16 + x, wy, cz * 16 + z);
-                            if (players.contains(pos) || jailProtected.contains(pos)) continue;
+                            if (players.contains(pos) || Jails.isProtected(level, pos)) continue;
                             positions.add(pos);
                             states.add(st);
                         }
@@ -270,7 +256,7 @@ public final class ChunkChangeManager {
                         BlockState want = saved[(y << 8) | (z << 4) | x];
                         if (section.getBlockState(x, y, z) == want) continue;
                         pos.set(cx * 16 + x, baseY + y, cz * 16 + z);
-                        if (players.contains(pos) || jailProtected.contains(pos)) continue;
+                        if (players.contains(pos) || Jails.isProtected(level, pos)) continue;
                         level.setBlock(pos, want, 2);
                     }
             return next >= sectionOrder.size();
@@ -588,124 +574,35 @@ public final class ChunkChangeManager {
     //  jail
     // =====================================================================
 
-    public static boolean isJailed(UUID id) { return jails.containsKey(id); }
+    public static boolean isJailed(UUID id) { return Jails.isJailed(id); }
 
     /** Block-break gate: jailed players can't break anything, nobody can break a jail cage. */
     public static boolean canBreak(Player player, BlockPos pos) {
-        if (isJailed(player.getUUID())) return false;
-        return jailProtected.isEmpty() || !jailProtected.contains(pos);
+        return !isJailed(player.getUUID()) && !Jails.isProtected(player.level(), pos);
     }
 
+    /** The jail itself (unbreakable, until the timer is over) is game/Jails. */
     public static Outcome jail(MinecraftServer server, String jailer) {
         String g = gate(ConfigData.EVENT_JAIL);
         if (g != null) return Outcome.fail(g);
         ServerPlayer p = usableTarget(server);
         if (p == null) return Outcome.fail(targetProblem(server));
-        int add = cfg().jailDuration * 20;
-        int max = cfg().maxJailSeconds * 20;
-
-        Jail existing = jails.get(p.getUUID());
-        if (existing != null) {
-            existing.ticks = Math.min(existing.ticks + add, max);
-            existing.jailer = jailer;
-            used(ConfigData.EVENT_JAIL);
-            dirty = true;
-            ChunkChange.LOG.info("[ChunkChange] Jail extended by {} ({}s left)", jailer, existing.ticks / 20);
-            return Outcome.ok("Jail time extended by " + jailer + " (" + existing.ticks / 20 + "s left, max "
-                    + cfg().maxJailSeconds + "s)");
+        if (!isJailed(p.getUUID())) {
+            String deny = protection((ServerLevel) p.level(), p.blockPosition().getX() >> 4, p.blockPosition().getZ() >> 4);
+            if (deny != null) return Outcome.fail("Protected: " + deny);
         }
-
-        ServerLevel level = (ServerLevel) p.level();
-        BlockPos c = p.blockPosition();
-        int top = level.getMinY() + level.getHeight() - 1;
-        if (c.getY() - 1 < level.getMinY() || c.getY() + 3 > top) {
-            return Outcome.fail("Not enough vertical room to build the jail here");
-        }
-        String deny = protection(level, c.getX() >> 4, c.getZ() >> 4);
-        if (deny != null) return Outcome.fail("Protected: " + deny);
-
-        Jail jail = new Jail(level, c, jailer, Math.min(add, max));
-        int skipped = 0;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                for (int dy = -1; dy <= 3; dy++) {
-                    BlockPos pos = c.offset(dx, dy, dz);
-                    // never overwrite chests, signs, spawners... (their contents can't be restored)
-                    if (level.getBlockEntity(pos) != null || jailProtected.contains(pos)) { skipped++; continue; }
-                    jail.saved.put(pos, level.getBlockState(pos));
-                }
-            }
-        }
-
-        jail.journalId = "jail-" + p.getUUID();
-        RestoreJournal.begin(jail.journalId, level, jail.saved);   // written BEFORE building = crash-safe
-        BlockState iron = Blocks.IRON_BLOCK.defaultBlockState();
-        BlockState bars = Blocks.IRON_BARS.defaultBlockState();
-        BlockState air = Blocks.AIR.defaultBlockState();
-        for (BlockPos pos : jail.saved.keySet()) {
-            int dx = pos.getX() - c.getX(), dy = pos.getY() - c.getY(), dz = pos.getZ() - c.getZ();
-            BlockState st;
-            if (dy == -1 || dy == 3) st = iron;                 // floor + roof
-            else if (dx == 0 && dz == 0) st = air;              // breathing room
-            else st = bars;                                      // walls
-            // flag 2 (with shape updates) so iron bars connect properly; only ~45 blocks
-            level.setBlock(pos, st, 2);
-        }
-
-        p.stopRiding();
-        p.teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
-        jails.put(p.getUUID(), jail);
-        jailProtected.addAll(jail.saved.keySet());
+        String r = Jails.jail(p, jailer, cfg().jailDuration, cfg().maxJailSeconds);
+        if (r.startsWith("FAIL")) return Outcome.fail(r.substring(6));
         used(ConfigData.EVENT_JAIL);
         dirty = true;
-        ChunkChange.LOG.info("[ChunkChange] {} jailed by {} at {} {} {}{}", p.getScoreboardName(), jailer,
-                c.getX(), c.getY(), c.getZ(), skipped > 0 ? " (" + skipped + " cage blocks skipped)" : "");
-        return Outcome.ok("Jailed by " + jailer + (skipped > 0 ? " (" + skipped + " protected blocks left in place)" : ""));
+        return Outcome.ok(r.substring(4));
     }
-
-    private static void releaseJail(Jail jail) {
-        for (Map.Entry<BlockPos, BlockState> e : jail.saved.entrySet()) {
-            try {
-                jail.level.setBlock(e.getKey(), e.getValue(), 2);
-            } catch (Exception ex) {
-                ChunkChange.LOG.error("[ChunkChange] Could not restore jail block at {}: {}", e.getKey(), ex.toString());
-            }
-        }
-        jailProtected.removeAll(jail.saved.keySet());
-        if (!jail.journalId.isEmpty()) RestoreJournal.end(jail.journalId);
-    }
-
-    /** Released immediately when the jailed player dies, so the cage never outlives the jail. */
-    public static void onPlayerDeath(ServerPlayer p) {
-        Jail j = jails.remove(p.getUUID());
-        if (j != null) {
-            releaseJail(j);
-            dirty = true;
-            ChunkChange.LOG.info("[ChunkChange] {} died while jailed - cage removed", p.getScoreboardName());
-        }
-    }
-
-    private static void tickJails(MinecraftServer server) {
-        Iterator<Map.Entry<UUID, Jail>> it = jails.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<UUID, Jail> en = it.next();
-            Jail j = en.getValue();
-            boolean offline = server.getPlayerList().getPlayer(en.getKey()) == null;
-            if (offline || --j.ticks <= 0) {
-                releaseJail(j);
-                it.remove();
-                dirty = true;
-            }
-        }
-    }
-
 
     // =====================================================================
     //  API for the interactive event system (com.chunkchange.game)
     // =====================================================================
 
     private static String lastChange = "";
-    private static final List<Jail> prisons = new ArrayList<>();
 
     private static void noteChange(String what) {
         lastChange = what;
@@ -865,7 +762,6 @@ public final class ChunkChangeManager {
         int top = level.getMinY() + level.getHeight() - 1;
         int y0 = Math.max(level.getMinY(), bp.getY() - 1);
         int y1 = Math.min(top, bp.getY() + h);
-        Jail prison = new Jail(level, bp, by, Math.max(1, Math.min(600, seconds)) * 20);
         BlockState glass = Blocks.GLASS.defaultBlockState();
         Map<BlockPos, BlockState> plan = new LinkedHashMap<>();
         for (int x = 0; x < 16; x++) {
@@ -878,34 +774,16 @@ public final class ChunkChangeManager {
                 }
             }
         }
-        for (BlockPos pos : plan.keySet()) {
-            if (level.getBlockEntity(pos) != null || jailProtected.contains(pos)) continue;
-            prison.saved.put(pos, level.getBlockState(pos));
-        }
-        prison.journalId = "prison-" + level.dimension().location() + "-" + cx + "-" + cz + "-" + tickCounter;
-        RestoreJournal.begin(prison.journalId, level, prison.saved);
-        for (BlockPos pos : prison.saved.keySet()) level.setBlock(pos, glass, 2);
-        jailProtected.addAll(prison.saved.keySet());
-        prisons.add(prison);
+        int built = Jails.prison(level, bp, by, Math.max(1, Math.min(600, seconds)) * 20, plan,
+                "prison-" + level.dimension().location() + "-" + cx + "-" + cz + "-" + tickCounter);
         enderSound(p);
         noteChange("Chunk prison at " + cx + "," + cz + " for " + seconds + "s (" + by + ")");
-        ChunkChange.LOG.info("[ChunkChange] Chunk prison by {} at chunk {},{} ({} blocks, {}s)", by, cx, cz, prison.saved.size(), seconds);
+        ChunkChange.LOG.info("[ChunkChange] Chunk prison by {} at chunk {},{} ({} blocks, {}s)", by, cx, cz, built, seconds);
         return Outcome.ok("Chunk prison built for " + seconds + "s");
     }
 
-    private static void tickPrisons() {
-        for (Iterator<Jail> it = prisons.iterator(); it.hasNext(); ) {
-            Jail pr = it.next();
-            if (--pr.ticks <= 0) {
-                releaseJail(pr);
-                it.remove();
-                dirty = true;
-            }
-        }
-    }
-
-    public static int activePrisons() { return prisons.size(); }
-    public static int activeJails() { return jails.size(); }
+    public static int activePrisons() { return Jails.activePrisons(); }
+    public static int activeJails() { return Jails.active(); }
 
     // =====================================================================
     //  admin
@@ -916,26 +794,18 @@ public final class ChunkChangeManager {
     public static void onFreshRun() {
         jobs.clear();
         clearGuards.clear();
-        for (Jail j : jails.values()) releaseJail(j);
-        jails.clear();
-        for (Jail pr : prisons) releaseJail(pr);
-        prisons.clear();
-        jailProtected.clear();
+        Jails.releaseAll();
         flashTicks = 0;
         flashName = "";
         dirty = true;
     }
 
     public static Outcome reset(String by) {
-        int jobCount = jobs.size(), jailCount = jails.size();
+        int jobCount = jobs.size(), jailCount = Jails.active();
         round.stop();
         jobs.clear();
         clearGuards.clear();
-        for (Jail j : jails.values()) releaseJail(j);
-        jails.clear();
-        for (Jail pr : prisons) releaseJail(pr);
-        prisons.clear();
-        jailProtected.clear();
+        Jails.releaseAll();
         cooldowns.clear();
         flashTicks = 0;
         flashName = "";
@@ -956,7 +826,7 @@ public final class ChunkChangeManager {
         out.add("Target: " + (t == null ? "none online" : t.getScoreboardName())
                 + (c.target.isBlank() ? " (first online player)" : ""));
         out.add("Rounds: " + c.voteDuration + "s vote, " + c.intermissionSeconds + "s break");
-        out.add("Chunk jobs queued: " + jobs.size() + "/" + c.maxQueuedJobs + ", jails: " + jails.size());
+        out.add("Chunk jobs queued: " + jobs.size() + "/" + c.maxQueuedJobs + ", jails: " + Jails.active());
         out.add("Events: " + c.events + "  cooldowns(s): " + c.cooldowns);
         out.add("Panel: " + c.panelModeEnum() + " @ " + c.panelAnchorEnum() + (c.hudEnabled ? "" : " (disabled)"));
         if (!lastResult.isEmpty()) out.add("Last: " + lastResult);
@@ -981,8 +851,7 @@ public final class ChunkChangeManager {
         }
 
         try {
-            tickJails(server);
-            tickPrisons();
+            if (Jails.tick(server)) dirty = true;
         } catch (Exception e) {
             ChunkChange.LOG.error("[ChunkChange] Jail tick failed", e);
         }
@@ -1001,7 +870,7 @@ public final class ChunkChangeManager {
         }
         tickClearGuards();
 
-        boolean active = round.isRunning() || !jails.isEmpty() || flashTicks > 0 || !jobs.isEmpty();
+        boolean active = round.isRunning() || Jails.active() > 0 || flashTicks > 0 || !jobs.isEmpty();
         if (dirty || (active && ++syncCounter >= 5)) {
             try {
                 sync(server);
@@ -1015,15 +884,7 @@ public final class ChunkChangeManager {
 
     /** Clears every bit of state. Called on server start and stop (singleplayer keeps statics). */
     public static void resetAll(MinecraftServer server) {
-        for (Jail j : jails.values()) {
-            try { releaseJail(j); } catch (Exception ignored) { }
-        }
-        jails.clear();
-        for (Jail pr : prisons) {
-            try { releaseJail(pr); } catch (Exception ignored) { }
-        }
-        prisons.clear();
-        jailProtected.clear();
+        Jails.releaseAll();
         jobs.clear();
         clearGuards.clear();
         Snapshots.clear();
@@ -1076,7 +937,6 @@ public final class ChunkChangeManager {
             // vanilla clients (viewers without the mod) never get our packets
             if (!ServerPlayNetworking.canSend(p, HudStatePayload.TYPE)) continue;
             boolean viewer = isPanelViewer(p);
-            Jail j = jails.get(p.getUUID());
             HudStatePayload payload = new HudStatePayload(
                     viewer,
                     viewer ? round.phase().ordinal() : 0,
@@ -1090,7 +950,7 @@ public final class ChunkChangeManager {
                     viewer ? jobs.size() : 0,
                     viewer ? flashName : "",
                     viewer ? flashMs : 0,
-                    j == null ? 0 : j.ticks * 50, j == null ? "" : j.jailer,
+                    Jails.ticksLeft(p.getUUID()) * 50, Jails.jailer(p.getUUID()),
                     c.jailPopupEnabled,
                     c.panelAnchorEnum().ordinal(),
                     c.hudX, c.hudY, c.jailHudX, c.jailHudY, c.hudScale);
@@ -1111,7 +971,7 @@ public final class ChunkChangeManager {
         m.put("voters", round.voterCount());
         m.put("queuedJobs", jobs.size());
         m.put("maxQueuedJobs", cfg().maxQueuedJobs);
-        m.put("jails", jails.size());
+        m.put("jails", Jails.active());
         ServerPlayer t = getTarget(server);
         m.put("target", t == null ? "" : t.getScoreboardName());
         m.put("lastResult", lastResult);

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.chunkchange.mixin.jail",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "JailLevelMixin",
+    "JailBlastMixin",
+    "JailPistonMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

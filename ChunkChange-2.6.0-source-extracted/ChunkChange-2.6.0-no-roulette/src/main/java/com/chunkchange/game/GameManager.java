@@ -569,7 +569,8 @@ public final class GameManager {
             result = fail(def.label() + " is disabled in the event settings");
         } else {
             try {
-                result = run(def, p, by);
+                String wait = Jails.mustWait(def.id(), ChunkChangeManager.getTarget(server));
+                result = wait != null ? fail(wait) : run(def, p, by);
             } catch (Exception e) {
                 ChunkChange.LOG.error("[ChunkChange] Event {} crashed", def.id(), e);
                 result = fail("internal error: " + e.getClass().getSimpleName());
@@ -694,8 +695,9 @@ public final class GameManager {
             int below = i(p, "below", -1, -1, 384), above = i(p, "above", -1, -1, 384);
             return switch (id) {
                 case "clear_chunk" -> of(ChunkChangeManager.clearChunk(t, by));
-                case "lava_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.LAVA.defaultBlockState(), below, above, false, 1, false, "Lava chunk", by));
-                case "water_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.WATER.defaultBlockState(), below, above, false, 1, false, "Water chunk", by));
+                // Lava and webs stay in every chunk change (owner, 2026-12-24): only the clear chunks take them away.
+                case "lava_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.LAVA.defaultBlockState(), below, above, false, 1, true, "Lava chunk", by));
+                case "water_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.WATER.defaultBlockState(), below, above, false, 1, true, "Water chunk", by));
                 case "bedrock_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.BEDROCK.defaultBlockState(), below, above, false, 1, true, "Bedrock chunk", by));
                 case "cobweb_chunk" -> of(ChunkChangeManager.chunkEdit(t, Blocks.COBWEB.defaultBlockState(), below, above, true,
                         d(p, "density", 0.35, 0, 1), true, "Cobweb chunk", by));
@@ -1275,7 +1277,7 @@ public final class GameManager {
      */
     public static String endTeleport(ServerPlayer pl, String viewer) {
         if (server == null) return "server is not ready";
-        if (pl.isDeadOrDying()) {
+        if (pl.isDeadOrDying() || Jails.isJailed(pl.getUUID())) {      // after the respawn, or when the jail is over
             END_WAITING.put(pl.getUUID(), viewer);
             return null;
         }
@@ -1284,6 +1286,7 @@ public final class GameManager {
 
     /** Called after a respawn: sends a player who died while waiting for the End. */
     public static void onRespawn(ServerPlayer newPlayer) {
+        if (Jails.isJailed(newPlayer.getUUID())) return;
         String viewer = END_WAITING.remove(newPlayer.getUUID());
         if (viewer != null) arriveInEnd(newPlayer, viewer);
     }

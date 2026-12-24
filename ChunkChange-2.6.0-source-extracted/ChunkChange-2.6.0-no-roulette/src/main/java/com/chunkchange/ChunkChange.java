@@ -92,10 +92,8 @@ public class ChunkChange implements ModInitializer {
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
                 ChunkChangeManager.canBreak(player, pos));
 
-        // A jailed player who dies is released right away (cage restored)
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer sp) {
-                ChunkChangeManager.onPlayerDeath(sp);
                 GameManager.onPlayerDeath(sp);
                 com.chunkchange.effects.EffectEngine.cameras().onDeath(sp);
             }

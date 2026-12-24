@@ -22,4 +22,4 @@ RANDOM VOTE (JENNY MOD gets it with AnyChunk's jar), so nobody installs it by ha
 - **Sound:** `node assets-src/score.mjs [movie]`. The songs are in `assets-src/songs.json` (BioSim Engine's beat maker and Suno Pro songs from the owner's library).
   The streamer speaks in the studio's Zane voice (`assets-src/voice/zane`, made with `C:/lul-tools/scripts/voice`; owner: always). Speedy's lines are a stock voice (Kokoro, Apache-2.0) made louder and higher. It is nobody's cloned voice; keep it that way unless there is written permission.
 - **The elf** is Candy Factory Legends' green elf worker (our own model), packed by `assets-src/pack_elf.py` (Blender) into `mesh/elf.elf`. He takes the armour the player really wears (iron when they wear none) and what is really in their bag.
-- **Tests:** `gradlew runClientGameTest` with FILM_SHOTS, FILM_RUN, FILM_EDGE, FILM_GAME or FILM_BAG (Clear Inventory on a real server) (see `src/gametest`).
+- **Tests:** `gradlew runClientGameTest` with FILM_SHOTS, FILM_RUN, FILM_EDGE, FILM_GAME, FILM_BAG (Clear Inventory on a real server) or FILM_JAIL (jail, lava and web chunks on a real server) (see `src/gametest`).

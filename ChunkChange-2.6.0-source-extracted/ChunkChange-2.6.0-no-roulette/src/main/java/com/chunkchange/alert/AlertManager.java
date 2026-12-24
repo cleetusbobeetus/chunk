@@ -167,7 +167,8 @@ public final class AlertManager {
     public static void onExecuted(String eventId, Map<String, String> params, boolean ok, String detail, String source) {
         // A gift under 10 coins (the launcher adds quiet=1): no alert and no box above the hotbar. The mob it spawns
         // still carries the viewer's name above its head (owner, 2026-12-11).
-        if ("1".equals(params.get("quiet"))) return;
+        // The Heart Me Kit does get its alert: a whole kit is worth seeing, also for one coin (owner, 2026-12-24).
+        if ("1".equals(params.get("quiet")) && !"cheap_kit".equals(eventId)) return;
         if ("join_bat".equals(eventId)) return;   // joins come in crowds: only the bat with the name shows it
         Attribution a = get(params.get(Attribution.PARAM));
         if (!wanted(a, source)) return;
