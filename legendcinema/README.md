@@ -7,13 +7,19 @@ RANDOM VOTE (JENNY MOD gets it with AnyChunk's jar), so nobody installs it by ha
 |---|---|---|
 | `nuke` | Nuke: Speedy, the stadium silo, the rocket, the kick from orbit, the impact | 40 beats, 17 s |
 | `nuke_quick` | another nuke within a short time | 20 beats, 8.6 s |
-| `moon` | Nuke, the other one (half of them): the rocket man rides to the moon, hits the firmament and comes back down with the bomb | 48 beats, 20.6 s |
+| `moon` | Nuke, another one: the rocket man rides to the moon, hits the firmament and comes back down with the bomb | 48 beats, 20.6 s |
 | `moon_quick` | the same again within a short time | 20 beats, 8.6 s |
+| `elf_nuke` | Nuke: the streamer knocks over the elf's tower of presents. Red face, steam, "You're on the naughty list!", and the biggest present is a candy bomb he rides, past Santa, to the player's house | 40 beats, 17 s |
+| `gold` | Nuke: the streamer takes a coin at the end of the rainbow. "Gimme yer gold!", a tug of war, gulp; the leprechaun's pot has engines and the rainbow ends at the player's house | 40 beats, 17 s |
+| `elf_nuke_quick`, `gold_quick` | the same again within a short time | 20 beats, 8.6 s |
 | `god_kit` | God Kit: the suit-up; the kit is given on the white flash (beat 15) | 18 beats |
 | `elf` | Clear Inventory: an elf says "Give me that!", rips off helmet, chest, legs and boots, shakes the bag empty, "You don't need this!"; everything is gone at beat 14 | 18 beats, 7.7 s |
+| `elf_zip` | Clear Inventory, the quick one, in the player's own view: "Your stuff is trash! I'll take that! Bye, loser!", everything into his sack; gone at beat 6 | 8 beats, 3.4 s |
+| `dragon` | Clear Inventory, the big one: a dragon lands, sniffs, roars, breathes in the armour and the bag (seen from inside its mouth), gulps and burps fire; gone at beat 17, one boot comes back | 24 beats, 10.3 s |
 | `santa` | Teleport to End: the volley, the long fall, the barks, Jenny's dance, Speedy's crush, the streamer drives, the dogfight, the drop; the player is moved at beat 77 | 82 beats |
 
-- **Preview:** `/cinema nuke|nuke_quick|moon|moon_quick|god_kit|santa|elf [player]`, `/cinema stop`. Pictures only: no bomb, no kit, no End.
+- **Which one plays** is random, but never the one this player saw last (`LegendCinema.pick`). For a test: `/cinema next moon|classic|elf_nuke|gold|elf|elf_zip|dragon`.
+- **Preview:** `/cinema <movie> [player]`, `/cinema stop`. Pictures only: no bomb, no kit, no End.
 - **For the games:** `LegendCinema.nuke / blast / cancel / godKit / santa / clearInventory`. Each says no when the player's game cannot show the movie; then the game does what it did before.
 - **Time:** 140 BPM, 1 beat = 0.42857 s. The picture follows the sound card's own clock. The plans are in `*Movie.java`, the sound plan in `assets-src/score.mjs`.
 - **Never** change a beat in only one of the two: the kick, the catch and every bark start within a few milliseconds of their picture.
@@ -22,4 +28,6 @@ RANDOM VOTE (JENNY MOD gets it with AnyChunk's jar), so nobody installs it by ha
 - **Sound:** `node assets-src/score.mjs [movie]`. The songs are in `assets-src/songs.json` (BioSim Engine's beat maker and Suno Pro songs from the owner's library).
   The streamer speaks in the studio's Zane voice (`assets-src/voice/zane`, made with `C:/lul-tools/scripts/voice`; owner: always). Speedy's lines are a stock voice (Kokoro, Apache-2.0) made louder and higher. It is nobody's cloned voice; keep it that way unless there is written permission.
 - **The elf** is Candy Factory Legends' green elf worker (our own model), packed by `assets-src/pack_elf.py` (Blender) into `mesh/elf.elf`. He takes the armour the player really wears (iron when they wear none) and what is really in their bag.
+  **The leprechaun** is the same sculpt with a hat, a beard and a coat (`KIND=leprechaun`, same script). Angry = `rage` (red face) and `steam`. His voice is Kokoro's `bm_george`, the elf's `af_bella`, both sped up: a line needs about 0.7 s or nobody understands it.
+- **Size:** JENNY MOD's jar may unpack to 100 MB at most (launcher). After these movies about 0.2 MB is left: shrink something (`mesh/village.lcm` is 3.6 MB) before adding more.
 - **Tests:** `gradlew runClientGameTest` with FILM_SHOTS, FILM_RUN, FILM_EDGE, FILM_GAME, FILM_BAG (Clear Inventory on a real server) or FILM_JAIL (jail, lava and web chunks on a real server) (see `src/gametest`).

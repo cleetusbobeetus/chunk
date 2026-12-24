@@ -62,14 +62,20 @@ public final class LegendCinema implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, src, amount) -> !(e instanceof ServerPlayer p) || !watching(p) || src.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> d.register(Commands.literal("cinema").requires(c -> c.hasPermission(2))
                 .then(Commands.literal("stop").executes(c -> { int n = stopAll(); c.getSource().sendSuccess(() -> Component.literal(n + " movie(s) stopped"), false); return n; }))
-                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop")).then(preview("elf")).then(preview("moon")).then(preview("moon_quick"))
-                .then(Commands.literal("next").then(ride("hop")).then(ride("short")).then(nuke("moon")).then(nuke("classic")))));
+                .then(preview("nuke")).then(preview("nuke_quick")).then(preview("god_kit")).then(preview("santa")).then(preview("santa_hop")).then(preview("elf")).then(preview("moon")).then(preview("moon_quick")).then(preview("elf_nuke")).then(preview("elf_nuke_quick")).then(preview("gold")).then(preview("gold_quick")).then(preview("elf_zip")).then(preview("dragon"))
+                .then(Commands.literal("next").then(ride("hop")).then(ride("short")).then(nuke("moon")).then(nuke("classic")).then(nuke("elf_nuke")).then(nuke("gold")).then(clear("elf")).then(clear("elf_zip")).then(clear("dragon")))));
         LOG.info("[LegendCinema] ready");
     }
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> preview(String id) {
         return Commands.literal(id).executes(c -> preview(c.getSource().getPlayerOrException(), id)).then(Commands.argument("player", EntityArgument.player()).executes(c -> preview(EntityArgument.getPlayer(c, "player"), id)));
     }
-    /** "moon" or "classic": the next nuke is that one, once (/cinema next). Empty: nobody knows which. */
+    /** Which movie of a gift comes next: any of them, but never the one this player saw last. */
+    private static String pick(ServerPlayer p, String gift, String... of) { String last = SHOWN.get(p.getUUID() + gift); List<String> l = new ArrayList<>(List.of(of)); if (l.size() > 1) l.remove(last); String s = l.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(l.size())); SHOWN.put(p.getUUID() + gift, s); return s; }
+    private static final Map<String, String> SHOWN = new HashMap<>();
+    /** The next Clear Inventory is that one, once (/cinema next). Empty: nobody knows which. */
+    private static String nextClear = "";
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> clear(String which) { return Commands.literal(which).executes(c -> { nextClear = which; c.getSource().sendSuccess(() -> Component.literal("the next Clear Inventory: " + which), false); return 1; }); }
+    /** "moon", "classic", "elf_nuke" or "gold": the next nuke is that one, once (/cinema next). Empty: nobody knows which. */
     private static String nextNuke = "";
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> nuke(String which) { return Commands.literal(which).executes(c -> { nextNuke = which; c.getSource().sendSuccess(() -> Component.literal("the next nuke: " + which), false); return 1; }); }
     /** "hop" or "short": the next ride to the End is that one, once (/cinema next). Empty: nobody knows which. */
@@ -102,10 +108,11 @@ public final class LegendCinema implements ModInitializer {
         if (!canWatch(p) || p.isDeadOrDying() || wearsKit(p) && seenLately(p, "god_kit") || queued(p, Score.Movie.GOD_KIT)) return false;
         return play(p, Score.Movie.GOD_KIT, viewer, p.position(), 0, give, true) != null;
     }
-    /** Clear Inventory: the elf takes the armour off the player piece by piece and empties their bag. Everything is gone in the moment he flies off. @return false if the caller should clear it now */
+    /** Clear Inventory, one of three and nobody knows which: the elf who takes it off them piece by piece, the little thief who is gone in three seconds, or the dragon. Everything is gone on the cue. @return false if the caller should clear it now */
     public static boolean clearInventory(ServerPlayer p, String viewer, Runnable clear) {
-        if (!canWatch(p) || p.isDeadOrDying() || queued(p, Score.Movie.ELF)) return false;
-        return play(p, Score.Movie.ELF, viewer, p.position(), 0, clear, true) != null;
+        if (!canWatch(p) || p.isDeadOrDying() || queued(p, Score.Movie.ELF) || queued(p, Score.Movie.ELF_ZIP) || queued(p, Score.Movie.DRAGON)) return false;
+        boolean all = ServerPlayNetworking.canSend(p, Net.Little.TYPE); String which = !all ? "elf" : nextClear.isEmpty() ? pick(p, "clear", "elf", "elf_zip", "dragon") : nextClear; nextClear = "";
+        return play(p, Score.Movie.of(which), viewer, p.position(), 0, clear, true) != null;
     }
     /** Santa's ride: the one with Speedy or the hop with Jenny, and nobody knows which. The player is moved under the last shot, so the loading screen is never seen. @return false if the caller should move them now */
     public static boolean santa(ServerPlayer p, String viewer, Runnable arrive) {
@@ -113,12 +120,12 @@ public final class LegendCinema implements ModInitializer {
         boolean hop = nextRide.isEmpty() ? java.util.concurrent.ThreadLocalRandom.current().nextBoolean() : nextRide.equals("hop"); nextRide = "";
         return play(p, hop ? Score.Movie.SANTA_HOP : Score.Movie.SANTA, viewer, p.position(), 1, arrive, true) != null;
     }
-    /** The nuke: one of two, and nobody knows which: Speedy's kick or TO THE MOON. The caller follows {@link Show#age()} and does the damage itself at {@link #impactTick}. */
+    /** The nuke: one of four, and nobody knows which: Speedy's kick, TO THE MOON, the angry elf or the angry leprechaun. The caller follows {@link Show#age()} and does the damage itself at {@link #impactTick}. */
     public static Show nuke(ServerPlayer p, String viewer, Vec3 target, int radius) {
         if (!canWatch(p) || p.isDeadOrDying()) return null;
-        boolean moon = nextNuke.isEmpty() ? java.util.concurrent.ThreadLocalRandom.current().nextBoolean() : nextNuke.equals("moon"); nextNuke = "";
-        if (moon && !ServerPlayNetworking.canSend(p, Net.Storm.TYPE)) moon = false;      // an older game does not know it yet
-        return play(p, moon ? seenLately(p, "moon") ? Score.Movie.MOON_QUICK : Score.Movie.MOON : seenLately(p, "nuke") ? Score.Movie.NUKE_QUICK : Score.Movie.NUKE, viewer, target, radius, null, false);
+        List<String> can = new ArrayList<>(List.of("classic")); if (ServerPlayNetworking.canSend(p, Net.Storm.TYPE)) can.add("moon"); if (ServerPlayNetworking.canSend(p, Net.Little.TYPE)) { can.add("elf_nuke"); can.add("gold"); }      // an older game does not know them yet
+        String which = can.contains(nextNuke) ? nextNuke : pick(p, "nuke", can.toArray(String[]::new)), id = which.equals("classic") ? "nuke" : which; nextNuke = "";
+        return play(p, Score.Movie.of(seenLately(p, id) ? id + "_quick" : id), viewer, target, radius, null, false);
     }
     public static int impactTick(Show s) { return Score.ticks(s.movie.cue); }
     /** The nuke landed: ends its movie (the player can be hurt from now on) and shows the blast to everyone near. */
@@ -146,7 +153,7 @@ public final class LegendCinema implements ModInitializer {
         QUEUES.computeIfAbsent(p.getUUID(), k -> new ArrayDeque<>()).add(s);
         return s;
     }
-    private static void mark(Deque<Show> q, Show s) { QUEUES.forEach((id, x) -> { if (x == q) LAST.put(id + (s.movie == Score.Movie.NUKE_QUICK ? "nuke" : s.movie == Score.Movie.MOON_QUICK ? "moon" : s.movie.id), now); }); }
+    private static void mark(Deque<Show> q, Show s) { QUEUES.forEach((id, x) -> { if (x == q) LAST.put(id + s.movie.kind(), now); }); }
     private static void tell(UUID id) { ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(id); if (canWatch(p)) ServerPlayNetworking.send(p, new Net.Stop()); }
 
     private static void tick() {

@@ -9,7 +9,9 @@ import static com.legendcinema.client.K.*;
 final class Blast {
     private Blast() {}
     private static final double LIFE = 15, AFTER = 75; private static net.minecraft.client.multiplayer.ClientLevel in; private static final double[][] FIRES = new double[16][]; private static Vec3 at; private static double t = -1, R;
-    static void start(Vec3 p, int radius) { at = p; R = Math.max(8, Math.min(60, radius)); t = 0; in = Minecraft.getInstance().level; java.util.Arrays.fill(FIRES, null); }
+    /** What else comes down after the bang: 1 the leprechaun's gold, 2 the elf's presents. */
+    static int rain;
+    static void start(Vec3 p, int radius) { rain = 0; at = p; R = Math.max(8, Math.min(60, radius)); t = 0; in = Minecraft.getInstance().level; java.util.Arrays.fill(FIRES, null); }
     static void end() { t = -1; }
     static void tick(double dt) { if (t >= 0) { t += dt; Minecraft mc = Minecraft.getInstance(); if (t > AFTER || mc.level != in || t > LIFE && mc.player != null && mc.player.position().distanceTo(at) > R * 6 + 60) t = -1; } }
     static boolean on() { return t >= 0; }
@@ -22,7 +24,7 @@ final class Blast {
     static void effects(Stage s, Vec3 c) {
         WorldShots.daylight(s); double x = at.x - c.x, y = at.y - c.y, z = at.z - c.z, k = R, g = 1 - ease(LIFE - 5, LIFE, t), rise = k * 2.9 * (1 - Math.exp(-t * .55)), grow = 1 - Math.exp(-t * 2.2), cool = Math.min(1, t / 6.5), day = s.sky.y / .5;
         double[] sm = {.46 * (.5 + .5 * day), .39 * (.5 + .5 * day), .34 * (.5 + .5 * day)};
-        thrown(s, x, y, z, k, day); after(s, c, day); if (t > LIFE) return;
+        thrown(s, x, y, z, k, day); if (rain > 0) rain(s, x, y, z, k); after(s, c, day); if (t > LIFE) return;
         if (t < 1.4) { double q = t / 1.4; s.puff(Stage.GLOW, x, y + k * .4, z, k * (1.6 + q * 2.4), 1, .72, .38, Math.pow(1 - q, 2) * 1.5, 0, 0, 0); s.puff(Stage.GLOW, x, y + k * .4, z, k * .9, 1, .95, .85, Math.pow(1 - q, 1.5) * 1.5, 0, 0, 0); s.puff(Stage.RING, x, y + k * .3, z, k * 7 * (1 - Math.pow(1 - q, 2)), 1, .9, .75, Math.pow(1 - q, 2), .3, q, 0); }
         // the cap: a ring of cloud that rolls over itself
         double cap = k * (.45 + .62 * (1 - Math.exp(-t * .7))), tube = k * (.42 + .16 * Math.min(1, t / 4)), cy = y + k * .35 + rise;
@@ -35,6 +37,10 @@ final class Blast {
         if (t > .7 && t < 4) { double q = (t - .7) / 3.3; for (int i = 0; i < 44; i++) { double a = i / 44.0 * TAU, d = k * (.7 + 1.5 * q); puff(s, x + Math.cos(a) * d, y + rise * .62, z + Math.sin(a) * d, k * (.10 + .12 * q), new double[]{.95 * day, .95 * day, .97 * day}, .7 * Math.sin(q * Math.PI), i + 800, 1); } }
         Fx.sparks(s, x, y + k * .3, z, t, 170, k * 5.5, 3.2, k * .035, 1, .6, .22, 9); for (int i = 0; i < 90; i++) { double u = (Fx.r(i, 13) + t * .22) % 1, a = Fx.r(i, 14) * TAU + u * 2, d = k * (.4 + 1.6 * Fx.r(i, 15)); s.puff(Stage.SPARK, x + Math.cos(a) * d, y + u * k * 2.4, z + Math.sin(a) * d, k * .014, 1, .5, .15, g * Math.sin(u * Math.PI) * (1 - cool * .5), 0, 0, i); }
         s.light0(x, y + rise * .6, z, k * 3, 10 * (1 - cool), 5 * (1 - cool), 2 * (1 - cool));
+    }
+    private static void rain(Stage s, double x, double y, double z, double k) {
+        if (t > 9) return; double[][] C = {{.8, .08, .10}, {.08, .45, .2}, {.15, .3, .85}, {.95, .95, .97}}; for (int i = 0; i < 110; i++) { double a = Fx.r(i, 91) * TAU, out = k * (.35 + 1.25 * Fx.r(i, 92)), up = k * (.9 + 1.1 * Fx.r(i, 93)), g = k * .55, life = 2 * up / g, q = Math.min(t - .05, life); if (q < 0) continue; boolean down = t - .05 > life; double d = out * q * (1 - .05 * q), px = x + Math.cos(a) * d, py = y + up * q - g * q * q / 2 + (down ? .15 : 0), pz = z + Math.sin(a) * d, sz = rain == 1 ? 2.6 + 2.2 * Fx.r(i, 94) : 1.3 + 1.2 * Fx.r(i, 94), sp = down ? life : q;
+            var m = new org.joml.Matrix4f().translate((float) px, (float) py, (float) pz).rotateXYZ((float) (sp * 6 + i), (float) (sp * 4 + i), (float) (sp * 5)).scale((float) (sz * (1 - ease(8, 9, t)))); if (rain == 1) { s.draw("coin", m).glow(.25); if (i % 3 == 0) s.puff(Stage.SPARK, px, py, pz, 1.1 * Math.abs(Math.sin(t * 7 + i)), 1, .85, .35, .9, 0, 0, i); } else { double[] c = C[i % 4]; s.draw("gift", m).tint(c[0], c[1], c[2]); s.draw("gift_ribbon", m); } }
     }
     /** Pieces of the ground on fire, each with its own trail of smoke, thrown out of the fireball and down on the land around it. */
     private static void thrown(Stage s, double x, double y, double z, double k, double day) {

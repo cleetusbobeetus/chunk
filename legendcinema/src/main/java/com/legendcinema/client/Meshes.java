@@ -34,7 +34,7 @@ final class Meshes {
         Thread t = new Thread(() -> {
             try (InputStream in = open("index.txt")) {
                 for (String n : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\s+")) if (!n.isBlank() && !n.equals("index.txt")) READY.add(read(n));
-                try (InputStream e = new GZIPInputStream(open("elf.elf"), 65536)) { Elf.read(e.readAllBytes()); }
+                for (Elf.Body b : new Elf.Body[]{Elf.ELF, Elf.LEP}) try (InputStream e = new GZIPInputStream(open(b.name + ".elf"), 65536)) { b.read(e.readAllBytes()); }
             } catch (Throwable e) { LegendCinema.LOG.error("[LegendCinema] a model could not be read", e); }
             loaded = true;
         }, "LegendCinema models");

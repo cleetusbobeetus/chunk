@@ -75,6 +75,8 @@ final class Stage {
     void beam(double x, double y, double z, double x2, double y2, double z2, double width, double r, double g, double b, double a) {
         if (n >= MAX || a <= .003) return; int o = n * 16; kind[n++] = BEAM; p[o] = (float) x; p[o + 1] = (float) y; p[o + 2] = (float) z; p[o + 3] = (float) width; p[o + 4] = (float) r; p[o + 5] = (float) g; p[o + 6] = (float) b; p[o + 7] = (float) Math.min(1, a); p[o + 8] = .5f; p[o + 9] = 0; p[o + 12] = 1; p[o + 13] = (float) x2; p[o + 14] = (float) y2; p[o + 15] = (float) z2;
     }
+    /** A painted ribbon from one point to another: it covers what is behind it. */
+    void ribbon(double x, double y, double z, double x2, double y2, double z2, double width, double r, double g, double b, double a) { if (n >= MAX || a <= .003) return; beam(x, y, z, x2, y2, z2, width, r, g, b, a); int o = (n - 1) * 16; kind[n - 1] = SOLID; p[o + 8] = .99f; }
     /** A flat piece of paper turning in the air. */
     void paper(double x, double y, double z, double size, double r, double g, double b, double a, double seed, double spin) {
         if (n >= MAX || a <= .003) return; int o = n * 16; kind[n++] = SOLID; p[o] = (float) x; p[o + 1] = (float) y; p[o + 2] = (float) z; p[o + 3] = (float) size; p[o + 4] = (float) r; p[o + 5] = (float) g; p[o + 6] = (float) b; p[o + 7] = (float) a; p[o + 8] = (float) seed; p[o + 9] = 0; p[o + 10] = (float) spin; p[o + 12] = 2;

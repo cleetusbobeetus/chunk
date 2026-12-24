@@ -7,5 +7,11 @@
   "elf": {"sounds": [{"name": "legendcinema:elf", "preload": true}]},
   "blast": {"sounds": [{"name": "legendcinema:blast", "preload": true}]},
   "moon": {"sounds": [{"name": "legendcinema:moon", "preload": true}]},
-  "moon_quick": {"sounds": [{"name": "legendcinema:moon_quick", "preload": true}]}
+  "moon_quick": {"sounds": [{"name": "legendcinema:moon_quick", "preload": true}]},
+  "elf_nuke": {"sounds": [{"name": "legendcinema:elf_nuke", "preload": true}]},
+  "elf_nuke_quick": {"sounds": [{"name": "legendcinema:elf_nuke_quick", "preload": true}]},
+  "gold": {"sounds": [{"name": "legendcinema:gold", "preload": true}]},
+  "gold_quick": {"sounds": [{"name": "legendcinema:gold_quick", "preload": true}]},
+  "elf_zip": {"sounds": [{"name": "legendcinema:elf_zip", "preload": true}]},
+  "dragon": {"sounds": [{"name": "legendcinema:dragon", "preload": true}]}
 }

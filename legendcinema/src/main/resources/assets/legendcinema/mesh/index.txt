@@ -19,7 +19,9 @@ boss_uarm
 boss_uleg
 bulb
 button
+candybomb
 chute
+coin
 console
 crowd
 cup
@@ -50,6 +52,7 @@ gift
 gift_ribbon
 globe
 hammer
+hills
 jenny_body
 jenny_farm
 jenny_head
@@ -61,8 +64,12 @@ moonrocket
 pad
 pitch_l
 pitch_r
+pot
+pot_gold
+pot_jets
 rocket1
 rocket2
+sack
 santa_body
 santa_brow
 santa_farm

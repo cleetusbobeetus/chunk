@@ -557,6 +557,72 @@ def theend():
         for k in range(3): x = L * (k + 1) / 3; b.tube([(x, 0, 0), (x, -0.15, -ch * 0.92)], [0.14, 0.05], GR, 60, 6)
         b.save()
 
-GEN = {f.__name__: f for f in (speedy, jenny, ball, santa, warroom, stadium, rocket, forge, village, props, theend)}
+# ================================================================== THE LITTLE ONES' NUKES: the pot of gold, the candy bomb, the green hills
+def coin_(m, c, k=1.0, R=None, lite=False):
+    R = np.eye(3) if R is None else R; e = M('c')
+    if lite: e.lathe([(.12, -.02), (.165, -.012), (.165, .012), (.14, .022), (.12, .012), (0, .012)], GOLD, 118, 11); m.add(e, c, R, k); return
+    e.lathe([(0, -.022), (.15, -.022), (.165, -.012), (.165, .012), (.15, .022), (.135, .022), (.128, .013), (0, .013)], GOLD, 118, 22)
+    for q in range(3): a = q * 2 * math.pi / 3 + math.pi / 2; e.sphere((.042 * math.cos(a), .014, .042 * math.sin(a)), .036, H(0xFFE07A), 118, 8, (1, .35, 1))
+    e.box((.012, .018, -.07), (.016, .012, .07), H(0xFFE07A), 118); m.add(e, c, R, k)
+def little():
+    r = random.Random(17); m = M('coin'); coin_(m, (0, 0, 0)); m.save()
+    IRON = H(0x23262B); m = M('pot'); m.lathe([(0, -.62), (.45, -.60), (.80, -.42), (1.0, -.08), (1.04, .22), (.96, .48), (.84, .60), (.84, .66), (.98, .70), (1.02, .76), (.98, .82), (.86, .82), (.80, .70), (.74, .40)], IRON, 88, 44)
+    for k in range(3): a = k * 2 * math.pi / 3 + .5; m.tube([(math.cos(a) * .62, -.42, math.sin(a) * .62), (math.cos(a) * .82, -.80, math.sin(a) * .82), (math.cos(a) * .90, -.95, math.sin(a) * .90)], [.15, .11, .13], IRON, 88, 12)
+    for sx in (-1, 1): m.tube([(sx * 1.0, .50, -.20), (sx * 1.20, .42, -.18), (sx * 1.27, .26, 0), (sx * 1.20, .42, .18), (sx * 1.0, .50, .20)], .05, GOLD, 118, 10)
+    for q in range(3): a = q * 2 * math.pi / 3 + math.pi / 2; m.sphere((.17 * math.cos(a), .10 + .17 * math.sin(a), 1.02), .155, H(0x3FC24A), 60, 14, (1, 1, .35))
+    m.box((.05, -.17, 1.01), (.06, .26, .08), H(0x3FC24A), 60, R=rot(0, 0, .25)); m.ao(.6, 16, .55).save()
+    m = M('pot_gold'); m.sphere((0, .55, 0), .82, H(0xE0A020), 118, 26, (1, .55, 1))      # the heap: only its top shows
+    for i in range(170): a = r.random() * 6.283; d = math.sqrt(r.random()) * .80; coin_(m, (math.cos(a) * d, .56 + .44 * math.sqrt(max(0, 1 - (d / .84) ** 2)) + r.uniform(-.02, .05), math.sin(a) * d), .85, rot(r.uniform(-.7, .7) + .5 * math.sin(a) * d, r.random() * 6, r.uniform(-.7, .7) - .5 * math.cos(a) * d), True)
+    m.ao(.3, 10, .55).save()
+    m = M('sack'); BR = H(0xB5122A)      # what the quick elf carries: one across, its middle at 0, tied shut
+    def cloth(t, y): return BR * (.80 + .20 * math.sin(t * 9 + 2 * math.sin(y * 3)))
+    m.lathe([(0, -.98), (.45, -.96), (.80, -.78), (1.0, -.40), (.99, -.02), (.84, .38), (.58, .72), (.32, .93), (.24, 1.02), (.27, 1.10), (.44, 1.26), (.56, 1.42), (.46, 1.38), (.20, 1.16)], cloth, 12, 48)
+    m.lathe([(.25, .94), (.34, .96), (.34, 1.07), (.25, 1.09)], GOLD, 60, 24); m.box((.30, -.25, .86), (.42, .38, .10), H(0x1E8A3C), 12, R=rot(-.12, .32, .15), r=.05); m.ao(.5, 12, .55).save()
+    m = M('pot_jets')      # what hides under the pot
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4; c = (math.cos(a) * .42, -.62, math.sin(a) * .42); m.lathe([(.30, -.62), (.16, -.12), (.18, 0), (.18, .2)], H(0x8C5A1E), 118, 20, c=c); m.lathe([(.15, -.12), (.285, -.61)], H(0xFFB060), 210, 20, c=c)
+    m.lathe([(.66, -.16), (.70, -.10), (.70, .02), (.60, .10)], GOLD, 118, 32, c=(0, -.52, 0)); m.save()
+    # THE CANDY BOMB: nose up (+y), 4.6 m, a candy cane that means it
+    m = M('candybomb'); WH, RD, GN = H(0xFFFFFF), H(0xD8121E), H(0x149140)
+    def cane(t, y): return RD if (t / (2 * math.pi) * 5 + y * .62) % 1 < .5 else WH
+    ys = np.linspace(.75, 3.0, 26); body = [(.98, .30), (1.0, .75)]; m.lathe([(.55, -.15), (.80, .05), (.96, .30), (1.0, .75)], cane, 100, 60); m.lathe([(1.0, y) for y in ys], cane, 100, 60); m.lathe([(1.0, 3.0), (.97, 3.3), (.88, 3.62), (.72, 3.95), (.50, 4.22)], cane, 100, 60); m.lathe([(.53, 4.18), (.44, 4.34), (.26, 4.50), (0, 4.58)], GOLD, 118, 40)
+    for y in (.72, 2.96): m.lathe([(1.0, y - .10), (1.05, y - .07), (1.05, y + .07), (1.0, y + .10)], GOLD, 118, 48)
+    m.lathe([(1.0, 1.72), (1.035, 1.74), (1.035, 2.00), (1.0, 2.02)], GN, 80, 48)      # the ribbon and its bow
+    for sx in (-1, 1): m.sphere((sx * .34, 1.88, 1.10), .30, GN, 80, 18, (1.15, .72, .5)); m.sphere((sx * .36, 1.88, 1.16), .17, GN * .5, 60, 14, (1.1, .7, .5)); m.box((sx * .22, 1.42, 1.10), (.20, .75, .05), GN, 80, R=rot(0, 0, sx * .28))
+    m.sphere((0, 1.88, 1.14), .15, H(0x1DB653), 80, 14)
+    for k in range(4):
+        R = rot(0, k * math.pi / 2, 0); m.box(R @ np.array([1.02, -.30, 0]), (.95, 1.25, .10), GN, 90, R=R, r=.04); m.box(R @ np.array([1.42, -.42, 0]), (.14, 1.1, 1.75), RD, 90, R=R, r=.05)
+    m.lathe([(.62, -.75), (.34, -.12), (.40, .05)], H(0x55585E), 118, 28); m.lathe([(.33, -.14), (.60, -.73)], H(0xFFB060), 210, 28)
+    m.box((-.80, 2.45, .72), (.62, .40, .03), H(0xFFF3D2), 30, R=rot(0, -.84, .12)); m.lathe([(0, 0), (.055, .0), (.055, .02), (0, .02)], H(0x7A5A20), 40, 10, c=(-.62, 2.55, .90), R=rot(1.57, -.84, 0)); m.ao(.7, 18, .5).save()
+    # the green hills, the wall, the white cottage. The pot stands at 0 0 0
+    m = M('hills')
+    def hgt(x, z): d = math.hypot(x, z); return min(1, max(0, d - 6) / 16) * (2.2 * math.sin(x * .085 + 1) * math.cos(z * .075 + .4) + 1.2 * math.sin(x * .19 + z * .12) + .6) + max(0, d - 34) * .22 + .05 * math.sin(x * 1.3) * math.cos(z * 1.1)
+    n = 44; s = 2.32
+    for i in range(n):
+        for j in range(n):
+            x, z = (i - n / 2) * s, (j - n / 2) * s; p = [[a, hgt(a, b), b] for a, b in ((x, z), (x, z + s), (x + s, z + s), (x + s, z))]; e = .4; nn = [np.array([hgt(a - e, b) - hgt(a + e, b), 2 * e, hgt(a, b - e) - hgt(a, b + e)]) for a, _, b in p]; nn = np.array([v / np.linalg.norm(v) for v in nn]); f = .5 + .5 * math.sin(x * .16 + 2 * math.cos(z * .09)); m.quad(p, nn, (H(0x3FA23A) * f + H(0x67BE45) * (1 - f)) * r.uniform(.94, 1.04), 14)
+    def clover(x, z, k, four=False):
+        y = hgt(x, z); N_ = 4 if four else 3; t = r.random() * 6; lean = r.uniform(-.25, .25); m.tube([(x, y, z), (x + lean * k * .3, y + k, z)], .012 + .01 * k, H(0x2F8A34), 14, 5)
+        for q in range(N_): a = t + q * 2 * math.pi / N_; m.sphere((x + lean * k * .3 + math.cos(a) * k * .34, y + k, z + math.sin(a) * k * .34), k * .33, (H(0x2FA03A) if not four else H(0x59D94E)) * r.uniform(.9, 1.1), 40, 6, (1, .28, 1))
+    for _ in range(120):
+        a, d = r.random() * 6.283, 1.5 + 9 * r.random() ** .8; x, z = math.cos(a) * d, math.sin(a) * d
+        if not (abs(x) < 1.1 and 1 < z < 9): clover(x, z, r.uniform(.12, .30), r.random() < .06)
+    for _ in range(150): a, d = r.random() * 6.283, r.uniform(2.5, 20); x, z = math.cos(a) * d, math.sin(a) * d; y = hgt(x, z); m.sphere((x, y + .10, z), .055, r.choice((H(0xFFFFFF), H(0xFFE25A), H(0xF49AD0))), 30, 5, (1, .5, 1))
+    for _ in range(330): a, d = r.random() * 6.283, r.uniform(1.6, 13); x, z = math.cos(a) * d, math.sin(a) * d; h = r.uniform(.12, .34); w = .03; y = hgt(x, z); t = r.random() * 3; dx, dz = math.cos(t) * w, math.sin(t) * w; q = r.uniform(-.1, .1); m.quad([[x - dx, y, z - dz], [x + dx, y, z + dz], [x + q, y + h, z + q], [x + q, y + h, z + q]], [0, 1, 0], H(0x4DB13E) * r.uniform(.8, 1.15), 12)
+    for k in range(74):      # a wall of field stones
+        x = -15 + k * .42; z = -7.5 + 1.6 * math.sin(k * .13); y = hgt(x, z)
+        if 30 < k < 36: continue
+        for q in range(3): m.box((x + r.uniform(-.06, .06), y + .16 + q * .28, z + r.uniform(-.05, .05)), (.46, .30, .5), H(0x8B8D88) * r.uniform(.75, 1.1), 12, R=rot(r.uniform(-.1, .1), r.uniform(-.3, .3), r.uniform(-.1, .1)), r=.09)
+    y = hgt(-9, -15); c = M('c'); c.box((0, 1.1, 0), (6.4, 2.2, 3.6), H(0xF6F2E6), 20, r=.05, grid=(6, 3))      # the cottage
+    for sz in (-1, 1): c.box((0, 2.95, sz * .98), (7.2, .42, 2.9), H(0xC79A4A), 10, R=rot(sz * .72), grid=(18, 5), noise=.16, r=.12)
+    c.box((0, 3.78, 0), (7.1, .3, .5), H(0xA87B34), 10, grid=(18, 1), noise=.2, r=.1); [c.box((sx * 2.9, 2.5, 0), (.5, 2.3, 1.6), H(0xF6F2E6), 20) for sx in (-1, 1)]; c.box((2.2, 4.1, 0), (.7, 1.1, .7), H(0x8B8D88), 12); c.box((0, .95, 1.83), (.95, 1.9, .1), H(0x1E8A3C), 50); [(c.box((sx * 1.9, 1.25, 1.83), (.9, .8, .1), H(0x1E8A3C), 40), c.box((sx * 1.9, 1.25, 1.88), (.7, .6, .06), H(0xFFD98A), 200)) for sx in (-1, 1)]; m.add(c, (-9, y - .1, -15), rot(0, .35, 0), 1.15)
+    for _ in range(46):
+        a, d = r.random() * 6.283, r.uniform(19, 44); x, z = math.cos(a) * d, math.sin(a) * d
+        if math.hypot(x + 9, z + 15) < 7: continue
+        y = hgt(x, z); h = r.uniform(2.2, 4.2); m.tube([(x, y - .2, z), (x, y + h * .5, z)], .16, H(0x5B4028), 10, 6)
+        for q in range(4): m.sphere((x + r.uniform(-.7, .7), y + h * (.55 + .16 * q), z + r.uniform(-.7, .7)), h * r.uniform(.24, .34), H(0x2C7F34) * r.uniform(.85, 1.2), 10, 8)
+    m.ao(1.2, 7, .55).save()
+
+GEN = {f.__name__: f for f in (little, speedy, jenny, ball, santa, warroom, stadium, rocket, forge, village, props, theend)}
 for k in ONLY or GEN: GEN[k]()
 print('DONE', flush=True)

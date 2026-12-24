@@ -28,9 +28,9 @@ import static com.legendcinema.client.K.*;
 final class ElfMovie {
     private ElfMovie() {}
     private static final double[] OFF = {4, 5, 6, 9}, SHAKES = {7.5, 8, 8.5}; private static final double GONE = 14;
-    private static final double[] LOW = {1.75, 1.13, .55, .17};            // where each piece's middle is on somebody who stands
+    static final double[] LOW = {1.75, 1.13, .55, .17};            // where each piece's middle is on somebody who stands
     private static final float[] HELD = {-.16f, -.38f, -.40f, -.20f};     // how far under his belt he holds it, so that it never hides his face
-    private static String[] metal = Rig.NETHERITE; private static int things;
+    static String[] metal = Rig.NETHERITE; static int things;
 
     // ------------------------------------------------------------------ what the player really has
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
@@ -41,7 +41,7 @@ final class ElfMovie {
         for (int i = 0; i < 4; i++) if (m[i] == null) m[i] = any == null ? "iron" : any; metal = m;
         LinkedHashSet<String> take = new LinkedHashSet<>(); var inv = p.getInventory(); for (int i = 0; i < inv.getContainerSize() && take.size() < 9; i++) { ItemStack s = inv.getItem(i); if (s.isEmpty() || s.has(DataComponents.EQUIPPABLE)) continue; ResourceLocation id = BuiltInRegistries.ITEM.getKey(s.getItem()); for (String d : s.getItem() instanceof BlockItem ? new String[]{"block/", "item/"} : new String[]{"item/", "block/"}) if (id.getNamespace().equals("minecraft") && there(ResourceLocation.withDefaultNamespace("textures/" + d + id.getPath() + ".png"))) { take.add(d + id.getPath()); break; } }
         for (String d : List.of("item/diamond_sword", "item/golden_apple", "item/diamond_pickaxe", "item/ender_pearl", "item/bread", "item/diamond")) if (take.size() < 6) take.add(d);
-        List<String> l = new ArrayList<>(take); things = 0; for (String f : l) if (Meshes.item("elf_thing" + things, "textures/" + f + ".png", 60, f.startsWith("block/") ? 8 : .62f)) things++; Elf.ready(); LegendCinema.LOG.info("[LegendCinema] the elf takes {} and {}", String.join(" ", metal), l);
+        List<String> l = new ArrayList<>(take); things = 0; for (String f : l) if (Meshes.item("elf_thing" + things, "textures/" + f + ".png", 60, f.startsWith("block/") ? 8 : .62f)) things++; Elf.ELF.ready(); LegendCinema.LOG.info("[LegendCinema] the elf takes {} and {}", String.join(" ", metal), l);
     }
 
     // ------------------------------------------------------------------ the streamer
@@ -61,7 +61,7 @@ final class ElfMovie {
     /** beat, x y z of his belt, yaw, pitch, roll */
     private static final double[][] FLY = {{.7, -1.5, 4.6, -2.6, 20, 0, 0}, {1.25, -.62, 2.02, -.52, 14, 8, 12}, {1.9, -.60, 2.05, -.50, 10, 8, 14}};
     private static final double[][] RIP = {{3.5, 0, 2.52, -.34, 0, 20, 0}, {3.97, 0, 2.62, -.36, 0, 16, 0}, {4.16, .25, 3.12, -.45, 8, -14, -14}, {4.45, .7, 2.4, .2, -40, 0, 0}, {4.62, .92, 1.42, .42, -72, 10, 0}, {4.97, 1.0, 1.42, .44, -72, -6, 0}, {5.16, 1.42, 1.52, .62, -60, -24, -16}, {5.42, .5, 2.6, -.8, 0, 0, 20}, {5.62, -.86, .86, .40, 72, 12, 0}, {5.97, -.94, .86, .42, 72, -6, 0}, {6.16, -1.36, 1.0, .62, 60, -26, 16}, {6.5, -.6, 2.4, -.2, 20, 0, 0}, {6.85, 0, 2.82, -.34, 0, 12, 0}, {8.95, 0, 2.82, -.34, 0, 12, 0}, {9.2, .06, 2.98, -.4, 0, -6, -6}, {9.9, .1, 2.5, -.5, 0, 0, 4}, {12, .0, 2.12, -.30, 0, 4, 0}, {12.5, 0, 2.12, -.2, 0, 4, 0}, {13.1, 0, 2.10, -.2, 0, 4, 0}, {13.4, 0, 1.75, -.3, 0, 14, 0}};
-    private static double said(double b, double... syllables) { double v = 0; for (double k : syllables) { double q = (b - k) / .30; if (q > -.12 && q < 1) v = Math.max(v, q < 0 ? 1 + q / .12 : 1 - q * q * .8); } return v; }
+    static double said(double b, double... syllables) { double v = 0; for (double k : syllables) { double q = (b - k) / .30; if (q > -.12 && q < 1) v = Math.max(v, q < 0 ? 1 + q / .12 : 1 - q * q * .8); } return v; }
     private static final double[] GIVE = {2.14, 2.42, 2.76, 3.05}, NEED = {10.0, 10.2, 10.44, 10.74, 10.98}, HEE = {12.1, 12.35, 12.6, 12.85};
     static Vector3f boot(Rig r, boolean right) { return new Matrix4f(right ? r.llegR : r.llegL).transformPosition(new Vector3f(0, -.22f, 0)); }
     private static Elf elf(double b, Rig r) {
@@ -83,7 +83,7 @@ final class ElfMovie {
 
     // ------------------------------------------------------------------ what he takes
     /** the middle of a piece while it is on the body */
-    private static Vector3f middle(int i, double b, Rig r) { return i == 0 ? r.head.transformPosition(new Vector3f(0, .25f, 0)) : i == 1 ? r.body.transformPosition(new Vector3f(0, .40f, 0)) : i == 2 ? r.body.transformPosition(new Vector3f(0, -.15f, 0)) : boot(r, true).lerp(boot(r, false), .5f); }
+    static Vector3f middle(int i, double b, Rig r) { return i == 0 ? r.head.transformPosition(new Vector3f(0, .25f, 0)) : i == 1 ? r.body.transformPosition(new Vector3f(0, .40f, 0)) : i == 2 ? r.body.transformPosition(new Vector3f(0, -.15f, 0)) : boot(r, true).lerp(boot(r, false), .5f); }
     /** Its place in the ring of loot that floats round him. */
     private static Vector3f orbit(int i, int of, double b, Elf e) { boolean big = i < 4; double u = big ? (i + .5) / 4 : (i - 4 + .5) / (of - 4), a = Math.PI * (1.06 - 1.12 * u) + .10 * Math.sin(b * 1.7 + i), d = big ? 1.0 : .80; return new Vector3f(e.at).add((float) (Math.cos(a) * d), (float) ((big ? .10 + .50 * Math.sin(a) : -.62) + .06 * Math.sin(b * 2.3 + i * 2)), (float) (-.30 - .35 * Math.sin(a) + (big ? 0 : .5))); }
     /** Torn off: with his hands for a moment, then up into the ring. */

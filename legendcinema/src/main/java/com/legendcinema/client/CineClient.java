@@ -43,7 +43,7 @@ public final class CineClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(c -> Meshes.start());
         // the server only sends movies to a game that says it can show them, so a card that cannot is simply never asked
         ClientPlayConnectionEvents.JOIN.register((h, s, c) -> { if (!Gfx.works()) return;
-            ClientPlayNetworking.registerReceiver(Net.Play.TYPE, (p, x) -> start(p)); ClientPlayNetworking.registerReceiver(Net.Stop.TYPE, (p, x) -> stop()); ClientPlayNetworking.registerReceiver(Net.Blast.TYPE, (p, x) -> { if (movie != null && movie.world < 99) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); ClientPlayNetworking.registerReceiver(Net.Storm.TYPE, (p, x) -> { if (movie != null && movie.world < 99) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); });
+            ClientPlayNetworking.registerReceiver(Net.Play.TYPE, (p, x) -> start(p)); ClientPlayNetworking.registerReceiver(Net.Stop.TYPE, (p, x) -> stop()); ClientPlayNetworking.registerReceiver(Net.Blast.TYPE, (p, x) -> { if (movie != null && movie.nuke()) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); ClientPlayNetworking.registerReceiver(Net.Little.TYPE, (p, x) -> { }); ClientPlayNetworking.registerReceiver(Net.Storm.TYPE, (p, x) -> { if (movie != null && movie.nuke()) stop(); boom(new Vec3(p.x(), p.y(), p.z()), p.radius()); }); });
         ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> c.execute(() -> { stop(); Blast.end(); }));
     }
     static ResourceLocation id(String p) { return ResourceLocation.fromNamespaceAndPath(LegendCinema.ID, p); }
@@ -69,7 +69,7 @@ public final class CineClient implements ClientModInitializer {
         Score.Movie m = Score.Movie.of(p.movie()); if (m == null) return; stop(); Minecraft mc = Minecraft.getInstance(); if (mc.player == null) return;
         Meshes.upload(true); movie = m; viewer = p.viewer(); at = new Vec3(p.x(), p.y(), p.z()); radius = p.radius(); t = 0; heard = -1; off = offMax = 0; asked = 0; held = 0; last = System.nanoTime() / 1e9; frames = 0; worst = total = 0; WorldShots.begin(at);
         if (mc.screen != null && !(mc.screen instanceof PauseScreen)) mc.setScreen(null);
-        mc.getMusicManager().stopPlaying(); away = m.santa() && p.radius() > 0; from = mc.level.dimension(); Cues.load(m.moon() ? m.id : ""); if (m == Score.Movie.ELF) ElfMovie.begin(mc.player); sound = play(m.id); LegendCinema.LOG.info("[LegendCinema] {} by a viewer: playing", m.id);
+        mc.getMusicManager().stopPlaying(); away = m.santa() && p.radius() > 0; from = mc.level.dimension(); Cues.load(m.moon() ? m.id : ""); if (m == Score.Movie.ELF || m == Score.Movie.ELF_ZIP || m == Score.Movie.DRAGON) ElfMovie.begin(mc.player); if (m.gold()) Elf.LEP.ready(); if (m.elfNuke()) Elf.ELF.ready(); sound = play(m.id); LegendCinema.LOG.info("[LegendCinema] {} by a viewer: playing", m.id);
     }
     public static void stop() {
         if (movie == null) return; costs(); if (sound != null) Minecraft.getInstance().getSoundManager().stop(sound); if (frames > 0) LegendCinema.LOG.info("[LegendCinema] {} ended at beat {}: {} frames, {} fps, longest {} ms, picture x{}, sound and picture {} ms apart (most {})", movie.id, String.format("%.1f", beat()), frames, Math.round(frames / Math.max(.001, total)), Math.round(worst * 1000), Gfx.quality, asked == 0 ? "-" : Math.round(off / asked * 1000), Math.round(offMax * 1000));
@@ -92,9 +92,9 @@ public final class CineClient implements ClientModInitializer {
         t += beat() > movie.cue ? Math.min(dt, .1) : dt; listen(n); follow(n, dt); double b = beat();     // a teleport's hitch must not eat the last shot
         if (mc.player.isDeadOrDying()) { stop(); return; }
         if (b >= movie.beats) {
-            boolean loading = mc.screen instanceof LevelLoadingScreen, nuke = movie.world < 99;
+            boolean loading = mc.screen instanceof LevelLoadingScreen, nuke = movie.nuke();
             // the last picture stays until the bomb has gone off / the End has loaded, but never for long
-            boolean waiting = away && mc.level.dimension().equals(from); held += Math.min(dt, .1); if (nuke) { Vec3 c = at; int r = radius; stop(); boom(c, r); boomed = n; boomedAt = c; return; }
+            boolean waiting = away && mc.level.dimension().equals(from); held += Math.min(dt, .1); if (nuke) { Vec3 c = at; int r = radius, kind = movie.gold() ? 1 : movie.elfNuke() ? 2 : 0; stop(); boom(c, r); Blast.rain = kind; boomed = n; boomedAt = c; return; }
             if ((waiting && held < 6) || (loading && held < 10)) { t = movie.beats * Score.BEAT - .0001; return; }
             stop();
         }
@@ -102,15 +102,15 @@ public final class CineClient implements ClientModInitializer {
     /** True while our picture hides the whole world: then the game need not draw it. Not after a teleport: the new place must load. */
     public static boolean covered() { return movie != null && !(Minecraft.getInstance().screen instanceof PauseScreen) && beat() < Math.min(movie.world, movie.cue) - 2; }
     private static boolean outside() { return movie != null && beat() >= movie.world; }
-    public static double[] worldCamera(float partial) { return !outside() ? null : movie.moon() ? MoonShots.camera(film(), partial) : WorldShots.camera(film(), partial); }
-    public static float worldFov() { return outside() ? (float) WorldShots.fov : 0; }
+    public static double[] worldCamera(float partial) { return !outside() || movie == Score.Movie.ELF_ZIP ? null : movie.elfNuke() || movie.gold() ? LittleShots.camera(film(), partial, movie.gold()) : movie.moon() ? MoonShots.camera(film(), partial) : WorldShots.camera(film(), partial); }
+    public static float worldFov() { return outside() && movie != Score.Movie.ELF_ZIP ? (float) WorldShots.fov : 0; }
     public static double[] quake() { return movie == null ? Blast.quake() : null; }
 
     /** Inside the game's world, after its blocks and mobs. */
     public static void world() {
         if (worldView == null) return; boolean shots = outside(); if (!shots && !Blast.on()) return; Vec3 c = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         fx.reset(shots ? beat() * Score.BEAT : Blast.age()); fx.givenView = worldView; fx.givenProj = worldProj; fx.cam.set(0, 0, 0); Matrix4f v = worldView; fx.right.set(v.m00(), v.m10(), v.m20()); fx.up.set(v.m01(), v.m11(), v.m21()); fx.fwd.set(-v.m02(), -v.m12(), -v.m22());
-        if (shots) { if (movie.moon()) MoonShots.effects(fx, film(), c); else WorldShots.effects(fx, film(), c); } if (Blast.on()) Blast.effects(fx, c); Gfx.inWorld(fx);
+        if (shots) { if (movie == Score.Movie.ELF_ZIP) ElfZip.effects(fx, beat(), c); else if (movie.elfNuke() || movie.gold()) LittleShots.effects(fx, film(), c, movie.gold()); else if (movie.moon()) MoonShots.effects(fx, film(), c); else WorldShots.effects(fx, film(), c); } if (Blast.on()) Blast.effects(fx, c); Gfx.inWorld(fx);
     }
 
     /** Over everything else on the screen. */
@@ -119,11 +119,11 @@ public final class CineClient implements ClientModInitializer {
         if (movie == null) { double f = Blast.flash(); if (f > .004) { gui.nextStratum(); g.fill(0, 0, w, h, (int) (Math.min(1, f) * 255) << 24 | 0xFFF6E4); } return; }
         if (mc.screen instanceof PauseScreen) return;
         double b = beat(), f = film(); long built = System.nanoTime(); stage.reset(b * Score.BEAT); Cues.at(b * Score.BEAT); GpuTextureView v; float alpha = 1;
-        if (outside()) { if (movie.moon()) MoonShots.look(stage, f); else WorldShots.look(stage, f); v = Gfx.lens(stage); }
-        else { switch (movie) { case NUKE, NUKE_QUICK -> NukeMovie.shoot(stage, f); case MOON, MOON_QUICK -> MoonMovie.shoot(stage, f); case GOD_KIT -> KitMovie.shoot(stage, b); case SANTA -> SantaMovie.shoot(stage, b); case SANTA_HOP -> SantaHop.shoot(stage, b); case ELF -> ElfMovie.shoot(stage, b); } if (movie.moon()) stage.shake(1.6 * Cues.get(Cues.HIT)); if (movie.world > 90) alpha = (float) (1 - K.ease(movie.beats - 1.1, movie.beats - .05, b)); stage.aim(); if (TIME) org.lwjgl.opengl.GL11.glFinish(); long t0 = System.nanoTime(); v = Gfx.picture(stage); long t1 = System.nanoTime(); if (TIME) { org.lwjgl.opengl.GL11.glFinish(); long t2 = System.nanoTime(); cost((int) b, (t0 - built) / 1e6, (t1 - t0) / 1e6, (t2 - t0) / 1e6); } }
+        if (outside()) { if (movie == Score.Movie.ELF_ZIP) ElfZip.look(stage, b); else if (movie.elfNuke() || movie.gold()) LittleShots.look(stage, f); else if (movie.moon()) MoonShots.look(stage, f); else WorldShots.look(stage, f); v = Gfx.lens(stage); }
+        else { switch (movie) { case NUKE, NUKE_QUICK -> NukeMovie.shoot(stage, f); case MOON, MOON_QUICK -> MoonMovie.shoot(stage, f); case GOD_KIT -> KitMovie.shoot(stage, b); case SANTA -> SantaMovie.shoot(stage, b); case SANTA_HOP -> SantaHop.shoot(stage, b); case ELF -> ElfMovie.shoot(stage, b); case ELF_NUKE, ELF_NUKE_QUICK -> ElfNuke.shoot(stage, f); case GOLD, GOLD_QUICK -> GoldMovie.shoot(stage, f); case DRAGON -> DragonMovie.shoot(stage, b); case ELF_ZIP -> { } } if (movie.moon()) stage.shake(1.6 * Cues.get(Cues.HIT)); if (movie.world > 90) alpha = (float) (1 - K.ease(movie.beats - 1.1, movie.beats - .05, b)); stage.aim(); if (TIME) org.lwjgl.opengl.GL11.glFinish(); long t0 = System.nanoTime(); v = Gfx.picture(stage); long t1 = System.nanoTime(); if (TIME) { org.lwjgl.opengl.GL11.glFinish(); long t2 = System.nanoTime(); cost((int) b, (t0 - built) / 1e6, (t1 - t0) / 1e6, (t2 - t0) / 1e6); } }
         gui.nextStratum(); gui.submitBlitToCurrentLayer(new BlitRenderState(alpha < 1 ? RenderPipelines.GUI_TEXTURED : RenderPipelines.GUI_OPAQUE_TEXTURED_BACKGROUND, TextureSetup.singleTexture(v), new Matrix3x2f(), 0, 0, w, h, 0, 1, 1, 0, (int) (alpha * 255) << 24 | 0xFFFFFF, null));
-        gui.nextStratum(); double bars = .055 * h * K.ease(0, .8, b) * alpha; int k = (int) Math.round(bars); if (k > 0) { g.fill(0, 0, w, k, 0xFF000000); g.fill(0, h - k, w, h, 0xFF000000); }
-        switch (movie) { case NUKE, NUKE_QUICK -> NukeMovie.words(g, movie, b, f, viewer); case MOON, MOON_QUICK -> MoonMovie.words(g, movie, b, f, viewer); case GOD_KIT -> KitMovie.words(g, b, viewer); case SANTA -> SantaMovie.words(g, b, viewer); case SANTA_HOP -> SantaHop.words(g, b, viewer); case ELF -> ElfMovie.words(g, b, viewer); }
+        gui.nextStratum(); double bars = (movie == Score.Movie.ELF_ZIP ? 0 : .055) * h * K.ease(0, .8, b) * alpha; int k = (int) Math.round(bars); if (k > 0) { g.fill(0, 0, w, k, 0xFF000000); g.fill(0, h - k, w, h, 0xFF000000); }
+        switch (movie) { case NUKE, NUKE_QUICK -> NukeMovie.words(g, movie, b, f, viewer); case MOON, MOON_QUICK -> MoonMovie.words(g, movie, b, f, viewer); case GOD_KIT -> KitMovie.words(g, b, viewer); case SANTA -> SantaMovie.words(g, b, viewer); case SANTA_HOP -> SantaHop.words(g, b, viewer); case ELF -> ElfMovie.words(g, b, viewer); case ELF_NUKE, ELF_NUKE_QUICK -> ElfNuke.words(g, movie, b, f, viewer); case GOLD, GOLD_QUICK -> GoldMovie.words(g, movie, b, f, viewer); case ELF_ZIP -> ElfZip.words(g, b, viewer); case DRAGON -> DragonMovie.words(g, b, viewer); }
     }
 
     /** -Dlegendcinema.time=true: what a picture costs, per beat (scene, sending it, until the card is done), in ms. */

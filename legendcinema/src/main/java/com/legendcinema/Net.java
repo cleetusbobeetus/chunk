@@ -36,7 +36,14 @@ public final class Net {
                 b -> new Storm(b.readDouble(), b.readDouble(), b.readDouble(), b.readVarInt()));
         @Override public Type<Storm> type() { return TYPE; }
     }
+    /** Never sent: a game that can receive this one knows the elf's and the leprechaun's nukes, the little thief and the dragon. */
+    public record Little() implements CustomPacketPayload {
+        public static final Type<Little> TYPE = new Type<>(id("little"));
+        public static final StreamCodec<FriendlyByteBuf, Little> CODEC = StreamCodec.unit(new Little());
+        @Override public Type<Little> type() { return TYPE; }
+    }
     static void register() {
+        PayloadTypeRegistry.playS2C().register(Little.TYPE, Little.CODEC);
         PayloadTypeRegistry.playS2C().register(Storm.TYPE, Storm.CODEC);
         PayloadTypeRegistry.playS2C().register(Play.TYPE, Play.CODEC);
         PayloadTypeRegistry.playS2C().register(Stop.TYPE, Stop.CODEC);

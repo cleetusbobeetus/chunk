@@ -20,7 +20,7 @@ final class WorldShots {
     static double fov = 60; private static Vec3 T = Vec3.ZERO, S = Vec3.ZERO, low, out = new Vec3(0, 0, 1);
 
     static void begin(Vec3 target) {
-        T = target; low = null; Entity p = Minecraft.getInstance().player; Vec3 d = target.subtract(p.position()).multiply(1, 0, 1); if (d.length() < 3) d = p.getLookAngle().multiply(1, 0, 1); if (d.length() < .01) d = new Vec3(0, 0, 1); out = d.normalize(); MoonShots.begin(T, out); S = T.add(out.scale(150)).add(0, 150, 0);
+        T = target; low = null; Entity p = Minecraft.getInstance().player; Vec3 d = target.subtract(p.position()).multiply(1, 0, 1); if (d.length() < 3) d = p.getLookAngle().multiply(1, 0, 1); if (d.length() < .01) d = new Vec3(0, 0, 1); out = d.normalize(); MoonShots.begin(T, out); LittleShots.begin(T, out); S = T.add(out.scale(150)).add(0, 150, 0);
     }
     private static Vec3 ball(double b) { double u = Math.pow(ramp(28, 40, b), 1.12); return S.lerp(T, u); }
     static Vec3 clear(Level l, Entity e, Vec3 from, Vec3 to) { HitResult h = l.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, e)); if (h.getType() == HitResult.Type.MISS) return to; Vec3 d = to.subtract(from); double k = Math.max(.15, h.getLocation().distanceTo(from) - .35) / d.length(); return from.add(d.scale(k)); }

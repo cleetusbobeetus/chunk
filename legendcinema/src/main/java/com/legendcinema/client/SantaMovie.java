@@ -52,7 +52,7 @@ final class SantaMovie {
     static Matrix4f seat(Matrix4f base) { return new Matrix4f(base).translate(SEAT.x, SEAT.y - .36f, SEAT.z); }
     static Rig driver(Stage s, Matrix4f base, double b) { double t = b * Score.BEAT; Rig p = new Rig(DRIVER.get(b)); p.add("hp", 4 * Math.sin(t * 7)).add("lean", 4 * beat(b)); p.at(seat(base), 1); p.player(s, worn(), new float[4], .6); reins(s, base, p); return p; }
     /** Santa in his seat. @return the rig, so that others can hang on to him */
-    private static Rig santa(Stage s, Matrix4f base, double b, double jaw, boolean hold) {
+    static Rig santa(Stage s, Matrix4f base, double b, double jaw, boolean hold) {
         double[] v = SANTA.get(b); Rig r = new Rig(v); r.shoulder = 7.1f; double t = b * Score.BEAT, bk = jaw; r.add("jaw", jaw).add("lean", 10 * bk).add("hp", -10 * bk + 3 * Math.sin(t * 7)); double stand = 1 - Math.min(1, v[14] / 82); Matrix4f m = new Matrix4f(base).translate(SEAT.x, (float) (SEAT.y - .36 - .28 * stand), SEAT.z); r.at(m, 1.0);
         if (hold) { Vector3f c = r.body.transformPosition(new Vector3f(0, .62f, .62f)); r.reach(true, new Vector3f(c).add(r.body.transformDirection(new Vector3f(-.2f, 0, -.02f))), 1).reach(false, new Vector3f(c).add(r.body.transformDirection(new Vector3f(.2f, 0, -.02f))), 1); }
         r.santa(s); return r;
@@ -226,7 +226,7 @@ final class SantaMovie {
         presents(s, sl, t, 12, 0); s.light0(.8, 2.6, 2.4, 4, 2.6, 1.9, 1.2); clouds(s, t, 40, 1);
         double[] c = K.path(b, new double[]{20, -2.0, 2.9, 2.75, 0, 2.15, -.6, 60}, new double[]{22, -1.7, 2.85, 2.6, .05, 2.2, -.7, 54}, new double[]{24, -1.5, 2.8, 2.4, .05, 2.2, -.7, 54}); s.view(c[0], c[1], c[2], c[3], c[4], c[5], c[6] - 1.5 * beat(b)); s.roll = (float) (.06 * Math.sin(t * 1.5)); Fx.snow(s, 160, 14, t, .6, 0, -9, .03, .8); s.flash = (float) (.45 * hit(20, .3, b));
     }
-    private static void clouds(Stage s, double t, int n, double a) { for (int i = 0; i < n; i++) { double u = (Fx.r(i, 51) + t * .30) % 1, x = Fx.rr(i, 52) * 46, y = -9 - 9 * Fx.r(i, 53) + (i % 7 == 0 ? 7 : 0); s.puff(Stage.SMOKE, x, y, 60 - u * 120, 9 + 7 * Fx.r(i, 54), .46, .56, .84, .5 * a * Math.sin(u * Math.PI), Fx.r(i, 55), .2, i, .55); } }
+    static void clouds(Stage s, double t, int n, double a) { for (int i = 0; i < n; i++) { double u = (Fx.r(i, 51) + t * .30) % 1, x = Fx.rr(i, 52) * 46, y = -9 - 9 * Fx.r(i, 53) + (i % 7 == 0 ? 7 : 0); s.puff(Stage.SMOKE, x, y, 60 - u * 120, 9 + 7 * Fx.r(i, 54), .46, .56, .84, .5 * a * Math.sin(u * Math.PI), Fx.r(i, 55), .2, i, .55); } }
 
     /** 24-28: twelve eyes open round the door, and the sleigh goes in on 28. */
     static void ring(Stage s, double b, boolean jenny) {
@@ -240,9 +240,11 @@ final class SantaMovie {
     }
 
     // ------------------------------------------------------------------ the End
+    /** Its head, as it was drawn last. */
+    static final Matrix4f SKULL = new Matrix4f();
     static Vector3f dragon(Stage s, Matrix4f base, double t, double jaw, double flinch, float scale) {
         Matrix4f b = new Matrix4f(base).scale(scale); double f = t * 5.2; b.translate(0, (float) (.35 * Math.sin(f + 1.6)), 0); s.draw("drg_body", b).gloss(.1); Matrix4f n = new Matrix4f(b).translate(0, .55f, 2.6f).rotateX((float) (-.30 - flinch * .5));
-        for (int i = 0; i < 5; i++) { n.translate(0, 0, .82f).rotateX((float) (.10 + .05 * Math.sin(f * .5 + i))).rotateY((float) (.05 * Math.sin(t * 1.3 + i) + flinch * .20)); s.draw("drg_seg", n).gloss(.1); } n.translate(0, .05f, .9f).rotateX((float) (.10 - jaw * .22 + flinch * .3)); s.draw("drg_head", n).gloss(.1); Matrix4f j = new Matrix4f(n).translate(0, -.28f, .9f).rotateX((float) (.06 + jaw * .62)); s.draw("drg_jaw", j); Vector3f mouth = n.transformPosition(new Vector3f(0, -.2f, 2.7f)); for (int k = -1; k < 2; k += 2) { Vector3f e = n.transformPosition(new Vector3f(k * .5f, .42f, 1.2f)); s.puff(Stage.GLOW, e.x, e.y, e.z, .8 * scale, .85, .3, 1, .8, 0, 0, 0); }
+        for (int i = 0; i < 5; i++) { n.translate(0, 0, .82f).rotateX((float) (.10 + .05 * Math.sin(f * .5 + i))).rotateY((float) (.05 * Math.sin(t * 1.3 + i) + flinch * .20)); s.draw("drg_seg", n).gloss(.1); } n.translate(0, .05f, .9f).rotateX((float) (.10 - jaw * .22 + flinch * .3)); SKULL.set(n); s.draw("drg_head", n).gloss(.1); Matrix4f j = new Matrix4f(n).translate(0, -.28f, .9f).rotateX((float) (.06 + jaw * .62)); s.draw("drg_jaw", j); Vector3f mouth = n.transformPosition(new Vector3f(0, -.2f, 2.7f)); for (int k = -1; k < 2; k += 2) { Vector3f e = n.transformPosition(new Vector3f(k * .5f, .42f, 1.2f)); s.puff(Stage.GLOW, e.x, e.y, e.z, .8 * scale, .85, .3, 1, .8, 0, 0, 0); }
         Matrix4f q = new Matrix4f(b).translate(0, .3f, -2.6f); for (int i = 0; i < 12; i++) { q.translate(0, 0, -.86f).rotateX((float) (.045 * Math.sin(f * .5 - i * .5))).rotateY((float) (.09 * Math.sin(t * 1.5 - i * .45))); s.draw("drg_seg", new Matrix4f(q).scale(1 - i * .055f)).gloss(.1); }
         for (int k = -1; k < 2; k += 2) { Matrix4f w = new Matrix4f(b).translate(k * 1.05f, .95f, 1.5f).scale(k, 1, 1).rotateZ((float) (.12 + .55 * Math.sin(f) + flinch * .4)).rotateY(-.12f); s.draw("drg_wing1", w); s.draw("drg_wing2", w.translate(4.2f, 0, 0).rotateZ((float) (-.15 + .75 * Math.sin(f - .9)))); } return mouth;
     }
