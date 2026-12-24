@@ -32,7 +32,7 @@ final class WorldShots {
             look = pos.add(p.add(0, 1.6, 0).subtract(pos).normalize().add(ball(b).subtract(pos).normalize()).normalize().scale(10)); fov = 82 - 8 * q;
         } else if (b < 36) { Vec3 d = T.subtract(S).normalize(); pos = ball(Math.min(b, 35.95)).add(d.scale(2.2)); look = T; fov = lerp(64, 46, (b - 32) / 4) - 4 * beat(b); }
         else {
-            if (low == null) { double best = -1; for (int i = 0; i < 12; i++) { Vec3 o = rot(out, i / 12.0 * TAU).scale(17), f = T.add(0, 2.4, 0), c = clear(l, e, f, T.add(o).add(0, 1.4, 0)); double s = c.distanceTo(f) - .25 * Math.abs(i - 3.3); if (s > best) { best = s; low = c; } } }
+            if (low == null) { low = T.add(0, 3, 0); double best = Double.NEGATIVE_INFINITY; for (int i = 0; i < 12; i++) { Vec3 o = rot(out, i / 12.0 * TAU).scale(17), f = T.add(0, 2.4, 0), c = clear(l, e, f, T.add(o).add(0, 1.4, 0)); double s = c.distanceTo(f) - .25 * Math.abs(i - 3.3); if (s > best) { best = s; low = c; } } }
             double q = (b - 36) / 4; pos = low.add(0, .3 * q, 0); look = T.add(0, 3, 0).lerp(ball(b), .16 + .2 * q); fov = 84 - 8 * q;
         }
         double k = b < 32 ? .5 : b < 36 ? .9 : .8 + 2.4 * (b - 36) / 4; Vec3 d = look.subtract(pos).normalize();
